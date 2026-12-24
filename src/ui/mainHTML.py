@@ -304,44 +304,46 @@ content=r"""
             position: relative;
             display: flex;
             align-items: center;
-            gap: 6px;
-            height: 30px;
+            gap: 7px;
+            height: 29px;
+            min-width: 0;
             max-width: 190px;
-            padding: 0 8px 0 10px;
+            padding: 0 7px 0 10px;
             box-sizing: border-box;
             flex: none;
-            background-color: #2a2a2a;
+            background-color: transparent;
             border: 1px solid transparent;
             border-radius: 6px;
-            color: #a2a2a2;
+            color: #9c9c9c;
             font-size: 12px;
             font-weight: 500;
             white-space: nowrap;
+            user-select: none;
             cursor: pointer;
             transition: background-color 0.12s ease, color 0.12s ease, border-color 0.12s ease;
         }
 
         .tab:hover {
-            background-color: #2f2f2f;
-            color: #d8d8d8;
+            background-color: #2b2b2b;
+            color: #d6d6d6;
         }
 
         .tab.active {
-            background-color: #333333;
-            border-color: #454545;
-            color: #f1f1f1;
-            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.18);
+            background-color: #323232;
+            border-color: #464646;
+            color: #f2f2f2;
+            box-shadow: none;
         }
 
         .tab > img, .tab > svg:not(.close-tab) {
-            width: 14px;
-            height: 14px;
+            width: 13px;
+            height: 13px;
             flex: none;
-            opacity: 0.5;
+            opacity: 0.45;
         }
 
         .tab.active > img, .tab.active > svg:not(.close-tab) {
-            opacity: 0.85;
+            opacity: 0.8;
         }
 
         .tab > span {
@@ -356,7 +358,7 @@ content=r"""
             height: 18px;
             padding: 4px;
             box-sizing: border-box;
-            margin-left: 2px;
+            margin-left: 1px;
             flex: none;
             border-radius: 4px;
             cursor: pointer;
@@ -366,12 +368,12 @@ content=r"""
 
         .tab:hover > svg.close-tab,
         .tab.active > svg.close-tab {
-            opacity: 0.45;
+            opacity: 0.5;
         }
 
         .tab > svg.close-tab:hover {
             opacity: 1;
-            background-color: #434343;
+            background-color: #464646;
             color: #ffffff;
         }
 
@@ -383,9 +385,10 @@ content=r"""
             width: 6px;
             height: 6px;
             border-radius: 50%;
-            background: #c7c7c7;
+            background: #cfcfcf;
             transform: translateY(-50%);
             pointer-events: none;
+            transition: opacity 0.12s ease;
         }
 
         .tab.unsaved > svg.close-tab {
@@ -397,7 +400,7 @@ content=r"""
         }
 
         .tab.unsaved:hover > svg.close-tab {
-            opacity: 0.65;
+            opacity: 0.6;
         }
 
         .tab.unsaved > svg.close-tab:hover {
@@ -2014,14 +2017,15 @@ content=r"""
         }
 
         function revealTab(tab) {
+            if (!tab) return;
             const left = tab.offsetLeft;
             const right = left + tab.offsetWidth;
             const viewportLeft = tabsContainer.scrollLeft;
             const viewportWidth = tabsContainer.clientWidth;
-            if (left < viewportLeft) {
-                tabsContainer.scrollLeft = left;
-            } else if (right > viewportLeft + viewportWidth) {
-                tabsContainer.scrollLeft = right - viewportWidth;
+            if (left - 4 < viewportLeft) {
+                tabsContainer.scrollLeft = Math.max(0, left - 4);
+            } else if (right + 4 > viewportLeft + viewportWidth) {
+                tabsContainer.scrollLeft = right + 4 - viewportWidth;
             }
         }
 
@@ -2036,7 +2040,6 @@ content=r"""
             const state = editorSaveStates[editorId];
             if (!tab || !state) return;
             const dirty = isTabUnsaved(editorId);
-            if (state.dirty === dirty) return;
             state.dirty = dirty;
             tab.classList.toggle('unsaved', dirty);
             const name = tab.querySelector('span').textContent;
@@ -2118,7 +2121,6 @@ content=r"""
             });
 
             switchTab(editorId);
-            revealTab(tab);
             return editorId;
         }
 
@@ -2144,6 +2146,7 @@ content=r"""
             sharedEditor.setModel(nextModel);
             if (editorViews[editorId]) sharedEditor.restoreViewState(editorViews[editorId]);
             activeEditorId = editorId;
+            revealTab(tabElements[editorId]);
             layoutActiveEditor();
         }
 
@@ -2221,6 +2224,31 @@ content=r"""
             } finally {
                 closingTabs.delete(editorId);
             }
+        }
+
+        let closingOthers = false;
+
+        async function closeOtherTabs(editorId) {
+            if (closingOthers || !editors[editorId]) return false;
+            closingOthers = true;
+            try {
+                for (const id of Object.keys(editors)) {
+                    if (id === editorId || !editors[id]) continue;
+                    if (!await requestCloseTab(id, tabElements[id])) return false;
+                }
+                switchTab(editorId);
+                return true;
+            } finally {
+                closingOthers = false;
+            }
+        }
+
+        function cycleTabs(direction) {
+            const ids = Object.keys(editors);
+            if (ids.length < 2) return;
+            const current = ids.indexOf(activeEditorId);
+            const next = ((current < 0 ? 0 : current) + direction + ids.length) % ids.length;
+            switchTab(ids[next]);
         }
 
         const fileSaveQueues = new Map();
@@ -2450,6 +2478,139 @@ content=r"""
             }
         }
 
+        function renameAssociatedTabs(root, oldDiskName, newDiskName) {
+            const oldName = tabFileName(root, oldDiskName);
+            const newName = tabFileName(root, newDiskName);
+            const oldKey = root + ':' + oldName;
+            const newKey = root + ':' + newName;
+            const matches = Object.keys(editorFiles).filter(id => {
+                const info = editorFiles[id];
+                return info.associated && info.root === root && info.name === oldName;
+            });
+            if (matches.includes(editorKeys[oldKey])) delete editorKeys[oldKey];
+            for (const id of matches) {
+                editorFiles[id].name = newName;
+                const tab = tabElements[id];
+                if (tab) tab.querySelector('span').textContent = newName;
+                updateTabUnsaved(id);
+            }
+            const others = associatedTabIds(root, newName);
+            const preferred = matches.includes(activeEditorId) ? activeEditorId : (others[0] || null);
+            if (preferred) editorKeys[newKey] = preferred;
+            else delete editorKeys[newKey];
+            markTabsDirty();
+        }
+
+        async function duplicateStoredFile(file, root) {
+            try {
+                const createdName = await pywebview.api.DuplicateStoredFile(file.name, root);
+                refreshFileSource(root, true);
+                notify('success', `Created ${createdName}.`);
+                return true;
+            } catch (error) {
+                console.error('Error duplicating file:', error);
+                notify('error', "Couldn't duplicate that file. Please try again.");
+                return false;
+            }
+        }
+
+        async function revealStoredFile(fileName, root) {
+            try {
+                await pywebview.api.RevealStoredFile(fileName || '', root);
+            } catch (error) {
+                console.error('Error opening Explorer:', error);
+                notify('error', "Couldn't open that location in Explorer.");
+            }
+        }
+
+        function beginRenameFile(file, root) {
+            if (activeFileInput && activeFileInput.isConnected) {
+                activeFileInput.focus();
+                return;
+            }
+            const container = document.querySelector(root === 'workspace' ? '.workspace-files' : '.scripts-files');
+            if (!container) return;
+            const fileDiv = Array.from(container.querySelectorAll('.file')).find(row =>
+                row.title === file.name || (row.querySelector('.file-name') && row.querySelector('.file-name').textContent === file.name)
+            );
+            const labelSpan = fileDiv && fileDiv.querySelector('.file-name');
+            if (!fileDiv || !labelSpan) {
+                notify('info', 'That file is no longer in the list.');
+                return;
+            }
+            const input = document.createElement('input');
+            input.type = 'text';
+            input.className = 'file-name-input';
+            input.value = file.name;
+            input.setAttribute('aria-label', 'Rename file; Enter to confirm, Escape to cancel');
+            labelSpan.replaceWith(input);
+            activeFileInput = input;
+
+            const slash = Math.max(input.value.lastIndexOf('/'), input.value.lastIndexOf('\\'));
+            const dot = input.value.lastIndexOf('.');
+            let mode = 'editing';
+
+            const restore = () => {
+                if (input.parentNode) input.replaceWith(labelSpan);
+                if (activeFileInput === input) activeFileInput = null;
+            };
+            const cancel = () => {
+                if (mode !== 'editing') return;
+                mode = 'closed';
+                restore();
+                refreshFileSource(root, true);
+            };
+            const commit = async () => {
+                if (mode !== 'editing') return;
+                const nextName = input.value.trim();
+                if (!nextName || nextName === file.name) {
+                    cancel();
+                    return;
+                }
+                mode = 'committing';
+                input.disabled = true;
+                try {
+                    const renamed = await pywebview.api.RenameStoredFile(file.name, nextName, root);
+                    mode = 'closed';
+                    renameAssociatedTabs(root, file.name, renamed);
+                    restore();
+                    labelSpan.textContent = renamed;
+                    fileDiv.title = renamed;
+                    refreshFileSource(root, true);
+                    notify('success', `Renamed to ${renamed}.`);
+                } catch (error) {
+                    console.error('Error renaming file:', error);
+                    if (mode !== 'committing') return;
+                    mode = 'editing';
+                    input.disabled = false;
+                    input.focus();
+                    if (input.select) input.select();
+                    notify('error', "Couldn't rename that file. Check the name and make sure it doesn't already exist.");
+                }
+            };
+
+            input.addEventListener('blur', () => {
+                if (mode === 'editing') commit();
+            });
+            input.addEventListener('keydown', event => {
+                if (event.isComposing || event.repeat) return;
+                if (event.key === 'Escape') {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    cancel();
+                    if (sharedEditor) sharedEditor.focus();
+                } else if (event.key === 'Enter') {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    commit();
+                }
+            });
+            input.focus();
+            const selectStart = slash >= 0 ? slash + 1 : 0;
+            const rangeEnd = dot > selectStart ? dot : input.value.length;
+            if (input.setSelectionRange) input.setSelectionRange(selectStart, rangeEnd);
+        }
+
         function onFilesChanged(root) {
             if (root !== 'scripts' && root !== 'workspace') return;
             pendingFileRoots.add(root);
@@ -2629,13 +2790,18 @@ content=r"""
         function handleFileShortcut(event) {
             if (activeNavigationView !== 0 || !(event.ctrlKey || event.metaKey) || event.altKey) return false;
             const key = event.key.toLowerCase();
-            if (key !== 's' && key !== 'n' && key !== 'w') return false;
-            if (key === 'w' && event.shiftKey) return false;
+            const cycling = key === 'tab' || key === 'pagedown' || key === 'pageup';
+            if (!cycling && key !== 's' && key !== 'n' && key !== 'w') return false;
+            if ((key === 'w' || key === 'pagedown') && event.shiftKey) return false;
+            if (key === 'pageup' && !event.shiftKey) return false;
             event.preventDefault();
             event.stopPropagation();
-            if (event.repeat || activeFileConfirmation || (activeFileInput && event.target === activeFileInput)) return true;
+            if (activeFileConfirmation || (activeFileInput && event.target === activeFileInput)) return true;
+            if (event.repeat && !cycling) return true;
             closeFileContextMenu();
-            if (key === 's') {
+            if (cycling) {
+                cycleTabs((key === 'pageup' || (key === 'tab' && event.shiftKey)) ? -1 : 1);
+            } else if (key === 's') {
                 if (event.shiftKey) saveAllTabs();
                 else saveTab();
             } else if (key === 'w') {
@@ -2666,10 +2832,35 @@ content=r"""
                 { label: 'Save All', shortcut: 'Ctrl+Shift+S', disabled: !Object.keys(editors).length, run: () => saveAllTabs() }
             ];
             if (tab) {
-                items.push({ separator: true }, { label: 'Close Tab', shortcut: 'Ctrl+W', run: () => requestCloseTab(id, tab) });
+                items.push(
+                    { separator: true },
+                    { label: 'Close Tab', shortcut: 'Ctrl+W', run: () => requestCloseTab(id, tab) },
+                    { label: 'Close Other Tabs', disabled: Object.keys(editors).length < 2, run: () => closeOtherTabs(id) }
+                );
             }
             showFileContextMenu(event, items);
         });
+
+        tabsContainer.addEventListener('mousedown', event => {
+            if (event.button === 1 && event.target.closest('.tab')) event.preventDefault();
+        });
+
+        tabsContainer.addEventListener('auxclick', event => {
+            if (event.button !== 1) return;
+            const tab = event.target.closest('.tab');
+            if (!tab) return;
+            event.preventDefault();
+            const id = tab.getAttribute('data-editor-id');
+            requestCloseTab(id, tab);
+        });
+
+        tabsContainer.addEventListener('wheel', event => {
+            if (event.ctrlKey || tabsContainer.scrollWidth <= tabsContainer.clientWidth) return;
+            const delta = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
+            if (!delta) return;
+            event.preventDefault();
+            tabsContainer.scrollLeft += delta;
+        }, { passive: false });
 
         function explorerRootAt(event) {
             const section = event.target.closest('.folder-section');
@@ -2688,13 +2879,18 @@ content=r"""
             const row = event.target.closest('.file');
             const data = container && fileContainers.get(container);
             const file = data && row && data.get(row);
-            const name = file && (root === 'scripts' ? file.name.replace(/\.lua$/, '') : file.name);
+            const name = file && tabFileName(root, file.name);
             const id = file && editorKeys[root + ':' + name];
             const items = [];
             if (file) {
                 items.push(
                     { label: 'Open', disabled: !!file.binary, run: () => openStoredFile(file, root) },
                     { label: 'Save', shortcut: 'Ctrl+S', disabled: !editors[id], run: () => saveTab(id) },
+                    { separator: true },
+                    { label: 'Rename', run: () => beginRenameFile(file, root) },
+                    { label: 'Duplicate', run: () => duplicateStoredFile(file, root) },
+                    { label: 'Reveal in Explorer', run: () => revealStoredFile(file.name, root) },
+                    { separator: true },
                     { label: 'Delete', danger: true, run: () => deleteStoredFile(file, root) },
                     { separator: true }
                 );
@@ -2703,6 +2899,7 @@ content=r"""
             if (root !== 'workspace') {
                 items.push({ label: 'New Tab', shortcut: 'Ctrl+N', run: () => createTab() });
             }
+            items.push({ label: 'Open Folder in Explorer', run: () => revealStoredFile('', root) });
             items.push(
                 { separator: true },
                 { label: 'Save All', shortcut: 'Ctrl+Shift+S', disabled: !Object.keys(editors).length, run: () => saveAllTabs() }

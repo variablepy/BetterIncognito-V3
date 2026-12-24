@@ -4,6 +4,7 @@ import json
 import ctypes
 from ctypes import wintypes
 import threading
+import subprocess
 import re
 from collections import deque
 
@@ -60,6 +61,15 @@ def script_target(file_name):
     if os.path.normcase(os.path.commonpath([root, target])) != os.path.normcase(root):
         raise ValueError("Invalid script filename")
     return path
+
+
+def validate_file_piece(piece):
+    piece = piece.rstrip(" .")
+    if not piece or piece in (".", "..") or re.search(r'[<>:"/\\|?*\x00-\x1f]', piece):
+        raise ValueError("Invalid filename")
+    if re.match(r'^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(\..*)?$', piece, re.I):
+        raise ValueError("That filename is reserved by Windows")
+    return piece
 
 
 class BetterIncognitoInterfaceAPI:
@@ -188,22 +198,112 @@ class BetterIncognitoInterfaceAPI:
         if watcher is not None:
             watcher.stop()
 
+    def _storedTarget(self, file_name, root):
+        if root == 'workspace':
+            name = str(file_name or "").replace("\\", "/").strip()
+            workspace_target(name)
+            parts = [part for part in name.split("/") if part and part != "."]
+            target = os.path.join(workspace_path, *parts)
+            return target, "/".join(parts)
+        if root == 'scripts':
+            target = script_target(file_name)
+            return target, os.path.basename(target)
+        raise ValueError("Invalid file root")
+
+    def _cleanNewRelativeName(self, new_name, root):
+        text = str(new_name or "").replace("\\", "/").strip()
+        if root == 'scripts':
+            piece = validate_file_piece(text)
+            if not piece.lower().endswith(('.lua', '.luau', '.txt')):
+                piece += '.lua'
+            return piece
+        pieces = text.split("/")
+        clean = []
+        for piece in pieces:
+            stripped = piece.strip()
+            if stripped in ("", "."):
+                continue
+            clean.append(validate_file_piece(stripped))
+        if not clean:
+            raise ValueError("Invalid filename")
+        return "/".join(clean)
+
+    def RenameStoredFile(self, file_name, new_name, root):
+        with self._workspace_lock:
+            source, _ = self._storedTarget(file_name, root)
+            relative = self._cleanNewRelativeName(new_name, root)
+            if root == 'workspace':
+                workspace_target(relative)
+                target = os.path.join(workspace_path, *relative.split("/"))
+            else:
+                target = script_target(relative)
+            workspace_root = os.path.realpath(workspace_path if root == 'workspace' else scripts_path)
+            target_root = os.path.realpath(target)
+            if os.path.normcase(os.path.commonpath([workspace_root, target_root])) != os.path.normcase(workspace_root):
+                raise ValueError("Invalid destination path")
+            if not os.path.isfile(source):
+                raise FileNotFoundError("The selected file no longer exists")
+            if os.path.normcase(os.path.abspath(source)) == os.path.normcase(os.path.abspath(target)):
+                if os.path.basename(source) == os.path.basename(target):
+                    return relative
+            elif os.path.exists(target):
+                raise FileExistsError("A file with that name already exists")
+            os.makedirs(os.path.dirname(target), exist_ok=True)
+            os.rename(source, target)
+            cache = getattr(self, "_workspace_cache", None)
+            if cache is not None:
+                cache.pop(source, None)
+                cache.pop(target, None)
+            return relative
+
+    def DuplicateStoredFile(self, file_name, root):
+        with self._workspace_lock:
+            source, relative = self._storedTarget(file_name, root)
+            if not os.path.isfile(source):
+                raise FileNotFoundError("The selected file no longer exists")
+            parent = os.path.dirname(source)
+            stem, extension = os.path.splitext(os.path.basename(source))
+            if not extension and root == 'scripts':
+                extension = '.lua'
+            counter = 1
+            while True:
+                candidate_name = f"{stem} ({counter}){extension}"
+                candidate = os.path.join(parent, candidate_name)
+                try:
+                    with open(source, 'rb') as original, open(candidate, 'xb') as copy:
+                        copy.write(original.read())
+                    break
+                except FileExistsError:
+                    counter += 1
+            if root == 'workspace':
+                folder = relative.rsplit("/", 1)[0] + "/" if "/" in relative else ""
+                return folder + candidate_name
+            return candidate_name
+
+    def RevealStoredFile(self, file_name, root):
+        if root not in ('scripts', 'workspace'):
+            raise ValueError("Invalid file root")
+        folder = scripts_path if root == 'scripts' else workspace_path
+        if not str(file_name or "").strip():
+            os.makedirs(folder, exist_ok=True)
+            subprocess.Popen(['explorer.exe', os.path.normpath(folder)])
+            return True
+        target, _ = self._storedTarget(file_name, root)
+        if not os.path.exists(target) and not os.path.islink(target):
+            raise FileNotFoundError("The selected file no longer exists")
+        subprocess.Popen(['explorer.exe', '/select,' + os.path.normpath(target)])
+        return True
+
     def DeleteStoredFile(self, file_name, root):
         with self._workspace_lock:
-            if root == 'workspace':
-                name = str(file_name or "").replace("\\", "/").strip()
-                resolved = workspace_target(name)
-                target = os.path.join(workspace_path, *[part for part in name.split("/") if part and part != "."])
-            elif root == 'scripts':
-                target = script_target(file_name)
-                resolved = os.path.realpath(target)
-            else:
-                raise ValueError("Invalid file root")
+            target, _ = self._storedTarget(file_name, root)
+            resolved = os.path.realpath(target)
             if not (os.path.isfile(target) or os.path.islink(target)):
                 raise FileNotFoundError("The selected file no longer exists")
             os.remove(target)
             cache = getattr(self, "_workspace_cache", None)
             if cache is not None:
+                cache.pop(target, None)
                 cache.pop(resolved, None)
             return True
 

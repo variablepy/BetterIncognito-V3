@@ -23,6 +23,7 @@ def installnode(mem, node, blob):
     if not blob:
         return (False, "the payload is empty")
 
+    oldcontainer = mem.readptr(node.addr + containeroffset)
     container = mem.alloc(containersize)
     if not container:
         return (False, "container allocation failed")
@@ -47,6 +48,11 @@ def installnode(mem, node, blob):
         (container + containerlength, len(blob).to_bytes(8, "little")),
         (container + containerbuffer, buffer.to_bytes(8, "little")),
     ]
+    if oldcontainer and 0x10000 < oldcontainer < 0x7FFFFFFFFFFF:
+        for fieldoffset in (0x10, 0x38):
+            preserved = mem.readbytes(oldcontainer + fieldoffset, 8)
+            if preserved and len(preserved) == 8 and any(preserved):
+                writes.append((container + fieldoffset, preserved))
     for address, data in writes:
         if not mem.writebytes(address, data):
             mem.free(buffer)
@@ -58,10 +64,16 @@ def installnode(mem, node, blob):
         mem.free(container)
         return (False, "container pointer write failed")
 
-    if not mem.writeuint8(node.addr + modulecachefield, 0):
+    if not mem.writeptr(node.addr + modulecachefield, 0):
         mem.free(buffer)
         mem.free(container)
         return (False, "cache reset failed")
+
+    flag137 = mem.readbytes(node.addr + 0x130, 1)
+    if flag137 and not mem.writeuint8(node.addr + 0x130, flag137[0] | 1):
+        mem.free(buffer)
+        mem.free(container)
+        return (False, "flag reset failed")
 
     return (True, {
         "ok": True,

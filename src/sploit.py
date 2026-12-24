@@ -11,7 +11,7 @@ from .rbx.mem import memory
 from .rbx.instance import instance
 from .rbx.attach import attachment
 from .execution import bytecode
-from .execution.engine import carrier
+from .execution.engine import carrier, ranstates
 
 processname = "RobloxPlayerBeta.exe"
 homename = "LuaApp"
@@ -400,7 +400,7 @@ class sploit:
                     fired = True
                     engine.pump(rounds=pumprounds, wait=pumpwait)
                     state = engine.state()
-                    if state in engine.ranstates and "zzuncflag" in source:
+                    if state in ranstates and "zzuncflag" in source:
                         self.awaitcompletion(root)
             except Exception as issue:
                 failure = "engine raised " + type(issue).__name__ + ": " + str(issue)
@@ -451,7 +451,7 @@ class sploit:
 
             if hit:
                 return (True, detail)
-            if state in engine.ranstates:
+            if state in ranstates:
                 return (True, detail)
             return (False, "the carrier fired but the script did not run")
 

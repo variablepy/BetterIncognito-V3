@@ -144,30 +144,24 @@ content=r"""
     };
 
     function printMessage(message, type = 'Enum.MessageType.MessageOutput') {
-        const now = new Date();
-        const hours = now.getHours().toString().padStart(2, '0');
-        const minutes = now.getMinutes().toString().padStart(2, '0');
-        const seconds = now.getSeconds().toString().padStart(2, '0');
-        const timeString = `[${hours}:${minutes}:${seconds}]`;
+        printMessages([[message, type]]);
+    }
 
-        const escapeHtml = text => text.replace(/&/g, '&amp;')
-                                    .replace(/</g, '&lt;')
-                                    .replace(/>/g, '&gt;')
-                                    .replace(/"/g, '&quot;')
-                                    .replace(/'/g, '&#039;')
-                                    .replace(/\n/g, '<br>'); 
-                                    
-        const formattedMessage = escapeHtml(message);
-
-        const fullMessage = `${timeString} ${formattedMessage}`;
-        const messageDiv = document.createElement('div');
-
-        const className = messageTypeMapping[type] || 'message';
-        messageDiv.className = className;
-        messageDiv.innerHTML = fullMessage; 
-        messageDiv.style.whiteSpace = 'pre-wrap';
-
-        outputContainer.appendChild(messageDiv);
+    function printMessages(messages) {
+        const fragment = document.createDocumentFragment();
+        for (const [message, type = 'Enum.MessageType.MessageOutput'] of messages) {
+            const now = new Date();
+            const hours = now.getHours().toString().padStart(2, '0');
+            const minutes = now.getMinutes().toString().padStart(2, '0');
+            const seconds = now.getSeconds().toString().padStart(2, '0');
+            const timeString = `[${hours}:${minutes}:${seconds}]`;
+            const messageDiv = document.createElement('div');
+            messageDiv.className = messageTypeMapping[type] || 'message';
+            messageDiv.textContent = `${timeString} ${String(message)}`;
+            messageDiv.style.whiteSpace = 'pre-wrap';
+            fragment.appendChild(messageDiv);
+        }
+        outputContainer.appendChild(fragment);
     }
 
     if (clearButton && copyButton) {

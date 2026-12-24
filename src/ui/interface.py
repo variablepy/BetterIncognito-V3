@@ -1,23 +1,21 @@
 import os
 import sys
 import json
-import time
 import ctypes
+import threading
+from collections import deque
 
-import win32api
-import pygetwindow as gw
-import pyautogui
 import webview
 
-basedir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+basedir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 if basedir not in sys.path:
     sys.path.insert(0, basedir)
 
 from src.sploit import sploit
 from src.update import paths
-from ui.mainHTML import content as html_ui
-from ui.consoleHTML import content as console_ui
-from ui.manager import EventManager
+from src.ui.mainHTML import content as html_ui
+from src.ui.consoleHTML import content as console_ui
+from src.ui.manager import EventManager
 
 scripts_path = paths.scriptsdir()
 workspace_path = paths.workspacedir()
@@ -56,19 +54,27 @@ class BetterIncognitoInterfaceAPI:
 
     def __init__(self):
         self._attached_window = None
+        self._workspace_lock = threading.RLock()
+        self._console_lock = threading.Lock()
+        self._console_messages = deque()
+        self._console_timer = None
+        self._console_ready = False
+        self._closing = False
         self.engine = sploit()
 
     def ExecuteScript(self, content: str):
         try:
             ok, detail = self.engine.run(content, show=False)
         except Exception as problem:
-            self._workspace_cache = {}
-            self._workspace_last_json = None
+            with self._workspace_lock:
+                self._workspace_cache = {}
+                self._workspace_last_json = None
             message = str(problem) or "Couldn't run your script. Restart Roblox and try again."
             self.Notify("error", message)
             return json.dumps({'success': False, 'message': message})
-        self._workspace_cache = {}
-        self._workspace_last_json = None
+        with self._workspace_lock:
+            self._workspace_cache = {}
+            self._workspace_last_json = None
         if not ok:
             message = str(detail) or "Couldn't run your script."
             self.Notify("error", message)
@@ -111,6 +117,7 @@ class BetterIncognitoInterfaceAPI:
         self._attached_window.minimize()
 
     def CloseWindow(self):
+        self.stopConsole()
         try:
             self.engine.stopbridge()
         except Exception:
@@ -129,11 +136,14 @@ class BetterIncognitoInterfaceAPI:
                         scripts.append({'name': directory, 'content': file.read()})
         return json.dumps(scripts)
 
-    def FetchWorkspaceFiles(self):
+    def FetchWorkspaceFiles(self, known_signature=None):
+        with self._workspace_lock:
+            return self._fetchWorkspaceFiles(known_signature)
+
+    def _fetchWorkspaceFiles(self, known_signature):
         cache = getattr(self, "_workspace_cache", None)
         if cache is None:
             cache = {}
-        last_json = getattr(self, "_workspace_last_json", None)
         files = []
         seen = {}
         if os.path.isdir(workspace_path):
@@ -145,17 +155,18 @@ class BetterIncognitoInterfaceAPI:
                     stat_key = None
                     try:
                         info = os.stat(path)
-                        stat_key = (info.st_mtime_ns, info.st_size)
+                        stat_key = (info.st_mtime_ns, info.st_ctime_ns, info.st_ino, info.st_size)
                     except OSError:
                         pass
                     cached = cache.get(path) if stat_key is not None else None
+                    cacheable = True
                     if cached is not None and cached[0] == stat_key:
                         entry = cached[1]
                     else:
                         content = ""
                         binary = False
                         try:
-                            if stat_key is not None and stat_key[1] > 2 * 1024 * 1024:
+                            if stat_key is not None and stat_key[3] > 2 * 1024 * 1024:
                                 binary = True
                             else:
                                 with open(path, 'rb') as file:
@@ -163,31 +174,41 @@ class BetterIncognitoInterfaceAPI:
                                 if '\x00' in content:
                                     content = ""
                                     binary = True
-                        except (OSError, UnicodeDecodeError):
+                        except UnicodeDecodeError:
                             content = ""
                             binary = True
+                        except OSError:
+                            content = ""
+                            binary = True
+                            cacheable = False
                         entry = {'name': relative, 'content': content, 'binary': binary}
-                    if stat_key is not None:
+                    if stat_key is not None and cacheable:
                         seen[path] = (stat_key, entry)
                     files.append(entry)
         files.sort(key=lambda item: item['name'].lower())
         self._workspace_cache = seen
-        serialized = json.dumps(files)
-        if serialized == last_json:
-            return last_json
-        self._workspace_last_json = serialized
-        return serialized
+        if files != getattr(self, "_workspace_entries", None):
+            self._workspace_entries = files
+            self._workspace_signature = getattr(self, "_workspace_signature", 0) + 1
+            self._workspace_last_json = None
+        signature = self._workspace_signature
+        if known_signature == signature:
+            return json.dumps({'signature': signature, 'files': None})
+        if getattr(self, "_workspace_last_json", None) is None:
+            self._workspace_last_json = json.dumps({'signature': signature, 'files': files})
+        return self._workspace_last_json
 
     def SaveWorkspaceFile(self, file_name, content):
-        target = workspace_target(file_name)
-        parent = os.path.dirname(target)
-        if parent:
-            os.makedirs(parent, exist_ok=True)
-        with open(target, 'w', encoding='utf-8', newline='') as file:
-            file.write(content)
-        cache = getattr(self, "_workspace_cache", None)
-        if cache is not None:
-            cache.pop(target, None)
+        with self._workspace_lock:
+            target = workspace_target(file_name)
+            parent = os.path.dirname(target)
+            if parent:
+                os.makedirs(parent, exist_ok=True)
+            with open(target, 'w', encoding='utf-8', newline='') as file:
+                file.write(content)
+            cache = getattr(self, "_workspace_cache", None)
+            if cache is not None:
+                cache.pop(target, None)
 
     def SaveAllScripts(self, files_list):
         os.makedirs(scripts_path, exist_ok=True)
@@ -253,10 +274,51 @@ class BetterIncognitoInterfaceAPI:
                 on_top=False, frameless=True,
                 easy_drag=False, zoomable=False
             )
+            BetterIncognitoInterface.console_window.events.loaded += self.consoleLoaded
 
     def messageHandler(self, data):
-        if getattr(BetterIncognitoInterface, 'console_window', None):
-            BetterIncognitoInterface.console_window.evaluate_js(f'printMessage(...{json.dumps(data["args"])})')
+        if not getattr(BetterIncognitoInterface, 'console_window', None):
+            return
+        with self._console_lock:
+            if self._closing:
+                return
+            self._console_messages.append(list(data["args"]))
+            self._scheduleConsole()
+
+    def consoleLoaded(self):
+        with self._console_lock:
+            self._console_ready = True
+            self._scheduleConsole()
+
+    def _scheduleConsole(self):
+        if self._closing or not self._console_ready or self._console_timer is not None or not self._console_messages:
+            return
+        self._console_timer = threading.Timer(0.032, self._flushConsole)
+        self._console_timer.daemon = True
+        self._console_timer.start()
+
+    def _flushConsole(self):
+        with self._console_lock:
+            if self._closing:
+                self._console_timer = None
+                return
+            batch = [self._console_messages.popleft() for _ in range(min(256, len(self._console_messages)))]
+        try:
+            window = BetterIncognitoInterface.console_window
+            if window is not None and batch:
+                window.evaluate_js(f'printMessages({json.dumps(batch)})')
+        finally:
+            with self._console_lock:
+                self._console_timer = None
+                self._scheduleConsole()
+
+    def stopConsole(self):
+        with self._console_lock:
+            self._closing = True
+            if self._console_timer is not None:
+                self._console_timer.cancel()
+                self._console_timer = None
+            self._console_messages.clear()
 
     def Notify(self, kind, message):
         if self._attached_window is not None:
@@ -265,53 +327,27 @@ class BetterIncognitoInterfaceAPI:
             self._attached_window.evaluate_js(f"notify({payload}, {text});")
 
     def startResize(self, corner):
-        LEFT_MOUSE_BUTTON = 0x01
+        edges = {'left': 1, 'right': 2, 'top': 3, 'top-left': 4,
+                 'top-right': 5, 'bottom': 6, 'bottom-left': 7, 'bottom-right': 8}
+        if corner not in edges:
+            raise ValueError("Invalid resize edge")
+        window = self._attached_window
+        if window is None or window.native is None:
+            return
+        from System import Action
 
-        stateLeft = win32api.GetAsyncKeyState(LEFT_MOUSE_BUTTON)
-        beforex, beforey = pyautogui.position()
+        def begin_resize():
+            user32 = ctypes.WinDLL("user32", use_last_error=True)
+            user32.ReleaseCapture.argtypes = []
+            user32.ReleaseCapture.restype = ctypes.c_int
+            user32.PostMessageW.argtypes = [ctypes.c_void_p, ctypes.c_uint, ctypes.c_size_t, ctypes.c_ssize_t]
+            user32.PostMessageW.restype = ctypes.c_int
+            user32.ReleaseCapture()
+            hwnd = window.native.Handle.ToInt64()
+            if not user32.PostMessageW(hwnd, 0x0112, 0xF000 + edges[corner], 0):
+                raise ctypes.WinError(ctypes.get_last_error())
 
-        window = gw.getWindowsWithTitle('BetterIncognito V3')[0]
-        winXbefore, winYbefore = window.left, window.top
-        winWbefore, winHbefore = window.width, window.height
-
-        cornerMovement = {
-            'bottom-left': lambda bx, by, ax, ay: (bx - ax, ay - by),
-            'top-left': lambda bx, by, ax, ay: (bx - ax, by - ay),
-            'top-right': lambda bx, by, ax, ay: (ax - bx, ay - by),
-            'bottom-right': lambda bx, by, ax, ay: (ax - bx, ay - by),
-            'left': lambda bx, by, ax, ay: (bx - ax, 0),
-            'right': lambda bx, by, ax, ay: (ax - bx, 0),
-            'top': lambda bx, by, ax, ay: (0, by - ay),
-            'bottom': lambda bx, by, ax, ay: (0, ay - by),
-        }
-
-        while True:
-            currentState = win32api.GetAsyncKeyState(LEFT_MOUSE_BUTTON) & 0x8000
-            if currentState != stateLeft:
-                stateLeft = currentState
-                if currentState == 0:
-                    break
-
-            afterx, aftery = pyautogui.position()
-
-            totalx, totaly = cornerMovement[corner](beforex, beforey, afterx, aftery)
-            newX, newY = winXbefore, winYbefore
-            newWidth = winWbefore + totalx if corner not in ['top', 'bottom'] else winWbefore
-            newHeight = winHbefore + totaly if corner not in ['left', 'right'] else winHbefore
-
-            window.resizeTo(max(newWidth, self.MaxWidth), max(newHeight, self.MaxHeight))
-
-            if (newWidth >= self.MaxWidth and newHeight >= self.MaxHeight):
-                newX = winXbefore if 'right' in corner or corner in ['top', 'bottom'] else winXbefore - totalx
-                newY = winYbefore if 'bottom' in corner or corner in ['left', 'right'] else winYbefore - totaly
-
-                window.moveTo(newX, newY)
-
-            beforex, beforey = afterx, aftery
-            winXbefore, winYbefore = newX, newY
-            winXbefore, winYbefore = newX, newY
-
-            time.sleep(0.001)
+        window.native.Invoke(Action(begin_resize))
 
     def topMost(self, arg: str):
         hwnd = ctypes.windll.user32.FindWindowW(None, "BetterIncognito V3")
@@ -336,12 +372,20 @@ class BetterIncognitoInterface:
             background_color='#242424',
             on_top=False, frameless=True,
             easy_drag=False, zoomable=False,
-            js_api=self.interface_api, resizable=True
+            js_api=self.interface_api, resizable=True,
+            min_size=(self.interface_api.MaxWidth, self.interface_api.MaxHeight)
         )
         self.interface_api._attached_window = self.main_window
+        self.main_window.events.closed += self.interface_api.stopConsole
 
         EventManager.subscribe('error_message', lambda data: self.interface_api.messageHandler(data))
         EventManager.subscribe("notification", lambda data: self.interface_api.Notify(data.get("type", "info"), data.get("message", "")))
 
     def start(self):
-        webview.start(debug=False)
+        set_app_id = ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID
+        set_app_id.argtypes = [ctypes.c_wchar_p]
+        set_app_id.restype = ctypes.c_long
+        result = set_app_id("BetterIncognito.V3")
+        if result < 0:
+            raise OSError(f"Couldn't set the taskbar application ID: HRESULT {result & 0xffffffff:#010x}")
+        webview.start(debug=False, icon=os.path.join(basedir, "src", "ui", "assets", "icon.ico"))

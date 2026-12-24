@@ -364,6 +364,7 @@ content=r"""
             flex: none;
             margin-top: 10px;
             overflow: hidden;
+            overflow-anchor: none;
         }
 
         .tabs-gradient-wrapper {
@@ -385,6 +386,7 @@ content=r"""
             overflow-x: auto;
             position: relative;
             scrollbar-width: none;
+            overflow-anchor: none;
         }
 
         .tabs-container::-webkit-scrollbar {
@@ -409,7 +411,6 @@ content=r"""
             white-space: nowrap;
             cursor: pointer;
             transition: background-color 0.12s ease, color 0.12s ease, border-color 0.12s ease;
-            animation: fadeInSlideUp 0.16s ease;
         }
 
         .tab:hover {
@@ -526,18 +527,30 @@ content=r"""
         .top-island {
             display: flex;
             align-items: center;
+            height: 100%;
             gap: 7px;
             justify-content: center;
             flex-grow: 1;
         }
+        .top-navigation {
+            position: relative;
+            display: flex;
+            gap: 7px;
+            height: 100%;
+            flex: none;
+        }
+
         .icon-container {
+            display: flex;
+            justify-content: center;
             align-items: center;
             border-radius: 6px;
             padding: 5px;
-            width: 15px;
-            height: 15px;
+            width: 25px;
+            height: 100%;
+            box-sizing: border-box;
             cursor: pointer;
-            overflow: hidden;
+            overflow: visible;
             white-space: nowrap;
             position: relative;
             transition: background-color 0.15s ease, color 0.15s ease;
@@ -546,26 +559,30 @@ content=r"""
         .icon-container > img, .icon-container > svg {
             width: 15px;
             height: 15px;
-            position: absolute;
-            top: 50%;
-            left: 50%;
-            transform: translate(-50%, -50%);
-            transition: transform 0.18s ease;
+            flex: none;
+            opacity: 0.75;
+            transition: opacity 0.12s ease;
         }
 
         .icon-container:hover img, .icon-container:hover svg {
-            transform: translate(-50%, -50%) scale(1.1333);
+            opacity: 1;
         }
 
-        .underline {
+        .top-navigation::after {
+            content: '';
             position: absolute;
             bottom: 0;
             left: 0;
+            width: 25px;
             height: 2px;
-            width: 1px;
             background-color: white;
-            transform-origin: left center;
-            transition: transform 0.2s ease;
+            pointer-events: none;
+            transform: translateX(0);
+            transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+        }
+
+        .top-navigation:has(> .icon-container:nth-child(2).active)::after {
+            transform: translateX(32px);
         }
 
         .buttons {
@@ -663,7 +680,7 @@ content=r"""
         }
 
         .status-label {
-            min-width: 76px;
+            white-space: nowrap;
         }
 
         .holder {
@@ -710,8 +727,7 @@ content=r"""
             text-align: left;
             pointer-events: none;
             opacity: 0;
-            transform: translate(-50%, 22px) scale(0.9);
-            transform-origin: 50% 100%;
+            transform: translate(-50%, 6px);
             will-change: transform, opacity;
         }
 
@@ -721,59 +737,32 @@ content=r"""
         }
 
         .notification.show {
-            animation: notifyIn 0.85s linear both;
+            animation: notifyIn 0.18s ease-out both;
         }
 
         .notification.hide {
-            animation: notifyOut 0.32s cubic-bezier(0.4, 0, 1, 1) both;
-        }
-
-        .notification.show .notification-message {
-            animation: notifyMessage 0.5s cubic-bezier(0.22, 1, 0.36, 1) 0.06s both;
+            animation: notifyOut 0.14s ease-in both;
         }
 
         @keyframes notifyIn {
-            0% {
+            from {
                 opacity: 0;
-                transform: translate(-50%, 30px) scale(0.86);
+                transform: translate(-50%, 6px);
             }
-            35% {
+            to {
                 opacity: 1;
-            }
-            50% {
-                transform: translate(-50%, -7px) scale(1.03);
-            }
-            68% {
-                transform: translate(-50%, 3px) scale(0.992);
-            }
-            84% {
-                transform: translate(-50%, -2px) scale(1.005);
-            }
-            100% {
-                opacity: 1;
-                transform: translate(-50%, 0) scale(1);
+                transform: translate(-50%, 0);
             }
         }
 
         @keyframes notifyOut {
             0% {
                 opacity: 1;
-                transform: translate(-50%, 0) scale(1);
+                transform: translate(-50%, 0);
             }
             100% {
                 opacity: 0;
-                transform: translate(-50%, 16px) scale(0.94);
-            }
-        }
-
-        @keyframes notifyMessage {
-            from {
-                opacity: 0;
-                transform: translateY(7px);
-            }
-            to {
-                opacity: 1;
-                transform: translateY(0);
+                transform: translate(-50%, 4px);
             }
         }
 
@@ -791,15 +780,15 @@ content=r"""
             transform: rotate(90deg);
         }
 
-        @keyframes fadeInSlideUp {
-            from {
-                opacity: 0;
-                transform: translateY(4px);
-            }
-            to {
-                opacity: 1;
-                transform: translateY(0);
-            }
+        .main-background, .settings-background {
+            position: absolute;
+            inset: 30px 0 0;
+            contain: layout;
+        }
+
+        .view-inactive {
+            visibility: hidden;
+            pointer-events: none;
         }
 
         .main-background {
@@ -807,19 +796,14 @@ content=r"""
             flex-grow: 1;
             min-width: 0;
             box-sizing: border-box;
-            padding-top: 30px;
             overflow: hidden;
         }
 
         .settings-background {
-            display: none;
-            margin-top: 30px;
-            width: 100%;
-            height: 100%;
+            display: flex;
             background-color: #242424;
             -webkit-font-smoothing: antialiased;
             -moz-osx-font-smoothing: grayscale; 
-            transition: opacity 0.3s ease, transform 0.3s ease;
         }
         
         .settings-container {
@@ -1081,16 +1065,17 @@ content=r"""
             <span> v3</span>
         </div>
         <div class="top-island">
+            <div class="top-navigation">
             <div class="loadingFade icon-container"><svg draggable="false" id="editor" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m8 6-6 6 6 6"/><path d="m16 6 6 6-6 6"/></svg></div>
             <div class="loadingFade icon-container"><svg draggable="false" id="settings" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></div>
-            <div class="underline loadingFade"></div>
+            </div>
         </div>
         <div class="buttons">
             <div id="minimize"><svg draggable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/></svg></div>
             <div id="close"><svg draggable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"/></svg></div>
         </div>
     </div>
-    <div class="settings-background">
+    <div class="settings-background view-inactive" inert aria-hidden="true">
         <div class="settings-container">
             <div class="settings-left">
                 <div class="settings-category active">
@@ -1214,19 +1199,19 @@ content=r"""
         </div>
     </div>
 
-    <div class="main-background">
+    <div class="main-background" aria-hidden="false">
         <div class="left-container loadingFade">
             <div class="left-container-handle"></div>
             <div class="top-left-container">
 
                 <div class="filesystem-buttons loadingFade">
-                    <svg class="loadingFade" draggable="false" id="newFile" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="M12 18v-6M9 15h6"/></svg>
-                    <svg class="loadingFade" draggable="false" id="saveFile" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z"/><path d="M17 21v-8H7v8"/><path d="M7 3v5h8"/></svg>
-                    <svg class="loadingFade" draggable="false" id="saveAll" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                    <svg class="loadingFade" draggable="false" id="newFile" aria-label="New script" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><title>New script</title><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="M12 18v-6M9 15h6"/></svg>
+                    <svg class="loadingFade" draggable="false" id="saveFile" aria-label="Save current file" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><title>Save current file</title><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z"/><path d="M17 21v-8H7v8"/><path d="M7 3v5h8"/></svg>
+                    <svg class="loadingFade" draggable="false" id="saveAll" aria-label="Save all open files" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><title>Save all open files</title><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
                     <div class="spacer"></div>
                     <div class="undo-buttons">
-                        <svg draggable="false" id="undo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>
-                        <svg draggable="false" id="redo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg>
+                        <svg draggable="false" id="undo" aria-label="Undo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><title>Undo</title><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>
+                        <svg draggable="false" id="redo" aria-label="Redo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><title>Redo</title><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg>
                     </div>
                 </div>
             </div>
@@ -1263,7 +1248,7 @@ content=r"""
                 <div class="status-holder">
                     <div id="attach"  class="loadingFade"><svg draggable="false" viewBox="0 0 640 640" fill="currentColor"><path d="M288.6 76.8C344.8 20.6 436 20.6 492.2 76.8C548.4 133 548.4 224.2 492.2 280.4L328.2 444.4C293.8 478.8 238.1 478.8 203.7 444.4C169.3 410 169.3 354.3 203.7 319.9L356.5 167.3C369 154.8 389.3 154.8 401.8 167.3C414.3 179.8 414.3 200.1 401.8 212.6L249 365.3C239.6 374.7 239.6 389.9 249 399.2C258.4 408.5 273.6 408.6 282.9 399.2L446.9 235.2C478.1 204 478.1 153.3 446.9 122.1C415.7 90.9 365 90.9 333.8 122.1L169.8 286.1C116.7 339.2 116.7 425.3 169.8 478.4C222.9 531.5 309 531.5 362.1 478.4L492.3 348.3C504.8 335.8 525.1 335.8 537.6 348.3C550.1 360.8 550.1 381.1 537.6 393.6L407.4 523.6C329.3 601.7 202.7 601.7 124.6 523.6C46.5 445.5 46.5 318.9 124.6 240.8L288.6 76.8z"/></svg></div>
                     <div class="holder loadingFade">
-                        <span id="statusText" class="status-label">Not attached</span>
+                        <span id="statusText" class="status-label">Status</span>
                         <div class="status loadingFade"></div>
                     </div>
                 </div>
@@ -1334,9 +1319,9 @@ content=r"""
         const statusText = document.getElementById('statusText');
         let injecting = false;
 
-        function setStatus(kind, text) {
+        function setStatus(kind) {
             if (statusDiv) statusDiv.className = 'status' + (kind ? ' ' + kind : '');
-            if (statusText) statusText.textContent = text;
+            if (statusText) statusText.textContent = 'Status';
         }
 
         function refreshStatus() {
@@ -1346,9 +1331,9 @@ content=r"""
                 const result = JSON.parse(response);
                 injectionState = result.attached;
                 if (result.attached) {
-                    setStatus('on', 'Attached');
+                    setStatus('on');
                 } else {
-                    setStatus('', 'Not attached');
+                    setStatus('');
                 }
             }).catch(error => {
                 console.error('Error fetching status:', error);
@@ -1368,17 +1353,16 @@ content=r"""
         const resizeHandle = document.querySelector('.left-container-handle');
         const infoContainer = document.querySelector('.info-container');
         const fileSystemButtons = document.querySelector('.top-left-container .filesystem-buttons');
-        const underline = document.querySelector('.underline');
-        const topIsland = document.querySelectorAll('.top-island > div')
+        const topIsland = document.querySelectorAll('.top-navigation > .icon-container')
 
         const settingsContainer = document.querySelector('.settings-main');
         const settingHeaders = document.querySelectorAll('.setting-header');
         const settingCategories = document.querySelectorAll('.settings-category');
-        const settingsButton = document.getElementById('settings');
         const settingsType2Buttons = document.querySelectorAll('.settings-option-button-2');
 
         const mainBackground = document.querySelector('.main-background');
         const settingsBackground = document.querySelector('.settings-background');
+        let activeNavigationView = 0;
         const autocompleteData = {};
         const handles = ['top-left', 'top-right', 'bottom-left', 'bottom-right', 'left', 'right', 'top', 'bottom'];
 
@@ -1386,16 +1370,20 @@ content=r"""
         let editors = {};
         const editorFiles = {};
         const editorKeys = {};
-        const editorNodes = {};
+        const editorViews = {};
+        const editorSubscriptions = {};
         const tabElements = {};
         let currentEditorId = 0;
         let activeEditorId = null;
         let activeTabElement = null;
-        let visibleEditorId = null;
+        let sharedEditor = null;
+        let editorWidth = 0;
+        let editorHeight = 0;
+        let resolveEditorReady;
+        const editorReady = new Promise(resolve => { resolveEditorReady = resolve; });
         let injectionState = false;
         let currentWidth = 300;
         let resizeState = false;
-        let currentIndex = 0;
         let tabsDirty = false;
         let tabsRevision = 0;
         let tabsSaving = false;
@@ -1407,6 +1395,7 @@ content=r"""
         let sidebarResizeX = 0;
         let sidebarLeft = 0;
         let sidebarMode = '';
+        let reduceMotion = false;
 
         require.config({ paths: { 'vs': 'https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.33.0/min/vs' }});
 
@@ -1947,6 +1936,7 @@ content=r"""
                 }
             });
             newTabButton.addEventListener('click', () => createTab());
+            resolveEditorReady();
         });
 
 
@@ -1955,11 +1945,26 @@ content=r"""
             tabsRevision++;
         }
 
+        function revealTab(tab) {
+            const left = tab.offsetLeft;
+            const right = left + tab.offsetWidth;
+            const viewportLeft = tabsContainer.scrollLeft;
+            const viewportWidth = tabsContainer.clientWidth;
+            if (left < viewportLeft) {
+                tabsContainer.scrollLeft = left;
+            } else if (right > viewportLeft + viewportWidth) {
+                tabsContainer.scrollLeft = right - viewportWidth;
+            }
+        }
+
         function createTab(fileName, fileContent, source) {
+            if (typeof monaco === 'undefined') {
+                return editorReady.then(() => createTab(fileName, fileContent, source));
+            }
             const root = source === 'workspace' ? 'workspace' : 'scripts';
             if (fileName) {
                 const existingId = editorKeys[root + ':' + fileName];
-                if (existingId && editors.hasOwnProperty(existingId)) {
+            if (existingId && editors.hasOwnProperty(existingId)) {
                     switchTab(existingId);
                     return;
                 }
@@ -1990,30 +1995,28 @@ content=r"""
             tab.innerHTML = `
                 <svg draggable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/></svg>
                 <span></span>
-                <svg draggable="false" class="close-tab" data-editor-id="${editorId}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+                <svg draggable="false" class="close-tab" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
             `;
             tab.querySelector('span').textContent = displayName;
             tabsContainer.appendChild(tab);
             tabElements[editorId] = tab;
 
-            const editorDiv = document.createElement('div');
-            editorDiv.style.width = "100%";
-            editorDiv.style.height = "100%";
-            editorDiv.style.display = 'none';
-            editorContainer.appendChild(editorDiv);
-            editorNodes[editorId] = editorDiv;
-
-            const editor = monaco.editor.create(editorDiv, {
-                value: typeof fileContent === 'string' ? fileContent : `print("BetterIncognito-V3 On Top!")`,
-                language: 'lua',
-                theme: 'pysploit',
-                smoothScrolling: true,
-                cursorBlinking: "smooth",
-                cursorSmoothCaretAnimation: true,
-                minimap: { enabled: true }
-            });
-            editor.onDidChangeModelContent(markTabsDirty);
-            editors[editorId] = editor;
+            if (!sharedEditor) {
+                sharedEditor = monaco.editor.create(editorContainer, {
+                    model: null,
+                    theme: 'pysploit',
+                    smoothScrolling: true,
+                    cursorBlinking: "smooth",
+                    cursorSmoothCaretAnimation: true,
+                    minimap: { enabled: true }
+                });
+            }
+            const model = monaco.editor.createModel(
+                typeof fileContent === 'string' ? fileContent : `print("BetterIncognito-V3 On Top!")`,
+                'lua'
+            );
+            editorSubscriptions[editorId] = model.onDidChangeContent(markTabsDirty);
+            editors[editorId] = model;
             editorFiles[editorId] = { name: fileName || editorId, root: root };
             if (fileName) {
                 editorKeys[root + ':' + fileName] = editorId;
@@ -2027,16 +2030,19 @@ content=r"""
             });
 
             switchTab(editorId);
-            tab.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+            revealTab(tab);
         }
 
         function switchTab(editorId) {
-            const nextEditor = editors[editorId];
-            if (!nextEditor) {
+            const nextModel = editors[editorId];
+            if (!nextModel || !sharedEditor) {
                 console.log(`Editor ID ${editorId} does not exist.`);
                 return;
             }
-
+            if (activeEditorId === editorId) return;
+            if (activeEditorId !== null && editors[activeEditorId]) {
+                editorViews[activeEditorId] = sharedEditor.saveViewState();
+            }
             if (activeTabElement !== tabElements[editorId]) {
                 if (activeTabElement) activeTabElement.classList.remove('active');
                 const nextTab = tabElements[editorId];
@@ -2046,19 +2052,10 @@ content=r"""
                 }
             }
 
-            if (visibleEditorId !== null && visibleEditorId !== editorId) {
-                const previousNode = editorNodes[visibleEditorId];
-                if (previousNode) previousNode.style.display = 'none';
-            }
-
-            const nextNode = editorNodes[editorId] || nextEditor.getContainerDomNode();
-            if (nextNode) {
-                editorNodes[editorId] = nextNode;
-                nextNode.style.display = 'block';
-            }
-            nextEditor.layout();
-            visibleEditorId = editorId;
+            sharedEditor.setModel(nextModel);
+            if (editorViews[editorId]) sharedEditor.restoreViewState(editorViews[editorId]);
             activeEditorId = editorId;
+            layoutActiveEditor();
         }
 
         function deleteTab(editorId, tab) {
@@ -2076,27 +2073,25 @@ content=r"""
                 delete editorFiles[editorId];
             }
 
-            const editorContainerDiv = editorNodes[editorId] || editorInstance.getContainerDomNode();
+            const wasActive = activeEditorId === editorId;
+            const nextTab = tab.nextElementSibling || tab.previousElementSibling;
+            if (wasActive) sharedEditor.setModel(null);
+            if (editorSubscriptions[editorId]) editorSubscriptions[editorId].dispose();
             editorInstance.dispose();
-            if (editorContainerDiv && editorContainerDiv.parentNode) {
-                editorContainerDiv.parentNode.removeChild(editorContainerDiv);
-            }
             delete editors[editorId];
-            delete editorNodes[editorId];
+            delete editorViews[editorId];
+            delete editorSubscriptions[editorId];
             delete tabElements[editorId];
             tab.remove();
-            if (visibleEditorId === editorId) visibleEditorId = null;
             if (activeEditorId === editorId) activeEditorId = null;
             if (activeTabElement === tab) activeTabElement = null;
             markTabsDirty();
 
             if (Object.keys(editors).length === 0) {
-                editorContainer.innerHTML = '';
                 activeEditorId = null;
-                visibleEditorId = null;
                 activeTabElement = null;
-            } else {
-                switchTab(Object.keys(editors)[0]);
+            } else if (wasActive) {
+                switchTab(nextTab ? nextTab.getAttribute('data-editor-id') : Object.keys(editors)[0]);
             }
         }
 
@@ -2183,7 +2178,7 @@ content=r"""
             });
         }
 
-        let workspaceSignature = '';
+        let workspaceSignature = null;
 
         function fetchWorkspace() {
             if (workspaceFetching) {
@@ -2191,10 +2186,11 @@ content=r"""
                 return Promise.resolve();
             }
             workspaceFetching = true;
-            return pywebview.api.FetchWorkspaceFiles().then(files => {
-                if (files === workspaceSignature) return;
-                workspaceSignature = files;
-                renderFiles(JSON.parse(files), document.querySelector('.workspace-files'), 'workspace');
+            return pywebview.api.FetchWorkspaceFiles(workspaceSignature).then(response => {
+                const result = JSON.parse(response);
+                if (result.files === null) return;
+                renderFiles(result.files, document.querySelector('.workspace-files'), 'workspace');
+                workspaceSignature = result.signature;
             }).catch(error => {
                 console.error('Error fetching workspace files:', error);
             }).finally(() => {
@@ -2206,26 +2202,32 @@ content=r"""
             });
         }
 
-        function updateUnderline(activeDiv) {
-            if (!activeDiv) return;
-            underline.style.transform = `translateX(${activeDiv.offsetLeft}px) scaleX(${activeDiv.clientWidth})`;
+        function setActiveNavigation(activeDiv) {
+            topIsland.forEach(div => {
+                div.classList.toggle('active', div === activeDiv);
+            });
+        }
+
+        function setNavigationView(index) {
+            if ((index !== 0 && index !== 1) || index === activeNavigationView) return;
+            activeNavigationView = index;
+            setActiveNavigation(topIsland[index]);
+            const showEditor = index === 0;
+            mainBackground.classList.toggle('view-inactive', !showEditor);
+            settingsBackground.classList.toggle('view-inactive', showEditor);
+            mainBackground.inert = !showEditor;
+            settingsBackground.inert = showEditor;
+            mainBackground.setAttribute('aria-hidden', String(!showEditor));
+            settingsBackground.setAttribute('aria-hidden', String(showEditor));
+            if (showEditor) layoutActiveEditor();
         }
 
         const firstIcon = topIsland[0];
-        updateUnderline(firstIcon);
+        setActiveNavigation(firstIcon);
 
         topIsland.forEach((div, index) => {
             div.addEventListener('click', function() {
-                currentIndex = index;
-                updateUnderline(this);
-
-                if (index === 0) {
-                    mainBackground.style.display = 'flex';
-                    settingsBackground.style.display = 'none';
-                } else if (index === 1) {
-                    mainBackground.style.display = 'none';
-                    settingsBackground.style.display = 'flex';
-                }
+                setNavigationView(index);
             });
         });
 
@@ -2281,7 +2283,7 @@ content=r"""
                 });
             }, 5000);
 
-            pywebview.api.LoadTabs().then((tabsJson) => {
+            Promise.all([pywebview.api.LoadTabs(), editorReady]).then(([tabsJson]) => {
                 const response = JSON.parse(tabsJson);
                 const tabs = response.tabs;
 
@@ -2320,23 +2322,23 @@ content=r"""
                     }
 
                     injecting = true;
-                    setStatus('busy', 'Attaching...');
+                    setStatus('busy');
 
                     pywebview.api.InitInject().then(response => {
                         const result = JSON.parse(response);
                         injecting = false;
                         if (result.success) {
                             injectionState = true;
-                            setStatus('on', 'Attached');
+                            setStatus('on');
                         } else {
                             injectionState = false;
-                            setStatus('', 'Not attached');
+                            setStatus('');
                         }
                         notify(result.success ? "success" : "error", result.message);
                     }).catch(error => {
                         injecting = false;
                         injectionState = false;
-                        setStatus('', 'Not attached');
+                        setStatus('');
                         notify("error", "Couldn't attach to Roblox. Restart Roblox and try again.");
                     });
                 });
@@ -2466,7 +2468,7 @@ content=r"""
             undoButton.addEventListener('click', function() {
                 if (activeEditorId !== null && editors.hasOwnProperty(activeEditorId)) {
                     const activeEditor = editors[activeEditorId];
-                    activeEditor.trigger('keyboard', 'undo', null);
+                    sharedEditor.trigger('keyboard', 'undo', null);
                 } else {
                     console.log('No active editor to undo');
                 }
@@ -2477,7 +2479,7 @@ content=r"""
             redoButton.addEventListener('click', function() {
                 if (activeEditorId !== null && editors.hasOwnProperty(activeEditorId)) {
                     const activeEditor = editors[activeEditorId];
-                    activeEditor.trigger('keyboard', 'redo', null);
+                    sharedEditor.trigger('keyboard', 'redo', null);
                 } else {
                     console.log('No active editor to redo');
                 }
@@ -2508,19 +2510,47 @@ content=r"""
             });
         }
 
-        folderHeaders.forEach(header => {
-            header.addEventListener('click', function() {
-                const section = header.parentElement;
-                const wrapper = section.querySelector('.files-container-wrapper');
-                const arrow = header.querySelector('.folder-arrow');
-                if (!wrapper) {
-                    return;
-                }
-                wrapper.classList.toggle('collapsed');
-                if (arrow) {
-                    arrow.classList.toggle('rotated');
-                }
+        const folderAnimations = new WeakMap();
+
+        function toggleFolder(header) {
+            const section = header.parentElement;
+            const wrapper = section.querySelector('.files-container-wrapper');
+            if (!wrapper) return;
+            const sections = Array.from(section.parentElement.children);
+            const positions = sections.map(item => item.getBoundingClientRect().top);
+            sections.forEach(item => {
+                const animation = folderAnimations.get(item);
+                if (animation) animation.cancel();
             });
+            const reveal = folderAnimations.get(wrapper);
+            if (reveal) reveal.cancel();
+
+            const collapsed = wrapper.classList.toggle('collapsed');
+            wrapper.inert = collapsed;
+            header.setAttribute('aria-expanded', String(!collapsed));
+            const arrow = header.querySelector('.folder-arrow');
+            if (arrow) arrow.classList.toggle('rotated', !collapsed);
+            if (reduceMotion || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+            const offsets = sections.map((item, index) => positions[index] - item.getBoundingClientRect().top);
+            sections.forEach((item, index) => {
+                if (Math.abs(offsets[index]) < 0.5) return;
+                folderAnimations.set(item, item.animate([
+                    { transform: `translateY(${offsets[index]}px)` },
+                    { transform: 'translateY(0)' }
+                ], { duration: 180, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' }));
+            });
+            if (!collapsed) {
+                folderAnimations.set(wrapper, wrapper.animate([
+                    { opacity: 0, transform: 'translateY(-4px)', clipPath: 'inset(0 0 100% 0)' },
+                    { opacity: 1, transform: 'translateY(0)', clipPath: 'inset(0)' }
+                ], { duration: 180, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' }));
+            }
+        }
+
+        folderHeaders.forEach(header => {
+            header.setAttribute('aria-expanded', 'true');
+            header.addEventListener('click', () => toggleFolder(header));
         });
 
         let activeNotification = null;
@@ -2562,11 +2592,7 @@ content=r"""
             document.body.appendChild(notification);
             activeNotification = notification;
 
-            requestAnimationFrame(() => {
-                requestAnimationFrame(() => {
-                    notification.classList.add('show');
-                });
-            });
+            notification.classList.add('show');
 
             notificationDismissTimer = setTimeout(() => {
                 notification.classList.remove('show');
@@ -2576,7 +2602,7 @@ content=r"""
                     if (activeNotification === notification) {
                         activeNotification = null;
                     }
-                }, 340);
+                }, 160);
             }, 5600);
         }
 
@@ -2621,6 +2647,7 @@ content=r"""
         }
 
         function setAnimDuration(speed) {
+            reduceMotion = speed !== 'restore';
             const skipUrls = [
                 'https://fonts.googleapis.com/css',
                 'https://cdnjs.cloudflare.com'
@@ -2675,11 +2702,6 @@ content=r"""
 
         settingsContainer.addEventListener('scroll', handleSettingsScroll, { passive: true });
         
-        settingsButton.addEventListener('click', function() {
-            settingsBackground.style.display = 'block';
-            settingsBackground.style.opacity = 1;
-        });
-        
         // for type 2 buttons
         settingsType2Buttons.forEach(button => {
             button.addEventListener('click', function() {
@@ -2726,14 +2748,7 @@ content=r"""
                         }
                         break;
                     case 'Minimap':
-                        Object.keys(editors).forEach(editorId => {
-                            const editor = editors[editorId];
-                            if (editor) {
-                                editor.updateOptions({
-                                    minimap: { enabled: !currentState }
-                                });
-                            }
-                        });
+                        if (sharedEditor) sharedEditor.updateOptions({ minimap: { enabled: !currentState } });
                         break;
                     case 'Smooth Cursor':
                         if (currentState) {
@@ -2756,16 +2771,43 @@ content=r"""
         });
 
         function layoutActiveEditor() {
-            if (activeEditorId !== null && editors[activeEditorId]) {
-                editors[activeEditorId].layout();
-            }
+            if (!sharedEditor || document.hidden || activeNavigationView !== 0) return;
+            const width = editorContainer.clientWidth;
+            const height = editorContainer.clientHeight;
+            if (!width || !height || (width === editorWidth && height === editorHeight)) return;
+            editorWidth = width;
+            editorHeight = height;
+            sharedEditor.layout({ width, height });
         }
+
+        const editorResizeObserver = new ResizeObserver(() => {
+            if (windowResizeFrame) return;
+            windowResizeFrame = requestAnimationFrame(() => {
+                windowResizeFrame = null;
+                layoutActiveEditor();
+            });
+        });
+        editorResizeObserver.observe(editorContainer);
+        window.addEventListener('beforeunload', () => {
+            editorResizeObserver.disconnect();
+            if (windowResizeFrame) cancelAnimationFrame(windowResizeFrame);
+            if (sharedEditor) {
+                sharedEditor.setModel(null);
+                sharedEditor.dispose();
+            }
+            Object.keys(editors).forEach(id => {
+                if (editorSubscriptions[id]) editorSubscriptions[id].dispose();
+                editors[id].dispose();
+            });
+        });
+        document.addEventListener('visibilitychange', () => {
+            if (!document.hidden) layoutActiveEditor();
+        });
 
         window.addEventListener('resize', function() {
             if (windowResizeFrame) return;
             windowResizeFrame = requestAnimationFrame(() => {
                 windowResizeFrame = null;
-                updateUnderline(topIsland[currentIndex]);
                 layoutActiveEditor();
             });
         });
@@ -2805,7 +2847,7 @@ content=r"""
                 window.addEventListener('mousemove', onMouseMove);
             }
 
-            document.querySelectorAll('#minimize, #close, .top-island > div').forEach(el => el.addEventListener('mousedown', ev => ev.stopPropagation()));
+            document.querySelectorAll('#minimize, #close, .top-navigation > .icon-container').forEach(el => el.addEventListener('mousedown', ev => ev.stopPropagation()));
 
             dragRegion.addEventListener('mousedown', onMouseDown);
         })();
@@ -2813,6 +2855,8 @@ content=r"""
         handles.forEach(handle => {
             document.getElementById(`${handle}-handle`).addEventListener('mousedown', function(event) {
                 if (event.which === 1 && !resizeState) {
+                    event.preventDefault();
+                    event.stopPropagation();
                     window.pywebview.api.startResize(handle);
                 }
             });

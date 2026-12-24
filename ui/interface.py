@@ -2,6 +2,7 @@ import os
 import sys
 import json
 import time
+import ctypes
 
 import win32api
 import pygetwindow as gw
@@ -13,11 +14,13 @@ if basedir not in sys.path:
     sys.path.insert(0, basedir)
 
 from src.sploit import sploit
+from src.update import paths
 from ui.mainHTML import content as html_ui
 from ui.consoleHTML import content as console_ui
 from ui.manager import EventManager
 
-scripts_path = os.path.join(basedir, "scripts")
+scripts_path = paths.scriptsdir()
+save_path = os.path.join(paths.appdatadir(), "save.json")
 bindir = os.path.join(basedir, "bin")
 
 
@@ -104,12 +107,12 @@ class BetterIncognitoInterfaceAPI:
                 f.write(content)
 
     def SaveTabs(self, tabsData):
-        os.makedirs(bindir, exist_ok=True)
-        with open(os.path.join(bindir, 'save.json'), 'w', encoding="utf-8") as file:
+        os.makedirs(paths.appdatadir(), exist_ok=True)
+        with open(save_path, 'w', encoding="utf-8") as file:
             file.write(tabsData)
 
     def LoadTabs(self):
-        path = os.path.join(bindir, 'save.json')
+        path = save_path
         try:
             if os.path.exists(path):
                 with open(path, 'r', encoding="utf-8") as file:
@@ -124,7 +127,7 @@ class BetterIncognitoInterfaceAPI:
         os.makedirs(scripts_path, exist_ok=True)
         file_path = os.path.join(scripts_path, file_name)
         with open(file_path, 'w') as file:
-            file.write('print("BETTER INCOGNITO V3 ON TOP!!")')
+            file.write('print("BetterIncognito-V3 On Top!")')
 
     def SaveScriptFile(self, file_name, content):
         if not file_name.endswith('.lua') and not file_name.endswith('.luau'):
@@ -210,10 +213,12 @@ class BetterIncognitoInterfaceAPI:
             time.sleep(0.001)
 
     def topMost(self, arg: str):
-        if arg == 'enable':
-            self._attached_window.on_top = True
-        elif arg == 'disable':
-            self._attached_window.on_top = False
+        hwnd = ctypes.windll.user32.FindWindowW(None, "BetterIncognito V3")
+        if not hwnd:
+            return
+        insert_after = -1 if arg == 'enable' else -2
+        ctypes.windll.user32.SetWindowPos.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_uint]
+        ctypes.windll.user32.SetWindowPos(ctypes.c_void_p(hwnd), ctypes.c_void_p(insert_after), 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010)
 
 
 class BetterIncognitoInterface:

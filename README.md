@@ -1,9 +1,6 @@
-# ezsploit
+# BetterIncognito V3
 
-This is the official and latest source code of **ezsploit**.
-
-## Disclaimer
-ezsploit was **NOT** finished which mean this project is really unstable and vulnerable.
+This is the official and latest source code of **BetterIncognito**.
 
 > [!WARNING]  
 > This method is detected, and users should proceed with caution.

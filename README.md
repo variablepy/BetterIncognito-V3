@@ -1,9 +1,6 @@
 # BetterIncognito V3
 
-This is the official and latest source code of **BetterIncognito V3**.
-
-## Disclaimer
-BetterIncognito V3 was **NOT** finished which mean this project is really unstable and vulnerable.
+This is the official and latest source code of **BetterIncognito**.
 
 > [!WARNING]  
 > This method is detected, and users should proceed with caution.
@@ -27,3 +24,4 @@ Thanks To these people who inspired me to make another generation of skids happy
 - [@Ficelloo](https://github.com/Ficelloo)
 - [@jLn0n](https://github.com/jLn0n)
 - [@imagoodmanloll](https://github.com/imagoodmanloll)
+- [@dacodermane](https://github.com/dacodermane)

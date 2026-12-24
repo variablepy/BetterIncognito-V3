@@ -60,99 +60,6 @@ content=r"""
             overflow: hidden;
         }
 
-        .top-left-container {
-            flex: none;
-            padding: 10px 12px 0;
-        }
-
-        .info-container {
-            display: flex;
-            align-items: center;
-        }
-
-        .info-container > img {
-            margin-top: 7px;
-            margin-right: 14px;
-            width: 35px;
-            height: 35px;
-        }
-
-        .info-text > h2 {
-            font-size: 16px;
-            margin-bottom: 0;
-            margin-top: 12px;
-        }
-
-        .info-text > span {
-            color: #a8a8a8;
-            font-size: 12px;
-        }
-        .spacer {
-            flex-grow: 1;
-        }
-
-        .filesystem-buttons {
-            display: flex;
-            align-items: center;
-            background-color: #262626;
-            border: 1px solid #383838;
-            border-radius: 6px;
-            padding: 5px 6px;
-            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
-        }
-
-        .filesystem-buttons > img, .filesystem-buttons > svg {
-            width: 16px;
-            height: 16px;
-            padding: 5px;
-            box-sizing: content-box;
-            border-radius: 4px;
-            margin-right: 2px;
-            cursor: pointer;
-            opacity: 0.7;
-            transition: opacity 0.12s ease, background-color 0.12s ease, color 0.12s ease;
-        }
-
-        .filesystem-buttons > img:hover, .filesystem-buttons > svg:hover {
-            opacity: 1;
-            background-color: #343434;
-            color: #ffffff;
-        }
-
-        .filesystem-buttons > img:active, .filesystem-buttons > svg:active {
-            background-color: #3e3e3e;
-        }
-
-        .filesystem-buttons > img:last-child {
-            margin-right: 0;
-        }
-
-        .undo-buttons {
-            display: flex;
-            gap: 2px;
-        }
-
-        .undo-buttons > img, .undo-buttons > svg {
-            width: 16px;
-            height: 16px;
-            padding: 5px;
-            box-sizing: content-box;
-            border-radius: 4px;
-            cursor: pointer;
-            opacity: 0.7;
-            transition: opacity 0.12s ease, background-color 0.12s ease, color 0.12s ease;
-        }
-
-        .undo-buttons > img:hover, .undo-buttons > svg:hover {
-            opacity: 1;
-            background-color: #343434;
-            color: #ffffff;
-        }
-
-        .undo-buttons > img:active, .undo-buttons > svg:active {
-            background-color: #3e3e3e;
-        }
-
         .bottom-left-container {
             flex: 1;
             min-height: 0;
@@ -394,6 +301,7 @@ content=r"""
         }
 
         .tab {
+            position: relative;
             display: flex;
             align-items: center;
             gap: 6px;
@@ -467,6 +375,35 @@ content=r"""
             color: #ffffff;
         }
 
+        .tab.unsaved::after {
+            content: '';
+            position: absolute;
+            right: 14px;
+            top: 50%;
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: #c7c7c7;
+            transform: translateY(-50%);
+            pointer-events: none;
+        }
+
+        .tab.unsaved > svg.close-tab {
+            opacity: 0;
+        }
+
+        .tab.unsaved:hover::after {
+            opacity: 0;
+        }
+
+        .tab.unsaved:hover > svg.close-tab {
+            opacity: 0.65;
+        }
+
+        .tab.unsaved > svg.close-tab:hover {
+            opacity: 1;
+        }
+
         .editor-container {
             flex: 1;
             min-height: 0;
@@ -511,6 +448,8 @@ content=r"""
             width: 100%;
             height: 30px;
             border-bottom: 1px solid #454545;
+            user-select: none;
+            touch-action: none;
         }
 
         .left-drag-bar {
@@ -707,47 +646,192 @@ content=r"""
             background-color: #303030;
             font-family: inherit;
             font-size: 12px;
+            min-width: 0;
+            flex: 1;
         }
 
         .notification {
             position: fixed;
             z-index: 999999;
             left: 50%;
-            bottom: 22px;
+            bottom: 16px;
             box-sizing: border-box;
-            max-width: min(420px, calc(100vw - 40px));
-            padding: 10px 14px;
-            background-color: #2f2f2f;
-            border: 1px solid #454545;
-            border-radius: 7px;
-            box-shadow: 0 8px 22px rgba(0, 0, 0, 0.35);
-            color: #e2e2e2;
+            width: max-content;
+            max-width: min(440px, calc(100vw - 32px));
+            padding: 9px 12px;
+            background-color: #2d2d2d;
+            border: 1px solid #3e3e3e;
+            border-radius: 6px;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
+            color: #d8d8d8;
             font-size: 12px;
-            line-height: 1.4;
+            font-weight: 400;
+            line-height: 1.5;
             text-align: left;
             pointer-events: none;
             opacity: 0;
-            transform: translate(-50%, 6px);
+            transform: translate(-50%, 4px);
             will-change: transform, opacity;
         }
 
-        .notification-message {
+        .file-context-menu {
+            position: fixed;
+            z-index: 1000000;
+            min-width: 190px;
+            max-width: calc(100vw - 16px);
+            max-height: calc(100vh - 16px);
+            overflow-y: auto;
+            padding: 4px;
+            box-sizing: border-box;
+            border: 1px solid #414141;
+            border-radius: 6px;
+            background-color: #292929;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+        }
+
+        .context-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 24px;
+            width: 100%;
+            padding: 7px 9px;
+            border: 0;
+            border-radius: 3px;
+            background: transparent;
+            color: #d6d6d6;
+            font: 12px "Inter", sans-serif;
+            text-align: left;
+            white-space: nowrap;
+            cursor: pointer;
+        }
+
+        .context-item:hover:not(:disabled), .context-item:focus-visible {
+            background-color: #3a3a3a;
+            outline: none;
+        }
+
+        .context-item:disabled {
+            color: #727272;
+            cursor: default;
+        }
+
+        .context-item.danger {
+            color: #e38a8a;
+        }
+
+        .context-shortcut {
+            color: #909090;
+            font-size: 11px;
+        }
+
+        .context-separator {
+            height: 1px;
+            margin: 4px 5px;
+            background-color: #3b3b3b;
+        }
+
+        .file-confirm-dialog {
+            width: 350px;
+            max-width: calc(100vw - 32px);
+            max-height: calc(100vh - 32px);
+            box-sizing: border-box;
+            overflow: auto;
+            padding: 0;
+            border: 1px solid #454545;
+            border-radius: 8px;
+            background-color: #2c2c2c;
             color: #e2e2e2;
+            font: 12px "Inter", sans-serif;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+        }
+
+        .file-confirm-dialog::backdrop {
+            background: rgba(0, 0, 0, 0.4);
+        }
+
+        .file-confirm-body {
+            padding: 18px 20px;
+        }
+
+        .file-confirm-title {
+            margin: 0 0 8px;
+            font-size: 13px;
+            font-weight: 600;
             overflow-wrap: anywhere;
         }
 
+        .file-confirm-description {
+            margin: 0;
+            color: #a8a8a8;
+            line-height: 1.5;
+        }
+
+        .file-confirm-actions {
+            display: flex;
+            justify-content: flex-end;
+            gap: 8px;
+            padding: 12px 20px;
+            border-top: 1px solid #3a3a3a;
+        }
+
+        .file-confirm-actions button {
+            padding: 7px 12px;
+            border: 1px solid #494949;
+            border-radius: 4px;
+            background: #353535;
+            color: #e2e2e2;
+            font: inherit;
+            cursor: pointer;
+        }
+
+        .file-confirm-actions button:hover {
+            background: #414141;
+        }
+
+        .file-confirm-actions button:focus-visible {
+            outline: 1px solid #aaa;
+            outline-offset: 2px;
+        }
+
+        .file-confirm-actions .file-confirm-delete, .file-confirm-actions .file-confirm-overwrite {
+            border-color: #a64a4a;
+            background: #903b3b;
+            color: #fff;
+        }
+
+        .file-confirm-actions .file-confirm-delete:hover, .file-confirm-actions .file-confirm-overwrite:hover {
+            background: #a34444;
+        }
+
+        .file-confirm-actions .file-confirm-save, .file-confirm-actions .file-confirm-unique {
+            border-color: #d6d6d6;
+            background: #d6d6d6;
+            color: #202020;
+        }
+
+        .file-confirm-actions .file-confirm-save:hover, .file-confirm-actions .file-confirm-unique:hover {
+            background: #ededed;
+        }
+
+        .notification-message {
+            color: inherit;
+            overflow-wrap: anywhere;
+            white-space: pre-wrap;
+        }
+
         .notification.show {
-            animation: notifyIn 0.18s ease-out both;
+            animation: notifyIn 0.14s ease-out both;
         }
 
         .notification.hide {
-            animation: notifyOut 0.14s ease-in both;
+            animation: notifyOut 0.12s ease-in both;
         }
 
         @keyframes notifyIn {
             from {
                 opacity: 0;
-                transform: translate(-50%, 6px);
+                transform: translate(-50%, 4px);
             }
             to {
                 opacity: 1;
@@ -1057,7 +1141,7 @@ content=r"""
     <div id="right-handle" class="handle"></div>
     <div id="top-handle" class="handle"></div>
     <div id="bottom-handle" class="handle"></div>
-    <div class="drag pywebview-drag-region">
+    <div class="drag">
         <div class="left-drag-bar">
             
             <h2>BETTER INCOGNITO</h2>
@@ -1202,19 +1286,6 @@ content=r"""
     <div class="main-background" aria-hidden="false">
         <div class="left-container loadingFade">
             <div class="left-container-handle"></div>
-            <div class="top-left-container">
-
-                <div class="filesystem-buttons loadingFade">
-                    <svg class="loadingFade" draggable="false" id="newFile" aria-label="New script" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><title>New script</title><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="M12 18v-6M9 15h6"/></svg>
-                    <svg class="loadingFade" draggable="false" id="saveFile" aria-label="Save current file" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><title>Save current file</title><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z"/><path d="M17 21v-8H7v8"/><path d="M7 3v5h8"/></svg>
-                    <svg class="loadingFade" draggable="false" id="saveAll" aria-label="Save all open files" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><title>Save all open files</title><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-                    <div class="spacer"></div>
-                    <div class="undo-buttons">
-                        <svg draggable="false" id="undo" aria-label="Undo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><title>Undo</title><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>
-                        <svg draggable="false" id="redo" aria-label="Redo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><title>Redo</title><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg>
-                    </div>
-                </div>
-            </div>
             <div class="bottom-left-container">
                 <div class="folder-section">
                     <div class="folder-header" data-folder="scripts">
@@ -1310,11 +1381,6 @@ content=r"""
         const attachButton = document.getElementById('attach');
         const executeButton = document.getElementById('execute');
         const dragRegion = document.querySelector('.drag')
-        const newFile = document.querySelector('#newFile')
-        const saveFile = document.querySelector('#saveFile')
-        const saveAll = document.querySelector('#saveAll')
-        const undoButton = document.querySelector('#undo')
-        const redoButton = document.querySelector('#redo')
         const statusDiv = document.querySelector('.status');
         const statusText = document.getElementById('statusText');
         let injecting = false;
@@ -1351,8 +1417,6 @@ content=r"""
         const consoleButton = document.getElementById('console');
         const leftContainer = document.querySelector('.left-container');
         const resizeHandle = document.querySelector('.left-container-handle');
-        const infoContainer = document.querySelector('.info-container');
-        const fileSystemButtons = document.querySelector('.top-left-container .filesystem-buttons');
         const topIsland = document.querySelectorAll('.top-navigation > .icon-container')
 
         const settingsContainer = document.querySelector('.settings-main');
@@ -1372,6 +1436,8 @@ content=r"""
         const editorKeys = {};
         const editorViews = {};
         const editorSubscriptions = {};
+        const editorSaveStates = {};
+        const closingTabs = new Set();
         const tabElements = {};
         let currentEditorId = 0;
         let activeEditorId = null;
@@ -1390,6 +1456,8 @@ content=r"""
         let statusRequestPending = false;
         let workspaceFetching = false;
         let workspaceRefreshQueued = false;
+        let scriptsFetching = false;
+        let scriptsRefreshQueued = false;
         let windowResizeFrame = null;
         let sidebarResizeFrame = null;
         let sidebarResizeX = 0;
@@ -1957,37 +2025,52 @@ content=r"""
             }
         }
 
-        function createTab(fileName, fileContent, source) {
+        function isTabUnsaved(editorId) {
+            const model = editors[editorId];
+            const state = editorSaveStates[editorId];
+            return !!model && (!state || state.version === null || model.getAlternativeVersionId() !== state.version);
+        }
+
+        function updateTabUnsaved(editorId) {
+            const tab = tabElements[editorId];
+            const state = editorSaveStates[editorId];
+            if (!tab || !state) return;
+            const dirty = isTabUnsaved(editorId);
+            if (state.dirty === dirty) return;
+            state.dirty = dirty;
+            tab.classList.toggle('unsaved', dirty);
+            const name = tab.querySelector('span').textContent;
+            tab.title = name + (dirty ? ' — Unsaved changes' : '');
+            tab.setAttribute('aria-label', name + (dirty ? ', unsaved changes' : ''));
+        }
+
+        function tabFileName(root, name) {
+            return root === 'scripts' ? name.replace(/\.lua$/, '') : name;
+        }
+
+        function associatedTabIds(root, name) {
+            const normalized = tabFileName(root, name);
+            return Object.keys(editorFiles).filter(id => {
+                const info = editorFiles[id];
+                return info.associated && info.root === root && info.name === normalized;
+            });
+        }
+
+        function createTab(fileName, fileContent, source, saved = !!fileName, restoreDuplicate = false) {
             if (typeof monaco === 'undefined') {
-                return editorReady.then(() => createTab(fileName, fileContent, source));
+                return editorReady.then(() => createTab(fileName, fileContent, source, saved, restoreDuplicate));
             }
             const root = source === 'workspace' ? 'workspace' : 'scripts';
-            if (fileName) {
-                const existingId = editorKeys[root + ':' + fileName];
-            if (existingId && editors.hasOwnProperty(existingId)) {
+            const associated = typeof fileName === 'string' && fileName.length > 0;
+            const displayName = associated ? tabFileName(root, fileName) : 'Untitled Tab';
+            if (associated && !restoreDuplicate) {
+                const existingId = editorKeys[root + ':' + displayName];
+                if (existingId && editors.hasOwnProperty(existingId)) {
                     switchTab(existingId);
-                    return;
+                    return existingId;
                 }
             }
-
-            let counter = 1;
-            const fallbackName = `Tab ${counter}`;
-            let displayName = fileName || fallbackName;
-            if (!fileName) {
-                while (editors.hasOwnProperty(`Tab ${counter}`)) {
-                    counter++;
-                    displayName = `Tab ${counter}`;
-                }
-            }
-
-            let editorId = displayName;
-            if (editors.hasOwnProperty(editorId)) {
-                let suffix = 2;
-                while (editors.hasOwnProperty(displayName + ' ' + suffix)) {
-                    suffix++;
-                }
-                editorId = displayName + ' ' + suffix;
-            }
+            const editorId = 'editor-' + (++currentEditorId);
 
             const tab = document.createElement('div');
             tab.setAttribute('data-editor-id', editorId);
@@ -2008,29 +2091,35 @@ content=r"""
                     smoothScrolling: true,
                     cursorBlinking: "smooth",
                     cursorSmoothCaretAnimation: true,
+                    padding: { top: 10, bottom: 10 },
                     minimap: { enabled: true }
                 });
+                registerEditorActions(sharedEditor);
             }
             const model = monaco.editor.createModel(
                 typeof fileContent === 'string' ? fileContent : `print("BetterIncognito-V3 On Top!")`,
                 'lua'
             );
-            editorSubscriptions[editorId] = model.onDidChangeContent(markTabsDirty);
             editors[editorId] = model;
-            editorFiles[editorId] = { name: fileName || editorId, root: root };
-            if (fileName) {
-                editorKeys[root + ':' + fileName] = editorId;
-            }
+            editorFiles[editorId] = { name: displayName, root: root, associated: associated };
+            if (associated) editorKeys[root + ':' + displayName] = editorId;
+            editorSaveStates[editorId] = { version: associated && saved ? model.getAlternativeVersionId() : null };
+            editorSubscriptions[editorId] = model.onDidChangeContent(() => {
+                markTabsDirty();
+                updateTabUnsaved(editorId);
+            });
+            updateTabUnsaved(editorId);
             markTabsDirty();
 
             tab.addEventListener('click', () => switchTab(editorId));
             tab.querySelector('.close-tab').addEventListener('click', (e) => {
                 e.stopPropagation();
-                deleteTab(editorId, tab);
+                requestCloseTab(editorId, tab);
             });
 
             switchTab(editorId);
             revealTab(tab);
+            return editorId;
         }
 
         function switchTab(editorId) {
@@ -2067,10 +2156,15 @@ content=r"""
             const fileInfo = editorFiles[editorId];
             if (fileInfo) {
                 const key = fileInfo.root + ':' + fileInfo.name;
-                if (editorKeys[key] === editorId) {
+                const ownedKey = fileInfo.associated && editorKeys[key] === editorId;
+                if (ownedKey) {
                     delete editorKeys[key];
                 }
                 delete editorFiles[editorId];
+                if (ownedKey) {
+                    const replacement = associatedTabIds(fileInfo.root, fileInfo.name)[0];
+                    if (replacement) editorKeys[key] = replacement;
+                }
             }
 
             const wasActive = activeEditorId === editorId;
@@ -2081,6 +2175,7 @@ content=r"""
             delete editors[editorId];
             delete editorViews[editorId];
             delete editorSubscriptions[editorId];
+            delete editorSaveStates[editorId];
             delete tabElements[editorId];
             tab.remove();
             if (activeEditorId === editorId) activeEditorId = null;
@@ -2088,8 +2183,8 @@ content=r"""
             markTabsDirty();
 
             if (Object.keys(editors).length === 0) {
-                activeEditorId = null;
-                activeTabElement = null;
+                createTab();
+                sharedEditor.focus();
             } else if (wasActive) {
                 switchTab(nextTab ? nextTab.getAttribute('data-editor-id') : Object.keys(editors)[0]);
             }
@@ -2099,7 +2194,532 @@ content=r"""
             resizeState = arg;
         }
 
+        async function requestCloseTab(editorId, tab = tabElements[editorId]) {
+            const model = editors[editorId];
+            if (!model || !tab || closingTabs.has(editorId)) return false;
+            closingTabs.add(editorId);
+            try {
+                if (isTabUnsaved(editorId)) {
+                    switchTab(editorId);
+                    const name = tab.querySelector('span').textContent;
+                    const choice = await confirmUnsavedTab(name);
+                    if (choice === 'cancel') return false;
+                    if (choice === 'save') {
+                        if (!await saveTab(editorId)) return false;
+                        if (editors[editorId] !== model) return false;
+                        if (isTabUnsaved(editorId)) {
+                            notify('info', 'There are newer unsaved changes. The tab was kept open.');
+                            return false;
+                        }
+                    } else if (choice !== 'discard') {
+                        return false;
+                    }
+                }
+                if (editors[editorId] !== model) return false;
+                deleteTab(editorId, tab);
+                return true;
+            } finally {
+                closingTabs.delete(editorId);
+            }
+        }
+
+        const fileSaveQueues = new Map();
+        let fileSavePipeline = Promise.resolve();
+        const deletingFiles = new Set();
+        const pendingFileRoots = new Set();
+        let activeFileInput = null;
+        let fileContextMenu = null;
+        let fileContextOrigin = null;
+        let activeFileConfirmation = null;
+
+        function refreshFileSource(root, force = false) {
+            pendingFileRoots.delete(root);
+            if (root === 'workspace') {
+                if (force) workspaceSignature = null;
+                return fetchWorkspace();
+            }
+            if (force) scriptsSignature = '';
+            return fetchScripts();
+        }
+
+        function bindSavedTab(editorId, model, root, diskName, content, version) {
+            if (editors[editorId] !== model) return;
+            const previous = editorFiles[editorId];
+            const name = tabFileName(root, diskName);
+            const oldKey = previous.root + ':' + previous.name;
+            if (previous.associated && editorKeys[oldKey] === editorId) delete editorKeys[oldKey];
+            editorFiles[editorId] = { name: name, root: root, associated: true };
+            if (previous.associated && (previous.name !== name || previous.root !== root)) {
+                const replacement = associatedTabIds(previous.root, previous.name)[0];
+                if (replacement) editorKeys[oldKey] = replacement;
+            }
+            editorKeys[root + ':' + name] = editorId;
+            const tab = tabElements[editorId];
+            tab.querySelector('span').textContent = name;
+            editorSaveStates[editorId].version = version;
+            editorSaveStates[editorId].dirty = undefined;
+            updateTabUnsaved(editorId);
+            for (const otherId of associatedTabIds(root, name)) {
+                if (otherId === editorId) continue;
+                const other = editors[otherId];
+                editorSaveStates[otherId].version = other.getValue() === content ? other.getAlternativeVersionId() : null;
+                updateTabUnsaved(otherId);
+            }
+            markTabsDirty();
+        }
+
+        async function saveTab(editorId = activeEditorId, quiet = false) {
+            const model = editors[editorId];
+            if (!model) return false;
+            model.pushStackElement();
+            const content = model.getValue();
+            const version = model.getAlternativeVersionId();
+            const task = fileSavePipeline.catch(() => {}).then(async () => {
+                if (editors[editorId] !== model) return null;
+                const info = editorFiles[editorId];
+                const diskName = info.root === 'scripts' && !/\.(lua|luau|txt)$/.test(info.name) ? info.name + '.lua' : info.name;
+                if (deletingFiles.has(info.root + ':' + diskName)) return null;
+                const sharedTarget = associatedTabIds(info.root, info.name).some(id => id !== editorId);
+                const mode = info.associated && !sharedTarget ? 'update' : 'create';
+                let result = JSON.parse(await pywebview.api.SaveTabFile(info.name, content, info.root, mode));
+                if (result.status === 'conflict') {
+                    const choice = await confirmSaveConflict(result.name);
+                    if (choice === 'cancel') return null;
+                    if (deletingFiles.has(info.root + ':' + diskName)) return null;
+                    result = JSON.parse(await pywebview.api.SaveTabFile(info.name, content, info.root, choice));
+                }
+                if (result.status !== 'saved') throw new Error('The file was not saved');
+                bindSavedTab(editorId, model, info.root, result.name, content, version);
+                return { name: result.name, root: info.root };
+            });
+            fileSavePipeline = task;
+            fileSaveQueues.set(editorId, task);
+            try {
+                const result = await task;
+                if (!result) return false;
+                if (!quiet) {
+                    notify('success', `Saved ${result.name}.`);
+                    refreshFileSource(result.root);
+                }
+                return true;
+            } catch (error) {
+                console.error('Error saving file:', error);
+                notify('error', "Couldn't save your file. Please try again.");
+                return false;
+            } finally {
+                if (fileSaveQueues.get(editorId) === task) fileSaveQueues.delete(editorId);
+            }
+        }
+
+        async function saveAllTabs() {
+            const ids = Object.keys(editors);
+            if (!ids.length) return false;
+            try {
+                for (const id of ids) {
+                    if (!await saveTab(id, true)) return false;
+                }
+                if (Object.keys(editors).some(isTabUnsaved)) {
+                    notify('info', 'Some tabs still have unsaved changes.');
+                    return false;
+                }
+                notify('success', 'Saved all open files.');
+                return true;
+            } finally {
+                fetchScripts();
+                fetchWorkspace();
+            }
+        }
+
+        function showFileConfirmation(titleText, descriptionText, choices) {
+            if (activeFileConfirmation) return Promise.resolve('cancel');
+            closeFileContextMenu();
+            return new Promise(resolve => {
+                const origin = document.activeElement;
+                const dialog = document.createElement('dialog');
+                dialog.className = 'file-confirm-dialog';
+                dialog.setAttribute('role', 'alertdialog');
+                dialog.setAttribute('aria-labelledby', 'file-confirm-title');
+                dialog.setAttribute('aria-describedby', 'file-confirm-description');
+                const body = document.createElement('div');
+                body.className = 'file-confirm-body';
+                const title = document.createElement('h2');
+                title.id = 'file-confirm-title';
+                title.className = 'file-confirm-title';
+                title.textContent = titleText;
+                const description = document.createElement('p');
+                description.id = 'file-confirm-description';
+                description.className = 'file-confirm-description';
+                description.textContent = descriptionText;
+                body.appendChild(title);
+                body.appendChild(description);
+                const actions = document.createElement('div');
+                actions.className = 'file-confirm-actions';
+                const buttons = choices.map(choice => {
+                    const button = document.createElement('button');
+                    button.type = 'button';
+                    button.className = 'file-confirm-' + choice.value;
+                    button.textContent = choice.label;
+                    actions.appendChild(button);
+                    return button;
+                });
+                dialog.appendChild(body);
+                dialog.appendChild(actions);
+                let settled = false;
+                const finish = accepted => {
+                    if (settled) return;
+                    settled = true;
+                    activeFileConfirmation = null;
+                    if (dialog.open) dialog.close();
+                    dialog.remove();
+                    if (origin && origin.isConnected) origin.focus({ preventScroll: true });
+                    resolve(accepted);
+                };
+                activeFileConfirmation = { cancel: () => finish('cancel') };
+                buttons.forEach((button, index) => {
+                    button.addEventListener('click', () => finish(choices[index].value));
+                });
+                dialog.addEventListener('cancel', event => {
+                    event.preventDefault();
+                    finish('cancel');
+                });
+                dialog.addEventListener('close', () => finish('cancel'));
+                dialog.addEventListener('click', event => {
+                    if (event.target !== dialog) return;
+                    const bounds = dialog.getBoundingClientRect();
+                    if (event.clientX < bounds.left || event.clientX > bounds.right ||
+                        event.clientY < bounds.top || event.clientY > bounds.bottom) finish('cancel');
+                });
+                document.body.appendChild(dialog);
+                try {
+                    dialog.showModal();
+                    buttons[0].focus({ preventScroll: true });
+                } catch (error) {
+                    console.error('Error opening confirmation:', error);
+                    finish('cancel');
+                    notify('error', "Couldn't open the confirmation. No action was taken.");
+                }
+            });
+        }
+
+        function confirmDeleteFile(name) {
+            return showFileConfirmation(
+                `Delete "${name}"?`,
+                'This permanently removes the file and closes its open tab.',
+                [{ value: 'cancel', label: 'Cancel' }, { value: 'delete', label: 'Delete' }]
+            ).then(choice => choice === 'delete');
+        }
+
+        function confirmSaveConflict(name) {
+            return showFileConfirmation(
+                `"${name}" already exists`,
+                'Overwrite the existing file, or keep both using a numbered filename?',
+                [{ value: 'cancel', label: 'Cancel' }, { value: 'unique', label: 'Keep Both' }, { value: 'overwrite', label: 'Overwrite' }]
+            );
+        }
+
+        function confirmUnsavedTab(name) {
+            return showFileConfirmation(
+                `Save changes to "${name}"?`,
+                'This tab has unsaved changes. Save them before closing, or discard them.',
+                [{ value: 'cancel', label: 'Cancel' }, { value: 'discard', label: 'Discard' }, { value: 'save', label: 'Save' }]
+            );
+        }
+
+        async function deleteStoredFile(file, root) {
+            const key = root + ':' + file.name;
+            if (deletingFiles.has(key)) return false;
+            deletingFiles.add(key);
+            const name = root === 'scripts' ? file.name.replace(/\.lua$/, '') : file.name;
+            try {
+                if (!await confirmDeleteFile(file.name)) return false;
+                await fileSavePipeline.catch(() => {});
+                await pywebview.api.DeleteStoredFile(file.name, root);
+                for (const currentId of associatedTabIds(root, name)) {
+                    if (tabElements[currentId]) deleteTab(currentId, tabElements[currentId]);
+                }
+                refreshFileSource(root, true);
+                notify('success', `Deleted ${file.name}.`);
+                return true;
+            } catch (error) {
+                console.error('Error deleting file:', error);
+                refreshFileSource(root, true);
+                notify('error', "Couldn't delete that file. It may be in use or already removed.");
+                return false;
+            } finally {
+                deletingFiles.delete(key);
+            }
+        }
+
+        function onFilesChanged(root) {
+            if (root !== 'scripts' && root !== 'workspace') return;
+            pendingFileRoots.add(root);
+            flushFileChanges();
+        }
+
+        function flushFileChanges() {
+            if (document.hidden || activeNavigationView !== 0) return;
+            for (const root of Array.from(pendingFileRoots)) {
+                if (!document.querySelector(`.${root}-files .file-name-input`)) refreshFileSource(root);
+            }
+        }
+
+        function registerEditorActions(editor) {
+            editor.addAction({
+                id: 'betterincognito.save',
+                label: 'Save File',
+                keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS],
+                contextMenuGroupId: '9_file',
+                contextMenuOrder: 1,
+                run: () => saveTab()
+            });
+            editor.addAction({
+                id: 'betterincognito.saveAll',
+                label: 'Save All Files',
+                keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyMod.Shift | monaco.KeyCode.KeyS],
+                contextMenuGroupId: '9_file',
+                contextMenuOrder: 2,
+                run: () => saveAllTabs()
+            });
+        }
+
+        function beginNewFile(root = 'scripts') {
+            if (activeFileInput && activeFileInput.isConnected) {
+                activeFileInput.focus();
+                return;
+            }
+            const header = document.querySelector(`.folder-header[data-folder="${root}"]`);
+            const container = document.querySelector(root === 'workspace' ? '.workspace-files' : '.scripts-files');
+            if (!header || !container) return;
+            const wrapper = header.parentElement.querySelector('.files-container-wrapper');
+            if (wrapper.classList.contains('collapsed')) toggleFolder(header);
+            const empty = container.querySelector('.files-empty');
+            if (empty) empty.remove();
+            const row = document.createElement('div');
+            row.className = 'file-wrapper';
+            const file = document.createElement('div');
+            file.className = 'file';
+            const input = document.createElement('input');
+            input.className = 'file-name-input';
+            input.placeholder = root === 'workspace' ? 'Filename or folder/file.lua' : 'New script.lua';
+            input.setAttribute('aria-label', 'New filename; Enter to create, Escape to cancel');
+            activeFileInput = input;
+            file.appendChild(input);
+            row.appendChild(file);
+            container.prepend(row);
+            let creating = false;
+            const cancel = () => {
+                if (creating) return;
+                row.remove();
+                if (activeFileInput === input) activeFileInput = null;
+                refreshFileSource(root, true);
+            };
+            input.addEventListener('blur', cancel);
+            input.addEventListener('keydown', async event => {
+                if (event.isComposing) return;
+                if (event.key === 'Escape') {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    cancel();
+                    return;
+                }
+                if (event.key !== 'Enter' || creating) return;
+                event.preventDefault();
+                event.stopPropagation();
+                let name = input.value.trim();
+                if (!name) return;
+                if (!/\.[^/\\]+$/.test(name)) name += '.lua';
+                creating = true;
+                input.disabled = true;
+                try {
+                    const content = root === 'workspace'
+                        ? await pywebview.api.CreateWorkspaceFile(name)
+                        : await pywebview.api.CreateScriptFile(name);
+                    row.remove();
+                    activeFileInput = null;
+                    await editorReady;
+                    createTab(root === 'scripts' ? name.replace(/\.lua$/, '') : name, content, root);
+                    refreshFileSource(root, true);
+                    sharedEditor.focus();
+                } catch (error) {
+                    console.error('Error creating file:', error);
+                    creating = false;
+                    input.disabled = false;
+                    input.setAttribute('aria-invalid', 'true');
+                    input.focus();
+                    notify('error', "Couldn't create that file. Check the name and make sure it doesn't already exist.");
+                }
+            });
+            input.focus();
+        }
+
+        function closeFileContextMenu(restoreFocus = false) {
+            if (!fileContextMenu) return;
+            fileContextMenu.remove();
+            fileContextMenu = null;
+            const origin = fileContextOrigin;
+            fileContextOrigin = null;
+            if (restoreFocus && origin && origin.isConnected) origin.focus({ preventScroll: true });
+        }
+
+        function showFileContextMenu(event, items) {
+            event.preventDefault();
+            event.stopPropagation();
+            closeFileContextMenu();
+            fileContextOrigin = document.activeElement;
+            const menu = document.createElement('div');
+            menu.className = 'file-context-menu';
+            menu.setAttribute('role', 'menu');
+            menu.setAttribute('aria-label', 'File actions');
+            for (const item of items) {
+                const button = document.createElement(item.separator ? 'div' : 'button');
+                if (item.separator) {
+                    button.className = 'context-separator';
+                    button.setAttribute('role', 'separator');
+                } else {
+                    button.type = 'button';
+                    button.className = 'context-item' + (item.danger ? ' danger' : '');
+                    button.setAttribute('role', 'menuitem');
+                    button.disabled = item.disabled === true;
+                    const label = document.createElement('span');
+                    label.textContent = item.label;
+                    button.appendChild(label);
+                    if (item.shortcut) {
+                        const shortcut = document.createElement('span');
+                        shortcut.className = 'context-shortcut';
+                        shortcut.textContent = item.shortcut;
+                        button.appendChild(shortcut);
+                    }
+                    button.addEventListener('click', () => {
+                        closeFileContextMenu(true);
+                        return Promise.resolve().then(item.run).catch(error => {
+                            console.error('File action failed:', error);
+                            notify('error', "Couldn't complete that action. Please try again.");
+                        });
+                    });
+                }
+                menu.appendChild(button);
+            }
+            fileContextMenu = menu;
+            document.body.appendChild(menu);
+            const x = event.clientX || 8;
+            const y = event.clientY || 38;
+            const bounds = menu.getBoundingClientRect();
+            menu.style.left = `${Math.max(8, Math.min(x, window.innerWidth - bounds.width - 8))}px`;
+            menu.style.top = `${Math.max(8, Math.min(y, window.innerHeight - bounds.height - 8))}px`;
+            const buttons = Array.from(menu.querySelectorAll('button:not(:disabled)'));
+            if (buttons[0]) buttons[0].focus({ preventScroll: true });
+            menu.addEventListener('contextmenu', e => e.preventDefault());
+            menu.addEventListener('keydown', e => {
+                const index = buttons.indexOf(document.activeElement);
+                let next = null;
+                if (e.key === 'ArrowDown') next = (index + 1) % buttons.length;
+                if (e.key === 'ArrowUp') next = (index - 1 + buttons.length) % buttons.length;
+                if (e.key === 'Home') next = 0;
+                if (e.key === 'End') next = buttons.length - 1;
+                if (e.key === 'Escape') closeFileContextMenu(true);
+                if (next !== null && buttons[next]) buttons[next].focus();
+                if (next !== null || e.key === 'Escape') {
+                    e.preventDefault();
+                    e.stopPropagation();
+                }
+                if (e.key === 'Tab') closeFileContextMenu(true);
+            });
+        }
+
+        function handleFileShortcut(event) {
+            if (activeNavigationView !== 0 || !(event.ctrlKey || event.metaKey) || event.altKey) return false;
+            const key = event.key.toLowerCase();
+            if (key !== 's' && key !== 'n' && key !== 'w') return false;
+            if (key === 'w' && event.shiftKey) return false;
+            event.preventDefault();
+            event.stopPropagation();
+            if (event.repeat || activeFileConfirmation || (activeFileInput && event.target === activeFileInput)) return true;
+            closeFileContextMenu();
+            if (key === 's') {
+                if (event.shiftKey) saveAllTabs();
+                else saveTab();
+            } else if (key === 'w') {
+                requestCloseTab(activeEditorId);
+            } else {
+                createTab();
+            }
+            return true;
+        }
+
+        document.addEventListener('keydown', handleFileShortcut, true);
+        document.addEventListener('pointerdown', event => {
+            if (fileContextMenu && !fileContextMenu.contains(event.target)) closeFileContextMenu();
+        }, true);
+        window.addEventListener('blur', () => closeFileContextMenu());
+        window.addEventListener('resize', () => closeFileContextMenu());
+        document.addEventListener('scroll', event => {
+            if (fileContextMenu && !fileContextMenu.contains(event.target)) closeFileContextMenu();
+        }, true);
+
+        tabsContainer.addEventListener('contextmenu', event => {
+            const tab = event.target.closest('.tab');
+            const id = tab ? tab.getAttribute('data-editor-id') : activeEditorId;
+            const items = [
+                { label: 'New Tab', shortcut: 'Ctrl+N', run: () => createTab() },
+                { separator: true },
+                { label: 'Save', shortcut: 'Ctrl+S', disabled: !editors[id], run: () => saveTab(id) },
+                { label: 'Save All', shortcut: 'Ctrl+Shift+S', disabled: !Object.keys(editors).length, run: () => saveAllTabs() }
+            ];
+            if (tab) {
+                items.push({ separator: true }, { label: 'Close Tab', shortcut: 'Ctrl+W', run: () => requestCloseTab(id, tab) });
+            }
+            showFileContextMenu(event, items);
+        });
+
+        function explorerRootAt(event) {
+            const section = event.target.closest('.folder-section');
+            if (section) return section.querySelector('.folder-header').dataset.folder;
+            let root = 'scripts';
+            folderHeaders.forEach(header => {
+                const bounds = header.getBoundingClientRect();
+                if (bounds.height > 0 && event.clientY >= bounds.top) root = header.dataset.folder;
+            });
+            return root;
+        }
+
+        leftContainer.addEventListener('contextmenu', event => {
+            const root = explorerRootAt(event);
+            const container = event.target.closest('.files-container');
+            const row = event.target.closest('.file');
+            const data = container && fileContainers.get(container);
+            const file = data && row && data.get(row);
+            const name = file && (root === 'scripts' ? file.name.replace(/\.lua$/, '') : file.name);
+            const id = file && editorKeys[root + ':' + name];
+            const items = [];
+            if (file) {
+                items.push(
+                    { label: 'Open', disabled: !!file.binary, run: () => openStoredFile(file, root) },
+                    { label: 'Save', shortcut: 'Ctrl+S', disabled: !editors[id], run: () => saveTab(id) },
+                    { label: 'Delete', danger: true, run: () => deleteStoredFile(file, root) },
+                    { separator: true }
+                );
+            }
+            items.push({ label: root === 'workspace' ? 'New File' : 'New Script', run: () => beginNewFile(root) });
+            if (root !== 'workspace') {
+                items.push({ label: 'New Tab', shortcut: 'Ctrl+N', run: () => createTab() });
+            }
+            items.push(
+                { separator: true },
+                { label: 'Save All', shortcut: 'Ctrl+Shift+S', disabled: !Object.keys(editors).length, run: () => saveAllTabs() }
+            );
+            showFileContextMenu(event, items);
+        });
+
         const fileContainers = new WeakMap();
+
+        function openStoredFile(file, source) {
+            if (source === 'workspace' && file.binary) {
+                notify('info', "This file can't be opened in the editor.");
+                return;
+            }
+            const name = source === 'scripts' ? file.name.replace(/\.lua$/, '') : file.name;
+            createTab(name, file.content, source);
+        }
 
         function bindFileContainer(container, source) {
             let fileData = fileContainers.get(container);
@@ -2112,26 +2732,13 @@ content=r"""
                 if (!fileDiv || !container.contains(fileDiv)) return;
                 const fileObj = fileData.get(fileDiv);
                 if (!fileObj) return;
-                if (source === 'workspace' && fileObj.binary) {
-                    notify("info", "This file can't be opened in the editor.");
-                    return;
-                }
-                let displayName = fileObj.name;
-                if (source === 'scripts') {
-                    displayName = displayName.replace(/\.lua$/, '');
-                }
-                const existingId = editorKeys[source + ':' + displayName];
-                if (existingId && editors.hasOwnProperty(existingId)) {
-                    switchTab(existingId);
-                } else {
-                    createTab(displayName, fileObj.content, source);
-                }
+                openStoredFile(fileObj, source);
             });
             return fileData;
         }
 
         function renderFiles(filesArray, container, source) {
-            if (!container) return;
+            if (!container || container.querySelector('.file-name-input')) return false;
             const fileData = bindFileContainer(container, source);
             container.innerHTML = '';
             if (filesArray.length === 0) {
@@ -2139,7 +2746,7 @@ content=r"""
                 empty.className = 'files-empty';
                 empty.textContent = source === 'workspace' ? 'No workspace files' : 'No scripts yet';
                 container.appendChild(empty);
-                return;
+                return true;
             }
             const fragment = document.createDocumentFragment();
             filesArray.forEach(fileObj => {
@@ -2164,23 +2771,38 @@ content=r"""
                 fragment.appendChild(fileWrapper);
             });
             container.appendChild(fragment);
+            return true;
         }
 
         let scriptsSignature = '';
 
         function fetchScripts() {
+            if (document.querySelector('.scripts-files .file-name-input')) return Promise.resolve();
+            if (scriptsFetching) {
+                scriptsRefreshQueued = true;
+                return Promise.resolve();
+            }
+            scriptsFetching = true;
             return pywebview.api.FetchStoredScripts().then(files => {
                 if (files === scriptsSignature) return;
-                scriptsSignature = files;
-                renderFiles(JSON.parse(files), document.querySelector('.scripts-files'), 'scripts');
+                if (renderFiles(JSON.parse(files), document.querySelector('.scripts-files'), 'scripts') !== false) {
+                    scriptsSignature = files;
+                }
             }).catch(error => {
                 console.error('Error fetching scripts:', error);
+            }).finally(() => {
+                scriptsFetching = false;
+                if (scriptsRefreshQueued) {
+                    scriptsRefreshQueued = false;
+                    fetchScripts();
+                }
             });
         }
 
         let workspaceSignature = null;
 
         function fetchWorkspace() {
+            if (document.querySelector('.workspace-files .file-name-input')) return Promise.resolve();
             if (workspaceFetching) {
                 workspaceRefreshQueued = true;
                 return Promise.resolve();
@@ -2189,8 +2811,9 @@ content=r"""
             return pywebview.api.FetchWorkspaceFiles(workspaceSignature).then(response => {
                 const result = JSON.parse(response);
                 if (result.files === null) return;
-                renderFiles(result.files, document.querySelector('.workspace-files'), 'workspace');
-                workspaceSignature = result.signature;
+                if (renderFiles(result.files, document.querySelector('.workspace-files'), 'workspace') !== false) {
+                    workspaceSignature = result.signature;
+                }
             }).catch(error => {
                 console.error('Error fetching workspace files:', error);
             }).finally(() => {
@@ -2219,7 +2842,10 @@ content=r"""
             settingsBackground.inert = showEditor;
             mainBackground.setAttribute('aria-hidden', String(!showEditor));
             settingsBackground.setAttribute('aria-hidden', String(showEditor));
-            if (showEditor) layoutActiveEditor();
+            if (showEditor) {
+                layoutActiveEditor();
+                flushFileChanges();
+            }
         }
 
         const firstIcon = topIsland[0];
@@ -2236,11 +2862,13 @@ content=r"""
                 versionLabel.innerHTML = `v${version}`
             })
 
-            fetchScripts();
-            fetchWorkspace();
-            setInterval(() => {
-                if (!document.hidden) fetchWorkspace();
-            }, 4000);
+            pywebview.api.WatchFiles().catch(error => {
+                console.error('Error starting file watcher:', error);
+                notify('error', "Couldn't watch your files. Restart the app to try again.");
+            }).finally(() => {
+                fetchScripts();
+                fetchWorkspace();
+            });
             
             setTimeout(() => pywebview.api.FetchIDEData().then((data) => {
                 const apiData = JSON.parse(data);
@@ -2270,7 +2898,8 @@ content=r"""
                     const tab = tabElements[editorId];
                     const tabName = tab ? tab.querySelector('span').textContent : editorId;
                     const fileInfo = editorFiles[editorId] || { name: tabName, root: 'scripts' };
-                    return { name: tabName, content: editor.getValue(), root: fileInfo.root };
+                    return { name: tabName, content: editor.getValue(), root: fileInfo.root,
+                        fileName: fileInfo.associated ? fileInfo.name : null };
                 });
                 tabsSaving = true;
                 const revision = tabsRevision;
@@ -2289,13 +2918,13 @@ content=r"""
 
                 if (response.count > 0) {
                     tabs.forEach(tab => {
-                        createTab(tab.name, tab.content, tab.root);
+                        createTab(typeof tab.fileName === 'string' ? tab.fileName : undefined, tab.content, tab.root, tab.saved === true, true);
                     });
                     tabsDirty = false;
                     tabsRevision = 0;
                 } else {
                     console.log('No saved tabs to load');
-                    createTab('Tab 1', 'print("BetterIncognito-V3 On Top!")')
+                    createTab();
                 }
             }).catch(error => {
                 console.log('Error loading tabs:', error);
@@ -2357,134 +2986,7 @@ content=r"""
                 });
             }
 
-            if (newFile) {
-                newFile.addEventListener('click', function() {
-                    const container = document.querySelector('.scripts-files');
-                    const fileWrapper = document.createElement('div');
-                    fileWrapper.className = 'file-wrapper';
-
-                    const fileDiv = document.createElement('div');
-                    fileDiv.className = 'file';
-
-                    const img = document.createElement('span');
-                    img.innerHTML = '<svg  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/></svg>';
-                    fileDiv.appendChild(img);
-
-                    const input = document.createElement('input');
-                    input.type = 'text';
-                    input.placeholder = '';
-                    input.className = 'file-name-input';
-                    fileDiv.appendChild(input);
-                    input.focus()
-
-                    fileWrapper.appendChild(fileDiv);
-                    container.appendChild(fileWrapper);
-
-                    function finalizeFile(fileName) {
-                        let ffName = fileName;
-                        if (!ffName.endsWith('.lua') && !ffName.endsWith('.luau')) {
-                            ffName += '.lua';
-                        }
-                        const tabName = ffName.replace(/\.lua$/, '');
-                        if (!editors.hasOwnProperty(tabName)) {
-                            createTab(tabName);
-                        } else {
-                            switchTab(tabName);
-                        }
-                        pywebview.api.CreateScriptFile(ffName).then(() => fetchScripts());
-                        input.replaceWith(document.createTextNode(ffName));
-
-                    }
-
-                    input.addEventListener('blur', function() {
-                        const fileName = input.value.trim();
-                        if (fileName) {
-                            finalizeFile(fileName);
-                        } else {
-                            fileWrapper.remove();
-                        }
-                    });
-
-                    input.addEventListener('keypress', function(event) {
-                        if (event.key === 'Enter') {
-                            const fileName = input.value.trim();
-                            if (fileName) {
-                                finalizeFile(fileName);
-                            } else {
-                                fileWrapper.remove();
-                            }
-                        }
-                    });
-                });
-            }
         });
-
-        if (saveFile) {
-            saveFile.addEventListener('click', function() {
-                if (activeEditorId !== null && editors.hasOwnProperty(activeEditorId)) {
-                    const activeEditor = editors[activeEditorId];
-                    const content = activeEditor.getValue();
-                    const fileInfo = editorFiles[activeEditorId] || { name: activeEditorId, root: 'scripts' };
-                    const saving = fileInfo.root === 'workspace'
-                        ? pywebview.api.SaveWorkspaceFile(fileInfo.name, content)
-                        : pywebview.api.SaveScriptFile(fileInfo.name, content);
-
-                    saving.then(() => {
-                        fetchScripts();
-                        fetchWorkspace();
-                    }).catch(error => {
-                        console.error('Error saving file:', error);
-                        notify("error", "Couldn't save your file. Check that it still exists and try again.");
-                    });
-                } else {
-                    console.log('No active editor to save');
-                }
-            });
-        }
-
-        if (saveAll) {
-            saveAll.addEventListener('click', function() {
-                const filesToSave = [];
-                Object.keys(editors).forEach(editorId => {
-                    const editor = editors[editorId];
-                    const content = editor.getValue();
-                    const fileInfo = editorFiles[editorId] || { name: editorId, root: 'scripts' };
-                    filesToSave.push({ fileName: fileInfo.name, content: content, root: fileInfo.root });
-                });
-
-                pywebview.api.SaveAllScripts(filesToSave)
-                    .then(() => {
-                        fetchScripts();
-                        fetchWorkspace();
-                    })
-                    .catch(error => {
-                        console.error('Error saving files:', error);
-                        notify("error", "Couldn't save your files. Check that they still exist and try again.");
-                    });
-            });
-        }
-
-        if (undoButton) {
-            undoButton.addEventListener('click', function() {
-                if (activeEditorId !== null && editors.hasOwnProperty(activeEditorId)) {
-                    const activeEditor = editors[activeEditorId];
-                    sharedEditor.trigger('keyboard', 'undo', null);
-                } else {
-                    console.log('No active editor to undo');
-                }
-            });
-        }
-
-        if (redoButton) {
-            redoButton.addEventListener('click', function() {
-                if (activeEditorId !== null && editors.hasOwnProperty(activeEditorId)) {
-                    const activeEditor = editors[activeEditorId];
-                    sharedEditor.trigger('keyboard', 'redo', null);
-                } else {
-                    console.log('No active editor to redo');
-                }
-            });
-        }
 
         if (minimize) {
             minimize.addEventListener('click', function() {
@@ -2566,44 +3068,55 @@ content=r"""
         function notify(type, message) {
             const requested = String(type || 'info').toLowerCase();
             const kind = requested === 'warn' ? 'warning' : (notificationKinds[requested] ? requested : 'info');
-            const text = String(message || '');
+            const text = String(message ?? '').trim();
+            if (!text) return;
             if (text.includes('detached!')) {
                 injectionState = false;
             }
 
             if (notificationDismissTimer) {
                 clearTimeout(notificationDismissTimer);
+                notificationDismissTimer = null;
             }
             if (notificationRemoveTimer) {
                 clearTimeout(notificationRemoveTimer);
+                notificationRemoveTimer = null;
             }
-            if (activeNotification) {
-                activeNotification.remove();
+            let notification = activeNotification;
+            const entering = !notification || !notification.isConnected || notification.classList.contains('hide');
+            if (!notification || !notification.isConnected) {
+                notification = document.createElement('div');
+                notification.className = 'notification';
+                notification.setAttribute('role', 'status');
+                notification.setAttribute('aria-live', 'polite');
+                notification.setAttribute('aria-atomic', 'true');
+                const messageElement = document.createElement('div');
+                messageElement.className = 'notification-message';
+                notification.appendChild(messageElement);
+                document.body.appendChild(notification);
+                activeNotification = notification;
             }
-
-            const notification = document.createElement('div');
-            notification.className = 'notification ' + kind;
-
-            const messageElement = document.createElement('div');
-            messageElement.className = 'notification-message';
-            messageElement.textContent = text;
-
-            notification.appendChild(messageElement);
-            document.body.appendChild(notification);
-            activeNotification = notification;
-
-            notification.classList.add('show');
-
+            const messageElement = notification.querySelector('.notification-message');
+            if (messageElement.textContent !== text) messageElement.textContent = text;
+            Object.keys(notificationKinds).forEach(value => notification.classList.remove(value));
+            notification.classList.add(kind);
+            if (entering) {
+                notification.classList.remove('hide');
+                notification.classList.add('show');
+            }
+            const hold = Math.min(7000, Math.max({ success: 2200, info: 3400, warning: 4200, error: 4800 }[kind], text.length * 40));
             notificationDismissTimer = setTimeout(() => {
+                notificationDismissTimer = null;
+                if (activeNotification !== notification) return;
                 notification.classList.remove('show');
                 notification.classList.add('hide');
                 notificationRemoveTimer = setTimeout(() => {
+                    notificationRemoveTimer = null;
+                    if (activeNotification !== notification) return;
                     notification.remove();
-                    if (activeNotification === notification) {
-                        activeNotification = null;
-                    }
-                }, 160);
-            }, 5600);
+                    activeNotification = null;
+                }, 140);
+            }, hold);
         }
 
         let categoryScrollFrame = null;
@@ -2789,6 +3302,9 @@ content=r"""
         });
         editorResizeObserver.observe(editorContainer);
         window.addEventListener('beforeunload', () => {
+            if (activeFileConfirmation) activeFileConfirmation.cancel();
+            if (notificationDismissTimer) clearTimeout(notificationDismissTimer);
+            if (notificationRemoveTimer) clearTimeout(notificationRemoveTimer);
             editorResizeObserver.disconnect();
             if (windowResizeFrame) cancelAnimationFrame(windowResizeFrame);
             if (sharedEditor) {
@@ -2801,7 +3317,10 @@ content=r"""
             });
         });
         document.addEventListener('visibilitychange', () => {
-            if (!document.hidden) layoutActiveEditor();
+            if (!document.hidden) {
+                layoutActiveEditor();
+                flushFileChanges();
+            }
         });
 
         window.addEventListener('resize', function() {
@@ -2812,45 +3331,24 @@ content=r"""
             });
         });
 
-        (function() {
-            var initialX = 0;
-            var initialY = 0;
-            var dragFrame = null;
-            var dragX = 0;
-            var dragY = 0;
+        let dragRequestPending = false;
 
-            function sendDragPosition() {
-                dragFrame = null;
-                pywebview._bridge.call('pywebviewMoveWindow', [dragX, dragY], 'move');
-            }
+        function beginWindowDrag(event) {
+            if (event.button !== 0 || activeFileConfirmation || dragRequestPending) return;
+            if (event.target.closest('#minimize, #close, .top-navigation, button, input, textarea, select, a, [role="button"]')) return;
+            if (!window.pywebview || !window.pywebview.api) return;
+            event.preventDefault();
+            event.stopPropagation();
+            dragRequestPending = true;
+            Promise.resolve().then(() => window.pywebview.api.startDrag()).catch(error => {
+                console.error('Error starting window drag:', error);
+            }).finally(() => {
+                dragRequestPending = false;
+            });
+        }
 
-            function onMouseMove(ev) {
-                dragX = ev.screenX - initialX;
-                dragY = ev.screenY - initialY;
-                if (!dragFrame) dragFrame = requestAnimationFrame(sendDragPosition);
-            }
-
-            function onMouseUp() {
-                window.removeEventListener('mousemove', onMouseMove);
-                window.removeEventListener('mouseup', onMouseUp);
-                if (dragFrame) {
-                    cancelAnimationFrame(dragFrame);
-                    dragFrame = null;
-                    pywebview._bridge.call('pywebviewMoveWindow', [dragX, dragY], 'move');
-                }
-            }
-
-            function onMouseDown(ev) {
-                initialX = ev.clientX;
-                initialY = ev.clientY;
-                window.addEventListener('mouseup', onMouseUp);
-                window.addEventListener('mousemove', onMouseMove);
-            }
-
-            document.querySelectorAll('#minimize, #close, .top-navigation > .icon-container').forEach(el => el.addEventListener('mousedown', ev => ev.stopPropagation()));
-
-            dragRegion.addEventListener('mousedown', onMouseDown);
-        })();
+        dragRegion.addEventListener('mousedown', beginWindowDrag);
+        dragRegion.addEventListener('dragstart', event => event.preventDefault());
 
         handles.forEach(handle => {
             document.getElementById(`${handle}-handle`).addEventListener('mousedown', function(event) {
@@ -2867,18 +3365,12 @@ content=r"""
             sidebarMode = mode;
             const show = mode === 'full';
             leftContainer.style.overflow = show ? 'visible' : 'hidden';
-            if (infoContainer && fileSystemButtons && folderHeaders.length) {
-                infoContainer.querySelectorAll('h2, span').forEach(element => {
-                    element.style.display = show ? 'flex' : 'none';
-                });
-                fileSystemButtons.style.display = show ? 'flex' : 'none';
-                folderHeaders.forEach(header => {
-                    header.style.display = show ? 'flex' : 'none';
-                });
-                document.querySelectorAll('.files-container-wrapper').forEach(wrapper => {
-                    wrapper.style.display = show ? '' : 'none';
-                });
-            }
+            folderHeaders.forEach(header => {
+                header.style.display = show ? 'flex' : 'none';
+            });
+            document.querySelectorAll('.files-container-wrapper').forEach(wrapper => {
+                wrapper.style.display = show ? '' : 'none';
+            });
         }
 
         function applySidebarResize() {

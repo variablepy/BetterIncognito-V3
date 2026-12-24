@@ -2,7 +2,9 @@ import os
 import sys
 import json
 import ctypes
+from ctypes import wintypes
 import threading
+import re
 from collections import deque
 
 import webview
@@ -16,6 +18,7 @@ from src.update import paths
 from src.ui.mainHTML import content as html_ui
 from src.ui.consoleHTML import content as console_ui
 from src.ui.manager import EventManager
+from src.ui.filewatcher import DirectoryWatcher
 
 scripts_path = paths.scriptsdir()
 workspace_path = paths.workspacedir()
@@ -47,6 +50,18 @@ def workspace_target(file_name):
     return target
 
 
+def script_target(file_name):
+    name = str(file_name or "")
+    if not name or os.path.basename(name) != name or ":" in name or name in (".", ".."):
+        raise ValueError("Invalid script filename")
+    path = os.path.join(scripts_path, name)
+    root = os.path.realpath(scripts_path)
+    target = os.path.realpath(path)
+    if os.path.normcase(os.path.commonpath([root, target])) != os.path.normcase(root):
+        raise ValueError("Invalid script filename")
+    return path
+
+
 class BetterIncognitoInterfaceAPI:
     MaxWidth = 800
     MaxHeight = 450
@@ -60,6 +75,8 @@ class BetterIncognitoInterfaceAPI:
         self._console_timer = None
         self._console_ready = False
         self._closing = False
+        self._file_watch_lock = threading.Lock()
+        self._file_watcher = None
         self.engine = sploit()
 
     def ExecuteScript(self, content: str):
@@ -118,6 +135,7 @@ class BetterIncognitoInterfaceAPI:
 
     def CloseWindow(self):
         self.stopConsole()
+        self.stopFileWatcher()
         try:
             self.engine.stopbridge()
         except Exception:
@@ -129,12 +147,65 @@ class BetterIncognitoInterfaceAPI:
     def FetchStoredScripts(self):
         scripts = []
         if os.path.isdir(scripts_path):
-            for directory in os.listdir(scripts_path):
+            for directory in sorted(os.listdir(scripts_path)):
                 if directory.endswith(('.lua', '.luau', '.txt')):
                     filePath = os.path.join(scripts_path, directory)
-                    with open(filePath, 'r', encoding='utf-8') as file:
-                        scripts.append({'name': directory, 'content': file.read()})
+                    try:
+                        with open(filePath, 'r', encoding='utf-8') as file:
+                            scripts.append({'name': directory, 'content': file.read()})
+                    except (OSError, UnicodeDecodeError):
+                        continue
         return json.dumps(scripts)
+
+    def WatchFiles(self):
+        with self._file_watch_lock:
+            if self._closing:
+                return False
+            if self._file_watcher is None:
+                self._file_watcher = DirectoryWatcher(
+                    {'scripts': scripts_path, 'workspace': workspace_path},
+                    self._filesChanged, self._fileWatchError
+                )
+            self._file_watcher.start()
+        return True
+
+    def _filesChanged(self, root):
+        if not self._closing and self._attached_window is not None:
+            if root == 'workspace':
+                with self._workspace_lock:
+                    self._workspace_cache = {}
+            self._attached_window.evaluate_js(f'onFilesChanged({json.dumps(root)})')
+
+    def _fileWatchError(self, error):
+        if not self._closing:
+            print(f"File watcher stopped: {error}", file=sys.stderr)
+            self.Notify('error', "File updates stopped. Restart the app to resume them.")
+
+    def stopFileWatcher(self):
+        with self._file_watch_lock:
+            watcher = self._file_watcher
+            self._file_watcher = None
+        if watcher is not None:
+            watcher.stop()
+
+    def DeleteStoredFile(self, file_name, root):
+        with self._workspace_lock:
+            if root == 'workspace':
+                name = str(file_name or "").replace("\\", "/").strip()
+                resolved = workspace_target(name)
+                target = os.path.join(workspace_path, *[part for part in name.split("/") if part and part != "."])
+            elif root == 'scripts':
+                target = script_target(file_name)
+                resolved = os.path.realpath(target)
+            else:
+                raise ValueError("Invalid file root")
+            if not (os.path.isfile(target) or os.path.islink(target)):
+                raise FileNotFoundError("The selected file no longer exists")
+            os.remove(target)
+            cache = getattr(self, "_workspace_cache", None)
+            if cache is not None:
+                cache.pop(resolved, None)
+            return True
 
     def FetchWorkspaceFiles(self, known_signature=None):
         with self._workspace_lock:
@@ -220,10 +291,10 @@ class BetterIncognitoInterfaceAPI:
             if file.get('root') == 'workspace':
                 self.SaveWorkspaceFile(file_name, content)
                 continue
-            if not file_name.endswith('.lua') and not file_name.endswith('.luau'):
+            if not file_name.endswith(('.lua', '.luau', '.txt')):
                 file_name += '.lua'
             file_path = os.path.join(scripts_path, file_name)
-            with open(file_path, 'w') as f:
+            with open(file_path, 'w', encoding='utf-8') as f:
                 f.write(content)
 
     def SaveTabs(self, tabsData):
@@ -237,24 +308,108 @@ class BetterIncognitoInterfaceAPI:
             if os.path.exists(path):
                 with open(path, 'r', encoding="utf-8") as file:
                     data_json = json.loads(file.read())
-                    return json.dumps({'tabs': data_json, 'count': len(data_json)})
+                if not isinstance(data_json, list):
+                    return json.dumps({'tabs': [], 'count': 0})
+                tabs = []
+                for item in data_json:
+                    if not isinstance(item, dict) or not isinstance(item.get('name'), str) or not isinstance(item.get('content'), str):
+                        continue
+                    tab = dict(item)
+                    tab['saved'] = False
+                    explicit_file = 'fileName' in tab
+                    name = tab.get('fileName') if explicit_file else tab['name']
+                    if not isinstance(name, str) or not name:
+                        tab['fileName'] = None
+                        tabs.append(tab)
+                        continue
+                    tab['fileName'] = name if explicit_file else None
+                    try:
+                        if tab.get('root') == 'workspace':
+                            target = workspace_target(name)
+                        else:
+                            if not name.endswith(('.lua', '.luau', '.txt')):
+                                name += '.lua'
+                            target = script_target(name)
+                        if not explicit_file and os.path.isfile(target):
+                            tab['fileName'] = tab['name']
+                        with open(target, 'r', encoding='utf-8') as source:
+                            disk_content = source.read()
+                        tab['saved'] = disk_content == tab['content'].replace('\r\n', '\n').replace('\r', '\n')
+                    except (OSError, ValueError, UnicodeDecodeError):
+                        pass
+                    tabs.append(tab)
+                return json.dumps({'tabs': tabs, 'count': len(tabs)})
             else:
                 return json.dumps({'tabs': [], 'count': 0})
-        except json.JSONDecodeError:
+        except (OSError, json.JSONDecodeError, UnicodeDecodeError):
             return json.dumps({'tabs': [], 'count': 0})
 
     def CreateScriptFile(self, file_name):
+        file_path = script_target(file_name)
+        if not file_name.endswith(('.lua', '.luau', '.txt')):
+            raise ValueError("Use a .lua, .luau or .txt filename")
         os.makedirs(scripts_path, exist_ok=True)
-        file_path = os.path.join(scripts_path, file_name)
-        with open(file_path, 'w') as file:
-            file.write('print("BetterIncognito-V3 On Top!")')
+        content = '' if file_name.endswith('.txt') else 'print("BetterIncognito-V3 On Top!")'
+        with open(file_path, 'x', encoding='utf-8') as file:
+            file.write(content)
+        return content
+
+    def CreateWorkspaceFile(self, file_name):
+        with self._workspace_lock:
+            target = workspace_target(file_name)
+            os.makedirs(os.path.dirname(target), exist_ok=True)
+            content = 'print("BetterIncognito-V3 On Top!")' if file_name.endswith(('.lua', '.luau')) else ''
+            with open(target, 'x', encoding='utf-8') as file:
+                file.write(content)
+            return content
+
+    def SaveTabFile(self, file_name, content, root, mode='create'):
+        if mode not in ('create', 'update', 'overwrite', 'unique'):
+            raise ValueError("Invalid save mode")
+        name = str(file_name or "").replace("\\", "/").strip()
+        if root == 'scripts':
+            if not name.endswith(('.lua', '.luau', '.txt')):
+                name += '.lua'
+            target_for = script_target
+        elif root == 'workspace':
+            target_for = workspace_target
+        else:
+            raise ValueError("Invalid file root")
+        if not name or name == '.lua':
+            raise ValueError("Invalid filename")
+        with self._workspace_lock:
+            target = target_for(name)
+            os.makedirs(os.path.dirname(target), exist_ok=True)
+            if mode == 'unique':
+                stem, extension = os.path.splitext(name)
+                stem = re.sub(r' \(\d+\)$', '', stem)
+                counter = 1
+                while True:
+                    candidate = f"{stem} ({counter}){extension}"
+                    try:
+                        with open(target_for(candidate), 'x', encoding='utf-8', newline='') as file:
+                            file.write(content)
+                        name = candidate
+                        break
+                    except FileExistsError:
+                        counter += 1
+            else:
+                try:
+                    with open(target, 'x' if mode == 'create' else 'w', encoding='utf-8', newline='') as file:
+                        file.write(content)
+                except FileExistsError:
+                    return json.dumps({'status': 'conflict', 'name': name})
+            cache = getattr(self, "_workspace_cache", None)
+            if cache is not None:
+                cache.pop(target_for(name), None)
+        return json.dumps({'status': 'saved', 'name': name})
 
     def SaveScriptFile(self, file_name, content):
-        if not file_name.endswith('.lua') and not file_name.endswith('.luau'):
+        if not file_name.endswith(('.lua', '.luau', '.txt')):
             file_name += '.lua'
         os.makedirs(scripts_path, exist_ok=True)
         file_path = os.path.join(scripts_path, file_name)
-        with open(file_path, 'w') as file:
+        with open(file_path, 'w', encoding='utf-8') as file:
             file.write(content)
 
     def ConsoleWindow(self):
@@ -331,23 +486,41 @@ class BetterIncognitoInterfaceAPI:
                  'top-right': 5, 'bottom': 6, 'bottom-left': 7, 'bottom-right': 8}
         if corner not in edges:
             raise ValueError("Invalid resize edge")
+        self._nativeWindowAction(0x0112, 0xF000 + edges[corner])
+
+    def startDrag(self):
+        self._nativeWindowAction(0x00A1, 2, cursor_position=True)
+
+    def _nativeWindowAction(self, message, command, cursor_position=False):
         window = self._attached_window
         if window is None or window.native is None:
             return
         from System import Action
 
-        def begin_resize():
+        def begin_action():
             user32 = ctypes.WinDLL("user32", use_last_error=True)
+            user32.GetAsyncKeyState.argtypes = [ctypes.c_int]
+            user32.GetAsyncKeyState.restype = ctypes.c_short
+            if not user32.GetAsyncKeyState(0x01) & 0x8000:
+                return
             user32.ReleaseCapture.argtypes = []
             user32.ReleaseCapture.restype = ctypes.c_int
             user32.PostMessageW.argtypes = [ctypes.c_void_p, ctypes.c_uint, ctypes.c_size_t, ctypes.c_ssize_t]
             user32.PostMessageW.restype = ctypes.c_int
+            position = 0
+            if cursor_position:
+                user32.GetCursorPos.argtypes = [ctypes.POINTER(wintypes.POINT)]
+                user32.GetCursorPos.restype = ctypes.c_int
+                point = wintypes.POINT()
+                if not user32.GetCursorPos(ctypes.byref(point)):
+                    raise ctypes.WinError(ctypes.get_last_error())
+                position = (point.x & 0xFFFF) | ((point.y & 0xFFFF) << 16)
             user32.ReleaseCapture()
             hwnd = window.native.Handle.ToInt64()
-            if not user32.PostMessageW(hwnd, 0x0112, 0xF000 + edges[corner], 0):
+            if not user32.PostMessageW(hwnd, message, command, position):
                 raise ctypes.WinError(ctypes.get_last_error())
 
-        window.native.Invoke(Action(begin_resize))
+        window.native.Invoke(Action(begin_action))
 
     def topMost(self, arg: str):
         hwnd = ctypes.windll.user32.FindWindowW(None, "BetterIncognito V3")
@@ -377,6 +550,7 @@ class BetterIncognitoInterface:
         )
         self.interface_api._attached_window = self.main_window
         self.main_window.events.closed += self.interface_api.stopConsole
+        self.main_window.events.closed += self.interface_api.stopFileWatcher
 
         EventManager.subscribe('error_message', lambda data: self.interface_api.messageHandler(data))
         EventManager.subscribe("notification", lambda data: self.interface_api.Notify(data.get("type", "info"), data.get("message", "")))

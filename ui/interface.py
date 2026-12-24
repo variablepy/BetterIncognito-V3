@@ -62,9 +62,13 @@ class BetterIncognitoInterfaceAPI:
         try:
             ok, detail = self.engine.run(content, show=False)
         except Exception as problem:
+            self._workspace_cache = {}
+            self._workspace_last_json = None
             message = str(problem) or "Couldn't run your script. Restart Roblox and try again."
             self.Notify("error", message)
             return json.dumps({'success': False, 'message': message})
+        self._workspace_cache = {}
+        self._workspace_last_json = None
         if not ok:
             message = str(detail) or "Couldn't run your script."
             self.Notify("error", message)
@@ -126,30 +130,53 @@ class BetterIncognitoInterfaceAPI:
         return json.dumps(scripts)
 
     def FetchWorkspaceFiles(self):
+        cache = getattr(self, "_workspace_cache", None)
+        if cache is None:
+            cache = {}
+        last_json = getattr(self, "_workspace_last_json", None)
         files = []
+        seen = {}
         if os.path.isdir(workspace_path):
             for root, dirs, names in os.walk(workspace_path):
                 dirs.sort()
                 for name in sorted(names):
                     path = os.path.join(root, name)
                     relative = os.path.relpath(path, workspace_path).replace(os.sep, "/")
-                    content = ""
-                    binary = False
+                    stat_key = None
                     try:
-                        if os.path.getsize(path) > 2 * 1024 * 1024:
-                            binary = True
-                        else:
-                            with open(path, 'rb') as file:
-                                content = file.read().decode('utf-8')
-                            if '\x00' in content:
-                                content = ""
-                                binary = True
-                    except (OSError, UnicodeDecodeError):
+                        info = os.stat(path)
+                        stat_key = (info.st_mtime_ns, info.st_size)
+                    except OSError:
+                        pass
+                    cached = cache.get(path) if stat_key is not None else None
+                    if cached is not None and cached[0] == stat_key:
+                        entry = cached[1]
+                    else:
                         content = ""
-                        binary = True
-                    files.append({'name': relative, 'content': content, 'binary': binary})
+                        binary = False
+                        try:
+                            if stat_key is not None and stat_key[1] > 2 * 1024 * 1024:
+                                binary = True
+                            else:
+                                with open(path, 'rb') as file:
+                                    content = file.read().decode('utf-8')
+                                if '\x00' in content:
+                                    content = ""
+                                    binary = True
+                        except (OSError, UnicodeDecodeError):
+                            content = ""
+                            binary = True
+                        entry = {'name': relative, 'content': content, 'binary': binary}
+                    if stat_key is not None:
+                        seen[path] = (stat_key, entry)
+                    files.append(entry)
         files.sort(key=lambda item: item['name'].lower())
-        return json.dumps(files)
+        self._workspace_cache = seen
+        serialized = json.dumps(files)
+        if serialized == last_json:
+            return last_json
+        self._workspace_last_json = serialized
+        return serialized
 
     def SaveWorkspaceFile(self, file_name, content):
         target = workspace_target(file_name)
@@ -158,6 +185,9 @@ class BetterIncognitoInterfaceAPI:
             os.makedirs(parent, exist_ok=True)
         with open(target, 'w', encoding='utf-8', newline='') as file:
             file.write(content)
+        cache = getattr(self, "_workspace_cache", None)
+        if cache is not None:
+            cache.pop(target, None)
 
     def SaveAllScripts(self, files_list):
         os.makedirs(scripts_path, exist_ok=True)

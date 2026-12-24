@@ -20,8 +20,33 @@ from ui.consoleHTML import content as console_ui
 from ui.manager import EventManager
 
 scripts_path = paths.scriptsdir()
+workspace_path = paths.workspacedir()
 save_path = os.path.join(paths.appdatadir(), "save.json")
 bindir = os.path.join(basedir, "bin")
+
+
+def workspace_target(file_name):
+    text = str(file_name or "").replace("\\", "/").strip()
+    if not text or text.startswith("/") or text.startswith("~"):
+        raise ValueError("invalid workspace file path")
+    parts = []
+    for piece in text.split("/"):
+        if not piece or piece == ".":
+            continue
+        if piece == ".." or ":" in piece:
+            raise ValueError("invalid workspace file path")
+        parts.append(piece)
+    if not parts:
+        raise ValueError("invalid workspace file path")
+    root = os.path.realpath(workspace_path)
+    target = os.path.realpath(os.path.join(root, *parts))
+    try:
+        inside = os.path.normcase(os.path.commonpath([root, target])) == os.path.normcase(root)
+    except ValueError:
+        inside = False
+    if not inside:
+        raise ValueError("invalid workspace file path")
+    return target
 
 
 class BetterIncognitoInterfaceAPI:
@@ -36,24 +61,29 @@ class BetterIncognitoInterfaceAPI:
     def ExecuteScript(self, content: str):
         try:
             ok, detail = self.engine.run(content, show=False)
-            if not ok:
-                self.SendNotification(str(detail), "BetterIncognito V3")
-            return json.dumps({'success': bool(ok), 'message': "" if ok else str(detail)})
         except Exception as problem:
-            self.SendNotification(str(problem), "BetterIncognito V3")
-            return json.dumps({'success': False, 'message': str(problem)})
+            message = str(problem) or "Couldn't run your script. Restart Roblox and try again."
+            self.Notify("error", message)
+            return json.dumps({'success': False, 'message': message})
+        if not ok:
+            message = str(detail) or "Couldn't run your script."
+            self.Notify("error", message)
+            return json.dumps({'success': False, 'message': message})
+        return json.dumps({'success': True, 'message': ""})
 
     def InitInject(self):
         try:
             ok, detail = self.engine.inject(show=False)
         except Exception as problem:
-            return json.dumps({'success': False, 'message': str(problem)})
+            message = str(problem) or "Couldn't attach to Roblox. Restart Roblox and try again."
+            return json.dumps({'success': False, 'message': message})
         if not ok:
-            return json.dumps({'success': False, 'message': str(detail)})
+            message = str(detail) or "Couldn't attach to Roblox. Restart Roblox and try again."
+            return json.dumps({'success': False, 'message': message})
         runner = self.engine.runner
         if runner is None or not runner.holderaddr():
-            return json.dumps({'success': False, 'message': "Attach failed: listener not found"})
-        return json.dumps({'success': True, 'message': "Successfully attached!"})
+            return json.dumps({'success': False, 'message': "The listener isn't running. Click Attach and try again."})
+        return json.dumps({'success': True, 'message': "Attached to Roblox."})
 
     def GetStatus(self):
         runner = self.engine.runner
@@ -95,12 +125,51 @@ class BetterIncognitoInterfaceAPI:
                         scripts.append({'name': directory, 'content': file.read()})
         return json.dumps(scripts)
 
+    def FetchWorkspaceFiles(self):
+        files = []
+        if os.path.isdir(workspace_path):
+            for root, dirs, names in os.walk(workspace_path):
+                dirs.sort()
+                for name in sorted(names):
+                    path = os.path.join(root, name)
+                    relative = os.path.relpath(path, workspace_path).replace(os.sep, "/")
+                    content = ""
+                    binary = False
+                    try:
+                        if os.path.getsize(path) > 2 * 1024 * 1024:
+                            binary = True
+                        else:
+                            with open(path, 'rb') as file:
+                                content = file.read().decode('utf-8')
+                            if '\x00' in content:
+                                content = ""
+                                binary = True
+                    except (OSError, UnicodeDecodeError):
+                        content = ""
+                        binary = True
+                    files.append({'name': relative, 'content': content, 'binary': binary})
+        files.sort(key=lambda item: item['name'].lower())
+        return json.dumps(files)
+
+    def SaveWorkspaceFile(self, file_name, content):
+        target = workspace_target(file_name)
+        parent = os.path.dirname(target)
+        if parent:
+            os.makedirs(parent, exist_ok=True)
+        with open(target, 'w', encoding='utf-8', newline='') as file:
+            file.write(content)
+
     def SaveAllScripts(self, files_list):
         os.makedirs(scripts_path, exist_ok=True)
         for file in files_list:
-            file_name = file['fileName']
-            content = file['content']
-            if not file_name.endswith('.lua'):
+            file_name = str(file.get('fileName', '') or '')
+            content = file.get('content', '')
+            if not file_name:
+                continue
+            if file.get('root') == 'workspace':
+                self.SaveWorkspaceFile(file_name, content)
+                continue
+            if not file_name.endswith('.lua') and not file_name.endswith('.luau'):
                 file_name += '.lua'
             file_path = os.path.join(scripts_path, file_name)
             with open(file_path, 'w') as f:
@@ -147,11 +216,11 @@ class BetterIncognitoInterfaceAPI:
                 self.ConsoleWindowHidden = False
         else:
             BetterIncognitoInterface.console_window = webview.create_window(
-                'BetterIncognito V3 Console',
+                'Console',
                 html=console_ui,
                 height=400, width=700,
                 background_color='#242424',
-                on_top=True, frameless=True,
+                on_top=False, frameless=True,
                 easy_drag=False, zoomable=False
             )
 
@@ -159,9 +228,11 @@ class BetterIncognitoInterfaceAPI:
         if getattr(BetterIncognitoInterface, 'console_window', None):
             BetterIncognitoInterface.console_window.evaluate_js(f'printMessage(...{json.dumps(data["args"])})')
 
-    def SendNotification(self, data, title="BetterIncognito V3"):
+    def Notify(self, kind, message):
         if self._attached_window is not None:
-            self._attached_window.evaluate_js(f"showNotification('{data}', '{title}');")
+            payload = json.dumps(str(kind or "info"))
+            text = json.dumps(str(message or ""))
+            self._attached_window.evaluate_js(f"notify({payload}, {text});")
 
     def startResize(self, corner):
         LEFT_MOUSE_BUTTON = 0x01
@@ -240,7 +311,7 @@ class BetterIncognitoInterface:
         self.interface_api._attached_window = self.main_window
 
         EventManager.subscribe('error_message', lambda data: self.interface_api.messageHandler(data))
-        EventManager.subscribe("notification", lambda data: self.interface_api.SendNotification(data))
+        EventManager.subscribe("notification", lambda data: self.interface_api.Notify(data.get("type", "info"), data.get("message", "")))
 
     def start(self):
         webview.start(debug=False)

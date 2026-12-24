@@ -54,15 +54,19 @@ content=r"""
 
         .left-container {
             position: relative;
+            display: flex;
+            flex-direction: column;
             background-color: #282828;
             width: 300px;
             height: 98%;
             margin-top: 32px;
             border-right: 1px solid #454545;
             transition: none;
+            overflow: hidden;
         }
 
         .top-left-container {
+            flex: none;
             margin-top: -10px;
             padding: 3px 20px
         }
@@ -149,8 +153,16 @@ content=r"""
         }
 
         .bottom-left-container {
+            flex: 1;
+            min-height: 0;
+            overflow-y: auto;
             margin-top: 10px;
+            padding-bottom: 8px;
             font-weight: 500;
+        }
+
+        .folder-section {
+            margin-bottom: 4px;
         }
 
         .folder-header {
@@ -160,7 +172,8 @@ content=r"""
             padding: 10px 29px;
             font-size: 13px;
             gap: 10px;
-
+            cursor: pointer;
+            user-select: none;
         }
 
         .folder-header > img, .folder-header > svg {
@@ -179,9 +192,9 @@ content=r"""
 
         .files-container-wrapper {
             position: relative;
-            max-height: 250px;
+            max-height: 175px;
             overflow: hidden;
-            overflow-y: scroll;
+            overflow-y: auto;
             padding-bottom: 5px;
             transition: max-height 0.3s ease-in-out;
         }
@@ -249,6 +262,7 @@ content=r"""
             box-shadow: inset 0 1px 2px 0 rgba(255, 255, 255, 0.08);
             overflow: hidden;
             white-space: nowrap;
+            interpolate-size: allow-keywords;
             transition: width 0.2s ease-in-out, background-color 0.15s ease;
         }
 
@@ -572,58 +586,89 @@ content=r"""
 
         .notification {
             position: fixed;
-            z-index: 9999999999999;
-            bottom: -100px;
+            z-index: 999999;
             left: 50%;
-            transform: translateX(-50%) scale(0);
-            background-color: #303030;
+            bottom: 22px;
+            box-sizing: border-box;
+            max-width: min(420px, calc(100vw - 40px));
+            padding: 10px 14px;
+            background-color: #2f2f2f;
+            border: 1px solid #454545;
+            border-radius: 7px;
+            box-shadow: 0 8px 22px rgba(0, 0, 0, 0.35);
             color: #e2e2e2;
-            padding: 20px 30px;
-            border-radius: 50%;
-            box-shadow: 0 2px 10px rgba(0,0,0,0.2);
-            box-shadow: inset 0 1px 2px 0 rgba(255, 255, 255, 0.08);
-            transition: all 0.2s ease;
-            width: 0;
-            height: 0;
-            overflow: hidden;
-            text-align: center;
-        }
-
-        .notification-title {
-            color: #ffffff;
-            font-size: 14px;
-            margin-bottom: 5px;
-            font-weight: bold;
+            font-size: 12px;
+            line-height: 1.4;
+            text-align: left;
+            pointer-events: none;
             opacity: 0;
-            transform: translateY(-10px);
-            transition: opacity 0.3s ease, transform 0.3s ease;
-            transition-delay: 0.8s;
+            transform: translate(-50%, 22px) scale(0.9);
+            transform-origin: 50% 100%;
+            will-change: transform, opacity;
         }
 
         .notification-message {
-            color: #d9d9d9;
-            font-size: 12px;
-            opacity: 0;
-            transform: translateY(-10px);
-            transition: opacity 0.3s ease, transform 0.3s ease;
-            transition-delay: 0.95s;
-        }
-
-        .notification.show .notification-title, .notification.show .notification-message {
-            opacity: 1;
-            transform: translateY(0);
+            color: #e2e2e2;
+            overflow-wrap: anywhere;
         }
 
         .notification.show {
-            animation: showNotification 0.8s forwards;
+            animation: notifyIn 0.85s linear both;
         }
 
-        .notification.hide .notification-title,
-        .notification.hide .notification-message {
-            opacity: 0;
-            transform: translateY(-10px);
-            transition: opacity 0.3s ease, transform 0.3s ease;
+        .notification.hide {
+            animation: notifyOut 0.32s cubic-bezier(0.4, 0, 1, 1) both;
         }
+
+        .notification.show .notification-message {
+            animation: notifyMessage 0.5s cubic-bezier(0.22, 1, 0.36, 1) 0.06s both;
+        }
+
+        @keyframes notifyIn {
+            0% {
+                opacity: 0;
+                transform: translate(-50%, 30px) scale(0.86);
+            }
+            35% {
+                opacity: 1;
+            }
+            50% {
+                transform: translate(-50%, -7px) scale(1.03);
+            }
+            68% {
+                transform: translate(-50%, 3px) scale(0.992);
+            }
+            84% {
+                transform: translate(-50%, -2px) scale(1.005);
+            }
+            100% {
+                opacity: 1;
+                transform: translate(-50%, 0) scale(1);
+            }
+        }
+
+        @keyframes notifyOut {
+            0% {
+                opacity: 1;
+                transform: translate(-50%, 0) scale(1);
+            }
+            100% {
+                opacity: 0;
+                transform: translate(-50%, 16px) scale(0.94);
+            }
+        }
+
+        @keyframes notifyMessage {
+            from {
+                opacity: 0;
+                transform: translateY(7px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
         .loading {
             background: orange;
             animation: pulse 1.5s infinite ease-in-out;
@@ -647,70 +692,6 @@ content=r"""
             }
             50% {
                 box-shadow: 0 0 0 10px rgba(255, 165, 0, 0);
-            }
-        }
-
-        @keyframes showNotification {
-            0% {
-                bottom: 10px;
-                width: 0;
-                height: 0;
-                border-radius: 50%;
-                transform: translateX(-50%) scale(0);
-            }
-            50% {
-                bottom: 20px;
-                width: 30px;
-                height: 30px;
-                border-radius: 50%;
-                transform: translateX(-50%) scale(1);
-            }
-            100% {
-                bottom: 30px;
-                width: 300px;
-                height: auto;
-                border-radius: 9px;
-                transform: translateX(-50%) scale(1);
-            }
-        }
-        @keyframes hideNotification {
-            0% {
-                bottom: 30px;
-                width: 300px;
-                height: auto;
-                border-radius: 9px;
-                transform: translateX(-50%) scale(1);
-            }
-            50% {
-                bottom: 20px;
-                width: 30px;
-                height: 30px;
-                border-radius: 50%;
-                transform: translateX(-50%) scale(1);
-            }
-            100% {
-                bottom: -100px;
-                width: 0;
-                height: 0;
-                border-radius: 50%;
-                transform: translateX(-50%) scale(0);
-            }
-        }
-        @keyframes slideFadeIn {
-            from {
-                transform: translate(-50%, -50%) translateY(20px) translateZ(0);
-            }
-            to {
-                transform: translate(-50%, -50%) translateY(0) translateZ(0);
-            }
-        }
-
-        @keyframes slideFadeOut {
-            from {
-                transform: translate(-50%, -50%) translateY(0) translateZ(0);
-            }
-            to {
-                transform: translate(-50%, -50%) translateY(20px) translateZ(0);
             }
         }
 
@@ -1169,13 +1150,24 @@ content=r"""
                 </div>
             </div>
             <div class="bottom-left-container">
-                <div class="folder-header">
-                    <svg draggable="false" id="folder-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>
-                    <span >scripts</span>
-                    <svg class="folder-arrow collapse-icon" draggable="false" id="folder-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+                <div class="folder-section">
+                    <div class="folder-header" data-folder="scripts">
+                        <svg draggable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>
+                        <span>Scripts</span>
+                        <svg class="folder-arrow collapse-icon" draggable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+                    </div>
+                    <div class="files-container-wrapper">
+                        <div class="files-container scripts-files loadingFade"></div>
+                    </div>
                 </div>
-                <div class="files-container-wrapper">
-                    <div class="files-container loadingFade">
+                <div class="folder-section">
+                    <div class="folder-header" data-folder="workspace">
+                        <svg draggable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>
+                        <span>Workspace</span>
+                        <svg class="folder-arrow collapse-icon" draggable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+                    </div>
+                    <div class="files-container-wrapper">
+                        <div class="files-container workspace-files loadingFade"></div>
                     </div>
                 </div>
             </div>
@@ -1283,15 +1275,12 @@ content=r"""
         }, 3000);
         const minimize = document.querySelector('#minimize')
         const closeButton = document.querySelector('#close');
-        const folderArrow = document.getElementById('folder-arrow');
-        const filesContainer = document.querySelector('.files-container-wrapper');
+        const folderHeaders = document.querySelectorAll('.folder-header');
         const consoleButton = document.getElementById('console');
         const leftContainer = document.querySelector('.left-container');
         const resizeHandle = document.querySelector('.left-container-handle');
         const infoContainer = document.querySelector('.info-container');
         const fileSystemButtons = document.querySelector('.top-left-container .filesystem-buttons');
-        const folderHeader = document.querySelector('.folder-header');
-        const fileWrapper = document.querySelector('.files-container-wrapper');
         const underline = document.querySelector('.underline');
         const topIsland = document.querySelectorAll('.top-island > div')
 
@@ -1308,6 +1297,8 @@ content=r"""
 
         const orgDuration= {};
         let editors = {};
+        const editorFiles = {};
+        const editorKeys = {};
         let currentEditorId = 0;
         let activeEditorId = null;
         let injectionState = false;
@@ -1857,25 +1848,44 @@ content=r"""
         });
 
 
-        function createTab(fileName, fileContent) {
-            const existingNames = Array.from(document.querySelectorAll('.tab span')).map(span => span.textContent.trim());
-            let counter = 1;
-            let uniqueName = fileName || `Tab ${counter}`;
-            
-            while (existingNames.includes(uniqueName)) {
-                counter++;
-                uniqueName = `Tab ${counter}`;
+        function createTab(fileName, fileContent, source) {
+            const root = source === 'workspace' ? 'workspace' : 'scripts';
+            if (fileName) {
+                const existingId = editorKeys[root + ':' + fileName];
+                if (existingId && editors.hasOwnProperty(existingId)) {
+                    switchTab(existingId);
+                    return;
+                }
             }
 
-            const editorId = uniqueName;
+            let counter = 1;
+            const fallbackName = `Tab ${counter}`;
+            let displayName = fileName || fallbackName;
+            if (!fileName) {
+                while (editors.hasOwnProperty(`Tab ${counter}`)) {
+                    counter++;
+                    displayName = `Tab ${counter}`;
+                }
+            }
+
+            let editorId = displayName;
+            if (editors.hasOwnProperty(editorId)) {
+                let suffix = 2;
+                while (editors.hasOwnProperty(displayName + ' ' + suffix)) {
+                    suffix++;
+                }
+                editorId = displayName + ' ' + suffix;
+            }
+
             const tab = document.createElement('div');
             tab.setAttribute('data-editor-id', editorId);
             tab.className = 'tab';
             tab.innerHTML = `
                 <svg draggable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/></svg>
-                <span>${fileName || `${uniqueName}`}</span>
+                <span></span>
                 <svg draggable="false" class="close-tab" data-editor-id="${editorId}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
             `;
+            tab.querySelector('span').textContent = displayName;
             tabsContainer.appendChild(tab);
 
             const editorDiv = document.createElement('div');
@@ -1884,7 +1894,7 @@ content=r"""
             editorContainer.appendChild(editorDiv);
 
             const editor = monaco.editor.create(editorDiv, {
-                value: fileContent || `print("BetterIncognito-V3 On Top!")`,
+                value: typeof fileContent === 'string' ? fileContent : `print("BetterIncognito-V3 On Top!")`,
                 language: 'lua',
                 theme: 'pysploit',
                 smoothScrolling: true,
@@ -1893,6 +1903,10 @@ content=r"""
                 minimap: { enabled: true } 
             });
             editors[editorId] = editor;
+            editorFiles[editorId] = { name: fileName || editorId, root: root };
+            if (fileName) {
+                editorKeys[root + ':' + fileName] = editorId;
+            }
             editorDiv.style.display = 'none';
 
             tab.addEventListener('click', () => switchTab(editorId));
@@ -1937,6 +1951,14 @@ content=r"""
         }
 
         function deleteTab(editorId, tab) {
+            const fileInfo = editorFiles[editorId];
+            if (fileInfo) {
+                const key = fileInfo.root + ':' + fileInfo.name;
+                if (editorKeys[key] === editorId) {
+                    delete editorKeys[key];
+                }
+                delete editorFiles[editorId];
+            }
             editors[editorId].dispose();
 
             const editorContainerDiv = editors[editorId].getContainerDomNode();
@@ -1958,40 +1980,64 @@ content=r"""
             resizeState = arg;
         }
 
-        function fetchScripts() {
-            pywebview.api.FetchStoredScripts().then(files => {
-                const filesArray = JSON.parse(files);
-                const container = document.querySelector('.files-container');
-                container.innerHTML = '';
-                filesArray.forEach(fileObj => {
-                    const fileWrapper = document.createElement('div');
-                    fileWrapper.className = 'file-wrapper';
+        function renderFiles(filesArray, container, source) {
+            container.innerHTML = '';
+            filesArray.forEach(fileObj => {
+                const fileWrapper = document.createElement('div');
+                fileWrapper.className = 'file-wrapper';
 
-                    const fileDiv = document.createElement('div');
-                    fileDiv.className = 'file';
+                const fileDiv = document.createElement('div');
+                fileDiv.className = 'file';
 
-                    const img = document.createElement('span');
-                    img.innerHTML = '<svg  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/></svg>';
+                const img = document.createElement('span');
+                img.innerHTML = '<svg  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/></svg>';
 
-                    fileDiv.appendChild(img);
+                fileDiv.appendChild(img);
 
-                    const textNode = document.createTextNode(fileObj.name);
-                    fileDiv.appendChild(textNode);
+                const textNode = document.createTextNode(fileObj.name);
+                fileDiv.appendChild(textNode);
 
-                    fileWrapper.appendChild(fileDiv);
-                    container.appendChild(fileWrapper);
+                fileWrapper.appendChild(fileDiv);
+                container.appendChild(fileWrapper);
 
-                    fileDiv.addEventListener('click', () => {
-                        let fileName = fileObj.name;
-                        fileName = fileName.replace(/\.lua$/, '');
+                fileDiv.addEventListener('click', () => {
+                    if (source === 'workspace' && fileObj.binary) {
+                        notify("info", "This file can't be opened in the editor.");
+                        return;
+                    }
+                    let displayName = fileObj.name;
+                    if (source === 'scripts') {
+                        displayName = displayName.replace(/\.lua$/, '');
+                    }
 
-                        if (!editors.hasOwnProperty(fileName)) {
-                            createTab(fileName, fileObj.content);
-                        } else {
-                            switchTab(fileName);
-                        }
-                    });
+                    const existingId = editorKeys[source + ':' + displayName];
+                    if (existingId && editors.hasOwnProperty(existingId)) {
+                        switchTab(existingId);
+                    } else {
+                        createTab(displayName, fileObj.content, source);
+                    }
                 });
+            });
+        }
+
+        function fetchScripts() {
+            return pywebview.api.FetchStoredScripts().then(files => {
+                const filesArray = JSON.parse(files);
+                renderFiles(filesArray, document.querySelector('.scripts-files'), 'scripts');
+            });
+        }
+
+        let workspaceSignature = '';
+
+        function fetchWorkspace() {
+            return pywebview.api.FetchWorkspaceFiles().then(files => {
+                if (files === workspaceSignature) {
+                    return;
+                }
+                workspaceSignature = files;
+                renderFiles(JSON.parse(files), document.querySelector('.workspace-files'), 'workspace');
+            }).catch(error => {
+                console.error('Error fetching workspace files:', error);
             });
         }
 
@@ -2028,6 +2074,8 @@ content=r"""
             })
 
             fetchScripts();
+            fetchWorkspace();
+            setInterval(fetchWorkspace, 4000);
             
             setTimeout(() => pywebview.api.FetchIDEData().then((data) => {
                 const apiData = JSON.parse(data);
@@ -2057,7 +2105,8 @@ content=r"""
                     const editor = editors[editorId];
                     const content = editor.getValue();
                     const tabName = tab.querySelector('span').textContent;
-                    tabsData.push({ name: tabName, content: content });
+                    const fileInfo = editorFiles[editorId] || { name: tabName, root: 'scripts' };
+                    tabsData.push({ name: tabName, content: content, root: fileInfo.root });
                 });
 
                 pywebview.api.SaveTabs(JSON.stringify(tabsData));
@@ -2069,7 +2118,7 @@ content=r"""
 
                 if (response.count > 0) {
                     tabs.forEach(tab => {
-                        createTab(tab.name, tab.content);
+                        createTab(tab.name, tab.content, tab.root);
                     });
                 } else {
                     console.log('No saved tabs to load');
@@ -2095,7 +2144,7 @@ content=r"""
             if (attachButton) {
                 attachButton.addEventListener('click', function() {
                     if (injectionState) {
-                        showNotification("Already attached!", "BetterIncognito V3");
+                        notify("info", "Already attached to Roblox.");
                         return;
                     }
 
@@ -2105,19 +2154,19 @@ content=r"""
                     pywebview.api.InitInject().then(response => {
                         const result = JSON.parse(response);
                         injecting = false;
-                        if (result.message == "Successfully attached!") {
+                        if (result.success) {
                             injectionState = true;
                             setStatus('on', 'Attached');
                         } else {
                             injectionState = false;
                             setStatus('', 'Not attached');
                         }
-                        showNotification(result.message, "BetterIncognito V3");
+                        notify(result.success ? "success" : "error", result.message);
                     }).catch(error => {
                         injecting = false;
                         injectionState = false;
                         setStatus('', 'Not attached');
-                        showNotification("Failed to attach due to an error.", "BetterIncognito V3");
+                        notify("error", "Couldn't attach to Roblox. Restart Roblox and try again.");
                     });
                 });
             }
@@ -2125,13 +2174,19 @@ content=r"""
             if (executeButton) {
                 executeButton.addEventListener('click', function() {
                     const activeEditor = editors[activeEditorId];
-                    pywebview.api.ExecuteScript(activeEditor.getValue()).then(() => refreshStatus());
+                    pywebview.api.ExecuteScript(activeEditor.getValue()).then(() => {
+                        refreshStatus();
+                        fetchWorkspace();
+                    }).catch(() => {
+                        refreshStatus();
+                        notify("error", "Couldn't run your script. Restart Roblox and try again.");
+                    });
                 });
             }
 
             if (newFile) {
                 newFile.addEventListener('click', function() {
-                    const container = document.querySelector('.files-container');
+                    const container = document.querySelector('.scripts-files');
                     const fileWrapper = document.createElement('div');
                     fileWrapper.className = 'file-wrapper';
 
@@ -2153,13 +2208,17 @@ content=r"""
                     container.appendChild(fileWrapper);
 
                     function finalizeFile(fileName) {
-                        const ffName = fileName + '.lua';
-                        if (!editors.hasOwnProperty(ffName)) {
-                            createTab(ffName);
-                        } else {
-                            switchTab(ffName);
+                        let ffName = fileName;
+                        if (!ffName.endsWith('.lua') && !ffName.endsWith('.luau')) {
+                            ffName += '.lua';
                         }
-                        pywebview.api.CreateScriptFile(ffName)
+                        const tabName = ffName.replace(/\.lua$/, '');
+                        if (!editors.hasOwnProperty(tabName)) {
+                            createTab(tabName);
+                        } else {
+                            switchTab(tabName);
+                        }
+                        pywebview.api.CreateScriptFile(ffName).then(() => fetchScripts());
                         input.replaceWith(document.createTextNode(ffName));
 
                     }
@@ -2192,21 +2251,21 @@ content=r"""
                 if (activeEditorId !== null && editors.hasOwnProperty(activeEditorId)) {
                     const activeEditor = editors[activeEditorId];
                     const content = activeEditor.getValue();
-                    const fileName = activeEditorId;
+                    const fileInfo = editorFiles[activeEditorId] || { name: activeEditorId, root: 'scripts' };
+                    const saving = fileInfo.root === 'workspace'
+                        ? pywebview.api.SaveWorkspaceFile(fileInfo.name, content)
+                        : pywebview.api.SaveScriptFile(fileInfo.name, content);
 
-                    pywebview.api.SaveScriptFile(fileName, content)
-                        .then(() => {
-                            console.log('File saved successfully');
-                        })
-                        .catch(error => {
-                            console.error('Error saving file:', error);
-                        });
+                    saving.then(() => {
+                        fetchScripts();
+                        fetchWorkspace();
+                    }).catch(error => {
+                        console.error('Error saving file:', error);
+                        notify("error", "Couldn't save your file. Check that it still exists and try again.");
+                    });
                 } else {
                     console.log('No active editor to save');
                 }
-                setTimeout(() => {
-                    fetchScripts();
-                }, 2000);
             });
         }
 
@@ -2216,20 +2275,19 @@ content=r"""
                 Object.keys(editors).forEach(editorId => {
                     const editor = editors[editorId];
                     const content = editor.getValue();
-                    filesToSave.push({ fileName: editorId, content: content });
+                    const fileInfo = editorFiles[editorId] || { name: editorId, root: 'scripts' };
+                    filesToSave.push({ fileName: fileInfo.name, content: content, root: fileInfo.root });
                 });
 
                 pywebview.api.SaveAllScripts(filesToSave)
                     .then(() => {
-                        console.log('All files saved successfully');
+                        fetchScripts();
+                        fetchWorkspace();
                     })
                     .catch(error => {
                         console.error('Error saving files:', error);
+                        notify("error", "Couldn't save your files. Check that they still exist and try again.");
                     });
-
-                setTimeout(() => {
-                    fetchScripts();
-                }, 2000);
             });
         }
 
@@ -2279,51 +2337,76 @@ content=r"""
             });
         }
 
-        folderArrow.addEventListener('click', function() {
-            if (filesContainer.classList.contains('collapsed')) {
-                filesContainer.classList.remove('collapsed');
-                folderArrow.classList.remove('rotated');
-
-                filesContainer.style.maxHeight = '250px';
-            } else {
-                filesContainer.classList.add('collapsed');
-                folderArrow.classList.add('rotated');
-                filesContainer.style.maxHeight = null;
-            }
+        folderHeaders.forEach(header => {
+            header.addEventListener('click', function() {
+                const section = header.parentElement;
+                const wrapper = section.querySelector('.files-container-wrapper');
+                const arrow = header.querySelector('.folder-arrow');
+                if (!wrapper) {
+                    return;
+                }
+                wrapper.classList.toggle('collapsed');
+                if (arrow) {
+                    arrow.classList.toggle('rotated');
+                }
+            });
         });
 
-        function showNotification(message, title) {
-            if (message.includes('detached!')) {
+        let activeNotification = null;
+        let notificationDismissTimer = null;
+        let notificationRemoveTimer = null;
+        const notificationKinds = {
+            error: true,
+            success: true,
+            warning: true,
+            info: true
+        };
+
+        function notify(type, message) {
+            const requested = String(type || 'info').toLowerCase();
+            const kind = requested === 'warn' ? 'warning' : (notificationKinds[requested] ? requested : 'info');
+            const text = String(message || '');
+            if (text.includes('detached!')) {
                 injectionState = false;
             }
 
-            const notification = document.createElement('div');
-            notification.className = 'notification';
+            if (notificationDismissTimer) {
+                clearTimeout(notificationDismissTimer);
+            }
+            if (notificationRemoveTimer) {
+                clearTimeout(notificationRemoveTimer);
+            }
+            if (activeNotification) {
+                activeNotification.remove();
+            }
 
-            const titleElement = document.createElement('div');
-            titleElement.className = 'notification-title';
-            titleElement.textContent = title || 'BetterIncognito V3';
+            const notification = document.createElement('div');
+            notification.className = 'notification ' + kind;
 
             const messageElement = document.createElement('div');
             messageElement.className = 'notification-message';
-            messageElement.textContent = message;
+            messageElement.textContent = text;
 
-            notification.appendChild(titleElement);
             notification.appendChild(messageElement);
             document.body.appendChild(notification);
+            activeNotification = notification;
 
-            setTimeout(() => {
-                notification.classList.add('show');
-            }, 10);
+            requestAnimationFrame(() => {
+                requestAnimationFrame(() => {
+                    notification.classList.add('show');
+                });
+            });
 
-            setTimeout(() => {
+            notificationDismissTimer = setTimeout(() => {
+                notification.classList.remove('show');
                 notification.classList.add('hide');
-                setTimeout(() => {
-                    notification.classList.remove('show');
-                    notification.style.animation = 'hideNotification 0.8s forwards';
-                    setTimeout(() => document.body.removeChild(notification), 800);
-                }, 300);
-            }, 3000);
+                notificationRemoveTimer = setTimeout(() => {
+                    notification.remove();
+                    if (activeNotification === notification) {
+                        activeNotification = null;
+                    }
+                }, 340);
+            }, 5600);
         }
 
         function handleCategoryInteract() {
@@ -2563,13 +2646,17 @@ content=r"""
                 leftContainer.style.width = '270px';
                 currentWidth = 270;
                 leftContainer.style.overflow = 'visible';
-                if (infoContainer && fileSystemButtons && folderHeader && fileWrapper) {
+                if (infoContainer && fileSystemButtons && folderHeaders.length) {
                     infoContainer.querySelectorAll('h2, span').forEach(element => {
                         element.style.display = 'flex';
                     });
                     fileSystemButtons.style.display = 'flex';
-                    folderHeader.style.display = 'flex';
-                    fileWrapper.style.display = 'flex';
+                    folderHeaders.forEach(header => {
+                        header.style.display = 'flex';
+                    });
+                    document.querySelectorAll('.files-container-wrapper').forEach(wrapper => {
+                        wrapper.style.display = '';
+                    });
                 } else {
                     console.log("Visible Error");
                 }
@@ -2577,13 +2664,17 @@ content=r"""
                 leftContainer.style.width = '94px';
                 currentWidth = 94;
                 leftContainer.style.overflow = 'hidden';
-                if (infoContainer && fileSystemButtons && folderHeader && fileWrapper) {
+                if (infoContainer && fileSystemButtons && folderHeaders.length) {
                     infoContainer.querySelectorAll('h2, span').forEach(element => {
                         element.style.display = 'none';
                     });
                     fileSystemButtons.style.display = 'none';
-                    folderHeader.style.display = 'none';
-                    fileWrapper.style.display = 'none';
+                    folderHeaders.forEach(header => {
+                        header.style.display = 'none';
+                    });
+                    document.querySelectorAll('.files-container-wrapper').forEach(wrapper => {
+                        wrapper.style.display = 'none';
+                    });
                 } else {
                     console.log("None Error");
                 }

@@ -19,8 +19,6 @@ homename = "LuaApp"
 pumprounds = 3
 pumpwait = 0.35
 
-reasonbusy = "carrier busy, reuse the listener instead"
-
 markerprefix = "bi_mrk_"
 corruptneedle = "Jest: bytecode corrupted"
 failneedle = "Requested module experienced an error"
@@ -316,9 +314,9 @@ class sploit:
         probe = memory()
         pid = probe.findprocessid(processname)
         if not pid:
-            return (None, "roblox is not running")
+            return (None, "Roblox is not running. Open Roblox and join a game first.")
         if not probe.attach(processname, writable=True):
-            return (None, "could not open roblox")
+            return (None, "Couldn't access Roblox. Restart Roblox and try again as administrator.")
         return (probe, "")
 
     def loaded(self, probe, offs, root):
@@ -335,15 +333,15 @@ class sploit:
         layer.mem = probe
         address = layer.resolvedatamodel()
         if not address:
-            return (None, 0, "no datamodel")
+            return (None, 0, "Roblox isn't ready yet. Wait a moment and try again.")
         root = instance(probe, offs, address)
         title = root.name()
         if not title:
-            return (None, 0, "could not read the datamodel name")
+            return (None, 0, "Roblox isn't ready yet. Wait a moment and try again.")
         if title == homename:
-            return (None, 0, "on the home screen, join a game first")
+            return (None, 0, "You're still on the Roblox home screen. Join a game first.")
         if not self.loaded(probe, offs, root):
-            return (None, 0, "the game is still loading, wait until you can see the world")
+            return (None, 0, "The game is still loading. Wait until you can see the world, then try again.")
         return (root, offs, "")
 
     def enablebypass(self, probe, root, value=1):
@@ -368,20 +366,20 @@ class sploit:
             engine = carrier(probe, offs, root)
             recovered = engine.recover()
             if not recovered["ok"]:
-                return (False, "carrier is armed from a previous run and could not be restored: " + recovered["reason"])
+                return (False, "Roblox's script engine is stuck from an earlier run. Restart Roblox and try again.")
             health = engine.healthcheck()
             if not health["ok"]:
                 return (False, self.explain(health))
 
             raw = bytecode.compile(source, 0, 1)
             if not raw:
-                return (False, "compile failed: " + (bytecode.error or ""))
+                return (False, "Couldn't compile your script. Check the Lua syntax and try again.")
             valid, reason = bytecode.verify(source)
             if not valid:
-                return (False, "invalid bytecode: " + reason)
+                return (False, "Your script produced invalid bytecode. Try simplifying it and try again.")
             blob = bytecode.buildblob(raw)
             if not blob:
-                return (False, "signing failed: " + (bytecode.error or ""))
+                return (False, "Couldn't prepare your script for execution. Restart Roblox and try again.")
 
             logpath = self.newestlog()
             before = self.count(logpath, failneedle)
@@ -419,11 +417,11 @@ class sploit:
 
             if not fired:
                 if not restored and restorereason:
-                    return (False, failure + " and restore reported: " + restorereason)
+                    return (False, "Couldn't run your script and Roblox's script engine couldn't be restored. Restart Roblox and try again.")
                 return (False, failure)
 
             if not restored:
-                return (False, "carrier could not be put back after firing: " + restorereason)
+                return (False, "Your script may have run, but Roblox's script engine couldn't be restored. Restart Roblox and try again.")
 
             hit = bool(self.findmarkers(root, tag))
             after = self.count(logpath, failneedle)
@@ -453,7 +451,7 @@ class sploit:
                 return (True, detail)
             if state in (loadedstate, runningstate, 0x3):
                 return (True, detail)
-            return (False, "the carrier fired but the script did not run")
+            return (False, "Your script was delivered but didn't run. Check it for errors and try again.")
 
         finally:
             self.mem_holder = None
@@ -464,12 +462,12 @@ class sploit:
         length = health.get("length", 0)
         reason = health.get("reason", "") or ""
         if "not found" in reason:
-            return "the carrier module could not be located in this client (Jest is gone or already burned), reuse the listener instead"
+            return "This Roblox client can't be attached to right now. Restart Roblox and try again."
         if state not in (0, 0xFFFFFFFF00000003, 0xFFFFFFFF00000002, 0x102, 0x3, 0x2):
-            return "carrier busy in state " + hex(state) + ", reuse the listener instead"
+            return "Roblox's script engine is busy from an earlier run. Restart Roblox and try again."
         if length <= 0 or length > 65536:
-            return "carrier bytecode container is unusable (length " + str(length) + "), reuse the listener instead"
-        return reason or reasonbusy
+            return "Roblox's script engine isn't ready. Restart Roblox and try again."
+        return "Roblox's script engine isn't ready. Restart Roblox and try again."
 
     def run(self, source, show=True):
         from . import bridge
@@ -481,11 +479,11 @@ class sploit:
 
         environment = self.loadenvironment(bridge.port)
         if not environment:
-            return (False, "the environment folder is missing at " + self.environmentdir())
+            return (False, "A required BetterIncognito file is missing. Verify the installation and try again.")
         tag = "%d" % int(time.time() * 1000)
         marker = self.loadmarker(tag)
         if not marker:
-            return (False, "the marker script is missing at " + self.markerpath())
+            return (False, "A required BetterIncognito file is missing. Verify the installation and try again.")
         full = environment + "\n" + marker + "\ndo\n" + source + "\nend\n"
         full += "\nreturn {HideTemp=print,GetIsModal=print}\n"
         return self.fire(full, tag, show)
@@ -506,7 +504,7 @@ class sploit:
         from . import bridge
 
         if not bridge.queue.offer(source):
-            return (False, "the listener queue rejected the script")
+            return (False, "The listener couldn't accept your script. Click Attach and try again.")
 
         if show:
             print("via        listener")
@@ -525,7 +523,7 @@ class sploit:
     def inject(self, show=True, force=False):
         bridgeok, bridgereport = self.startbridge()
         if not bridgeok:
-            return (False, "the bridge did not start: " + str(bridgereport))
+            return (False, str(bridgereport) or "Couldn't start the local bridge. Restart Roblox and try again.")
 
         existing = False if force else self.existinglistener(show=False)
         if existing:
@@ -548,11 +546,11 @@ class sploit:
 
         environment = self.loadenvironment(bridgereport["port"])
         if not environment:
-            return (False, "the environment folder is missing at " + self.environmentdir())
+            return (False, "A required BetterIncognito file is missing. Verify the installation and try again.")
         tag = "%d" % int(time.time() * 1000)
         marker = self.loadmarker(tag)
         if not marker:
-            return (False, "the marker script is missing at " + self.markerpath())
+            return (False, "A required BetterIncognito file is missing. Verify the installation and try again.")
 
         from . import bridge as bridgemod
 
@@ -641,11 +639,11 @@ class sploit:
         if not served:
             runner.stop()
             probe.detach()
-            return (False, "the chunk service did not start")
+            return (False, "Couldn't start the local bridge. Restart Roblox and try again.")
         if not listened:
             runner.stop()
             probe.detach()
-            return (False, runner.error or "the bridge did not start")
+            return (False, runner.error or "Couldn't start the local bridge. Restart Roblox and try again.")
 
         self.runner = runner
         self.probe = probe

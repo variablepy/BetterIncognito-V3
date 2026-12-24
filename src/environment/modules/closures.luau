@@ -14,13 +14,13 @@ local mailboxclasses = { "StringValue", "IntValue", "IntValue", "IntValue" }
 
 local function adoptenv(chunk)
 	if type(chunk) == "function" then
-		pcall(setfenv, chunk, ez.realenv)
+		pcall(setfenv, chunk, bi.realenv)
 	end
 	return chunk
 end
 
 local function nativeload()
-	local candidate = rawget(ez.realenv, "loadstring")
+	local candidate = rawget(bi.realenv, "loadstring")
 	if type(candidate) == "function" and candidate ~= wrapper then
 		return candidate
 	end
@@ -70,14 +70,14 @@ local function host()
 		return nil
 	end
 	local ok, found = pcall(function()
-		return service:FindFirstChild("ezhost")
+		return service:FindFirstChild("bihost")
 	end)
 	if ok and found ~= nil then
 		return found
 	end
 	local okmake, made = pcall(function()
 		local folder = Instance.new("Folder")
-		folder.Name = "ezhost"
+		folder.Name = "bihost"
 		folder.Parent = service
 		return folder
 	end)
@@ -168,7 +168,7 @@ local function mailchunk(source)
 	return nil, tostring(chunk)
 end
 
-ez.addfunc("loadstring", function(source, chunkname)
+bi.addfunc("loadstring", function(source, chunkname)
 	if type(source) ~= "string" then
 		return nil, "invalid argument #1 to 'loadstring' (string expected)"
 	end
@@ -186,4 +186,4 @@ ez.addfunc("loadstring", function(source, chunkname)
 	return nil, problem or "loadstring is not available in this context"
 end)
 
-wrapper = rawget(ez.store, "loadstring")
+wrapper = rawget(bi.store, "loadstring")

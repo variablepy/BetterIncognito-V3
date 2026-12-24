@@ -1,4 +1,4 @@
-function ez.reachable(name)
+function bi.reachable(name)
 	local ok, value = pcall(function()
 		if name == "game" then
 			return game
@@ -71,7 +71,7 @@ function ez.reachable(name)
 		elseif name == "require" then
 			return require
 		elseif name == "loadstring" then
-			return rawget(ez.store, "loadstring")
+			return rawget(bi.store, "loadstring")
 		end
 		return nil
 	end)
@@ -81,7 +81,7 @@ function ez.reachable(name)
 	return nil
 end
 
-function ez.globalnames()
+function bi.globalnames()
 	return {
 		"game", "workspace", "print", "warn", "task", "Instance", "script",
 		"shared", "Enum", "typeof", "Vector3", "Vector2", "CFrame", "Color3",
@@ -91,27 +91,27 @@ function ez.globalnames()
 	}
 end
 
-function ez.buildgameenv()
+function bi.buildgameenv()
 	local gameenv = {
-		_G = ez.gametable,
-		shared = ez.sharedtable,
+		_G = bi.gametable,
+		shared = bi.sharedtable,
 	}
-	for _, name in ipairs(ez.globalnames()) do
-		local value = ez.reachable(name)
+	for _, name in ipairs(bi.globalnames()) do
+		local value = bi.reachable(name)
 		if value ~= nil then
 			rawset(gameenv, name, value)
 		end
 	end
 	setmetatable(gameenv, {
 		__index = function(_, key)
-			local value = ez.reachable(key)
+			local value = bi.reachable(key)
 			if value == nil then
-				value = rawget(ez.realenv, key)
+				value = rawget(bi.realenv, key)
 			end
 			return value
 		end,
 		__newindex = function(_, key, value)
-			rawset(ez.realenv, key, value)
+			rawset(bi.realenv, key, value)
 		end,
 	})
 	return gameenv

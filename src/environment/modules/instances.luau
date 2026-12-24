@@ -1,4 +1,4 @@
-ez.addfunc("getinstances", function()
+bi.addfunc("getinstances", function()
 	local results = {}
 	pcall(function()
 		for _, item in ipairs(game:GetDescendants()) do
@@ -11,7 +11,7 @@ ez.addfunc("getinstances", function()
 	return results
 end)
 
-ez.addfunc("getnilinstances", function()
+bi.addfunc("getnilinstances", function()
 	local results = {}
 	local seen = {}
 	local function push(value)
@@ -35,33 +35,33 @@ ez.addfunc("getnilinstances", function()
 			table.insert(results, value)
 		end
 	end
-	if ez.nilpool == nil then
-		ez.nilpool = {}
+	if bi.nilpool == nil then
+		bi.nilpool = {}
 	end
-	for index = #ez.nilpool, 1, -1 do
-		local held = ez.nilpool[index]
+	for index = #bi.nilpool, 1, -1 do
+		local held = bi.nilpool[index]
 		local okparent, parent = pcall(function()
 			return held.Parent
 		end)
 		if not okparent or parent ~= nil then
-			table.remove(ez.nilpool, index)
+			table.remove(bi.nilpool, index)
 		end
 	end
-	if #ez.nilpool == 0 then
+	if #bi.nilpool == 0 then
 		local made = pcall(function()
 			local part = Instance.new("Part")
 			part.Name = "eznilinstance"
 			part.Parent = nil
-			table.insert(ez.nilpool, part)
+			table.insert(bi.nilpool, part)
 		end)
 	end
-	for _, value in ipairs(ez.nilpool) do
+	for _, value in ipairs(bi.nilpool) do
 		push(value)
 	end
-	for _, value in pairs(ez.exported) do
+	for _, value in pairs(bi.exported) do
 		push(value)
 	end
-	for _, value in pairs(ez.store) do
+	for _, value in pairs(bi.store) do
 		push(value)
 	end
 	local ok, hit = pcall(function()
@@ -75,7 +75,7 @@ ez.addfunc("getnilinstances", function()
 	return results
 end)
 
-ez.addfunc("getloadedmodules", function()
+bi.addfunc("getloadedmodules", function()
 	local results = {}
 	local ok, hit = pcall(function()
 		return game:GetDescendants()
@@ -91,7 +91,7 @@ ez.addfunc("getloadedmodules", function()
 	return results
 end)
 
-ez.addfunc("getrunningscripts", function()
+bi.addfunc("getrunningscripts", function()
 	local results = {}
 	local scripts = {}
 	local modules = {}

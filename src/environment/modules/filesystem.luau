@@ -13,7 +13,7 @@ local function call(operation, payload)
 	local answer = nil
 	local dispatched = pcall(function()
 		http:RequestInternal({
-			Url = ez.bridgeurl .. "/fs/" .. operation,
+			Url = bi.bridgeurl .. "/fs/" .. operation,
 			Method = "POST",
 			Body = payload,
 			Headers = { ["Content-Type"] = "text/plain" },
@@ -50,10 +50,10 @@ local function call(operation, payload)
 end
 
 local function required(path)
-	return ez.jsonobject({ "path", path })
+	return bi.jsonobject({ "path", path })
 end
 
-ez.addfunc("readfile", function(path)
+bi.addfunc("readfile", function(path)
 	local body, problem = call("readfile", required(path))
 	if body == nil then
 		error(problem, 2)
@@ -61,60 +61,60 @@ ez.addfunc("readfile", function(path)
 	return body
 end)
 
-ez.addfunc("writefile", function(path, data)
-	local body, problem = call("writefile", ez.jsonobject({ "path", path, "data", data }))
+bi.addfunc("writefile", function(path, data)
+	local body, problem = call("writefile", bi.jsonobject({ "path", path, "data", data }))
 	if body == nil then
 		error(problem, 2)
 	end
 end)
 
-ez.addfunc("appendfile", function(path, data)
-	local body, problem = call("appendfile", ez.jsonobject({ "path", path, "data", data }))
+bi.addfunc("appendfile", function(path, data)
+	local body, problem = call("appendfile", bi.jsonobject({ "path", path, "data", data }))
 	if body == nil then
 		error(problem, 2)
 	end
 end)
 
-ez.addfunc("isfile", function(path)
+bi.addfunc("isfile", function(path)
 	local body = call("isfile", required(path))
 	return body == "true"
 end)
 
-ez.addfunc("isfolder", function(path)
+bi.addfunc("isfolder", function(path)
 	local body = call("isfolder", required(path))
 	return body == "true"
 end)
 
-ez.addfunc("makefolder", function(path)
+bi.addfunc("makefolder", function(path)
 	local body, problem = call("makefolder", required(path))
 	if body == nil then
 		error(problem, 2)
 	end
 end)
 
-ez.addfunc("delfile", function(path)
+bi.addfunc("delfile", function(path)
 	local body, problem = call("delfile", required(path))
 	if body == nil then
 		error(problem, 2)
 	end
 end)
 
-ez.addfunc("delfolder", function(path)
+bi.addfunc("delfolder", function(path)
 	local body, problem = call("delfolder", required(path))
 	if body == nil then
 		error(problem, 2)
 	end
 end)
 
-ez.addfunc("listfiles", function(path)
+bi.addfunc("listfiles", function(path)
 	local body = call("listfiles", required(path))
 	if body == nil or body == "" then
 		return {}
 	end
-	return ez.split(body, "[^\n]+")
+	return bi.split(body, "[^\n]+")
 end)
 
-ez.addfunc("getcustomasset", function(path)
+bi.addfunc("getcustomasset", function(path)
 	local body, problem = call("getcustomasset", required(path))
 	if body == nil then
 		error(problem, 2)
@@ -122,12 +122,12 @@ ez.addfunc("getcustomasset", function(path)
 	return body
 end)
 
-ez.addfunc("loadfile", function(path)
-	local source = ez.getfunc("readfile")(path)
+bi.addfunc("loadfile", function(path)
+	local source = bi.getfunc("readfile")(path)
 	if type(source) ~= "string" then
 		return nil, "loadfile could not read " .. tostring(path)
 	end
-	local chunk, problem = ez.getfunc("loadstring")(source, "=" .. tostring(path))
+	local chunk, problem = bi.getfunc("loadstring")(source, "=" .. tostring(path))
 	if type(chunk) ~= "function" then
 		return nil, problem or ("loadfile could not compile " .. tostring(path))
 	end

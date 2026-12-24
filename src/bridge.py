@@ -202,7 +202,7 @@ class workspace:
 vault = workspace()
 
 allowedmethods = ("GET", "HEAD", "POST", "PUT", "DELETE", "OPTIONS", "PATCH")
-useragent = "ezsploit/1.0"
+useragent = "BetterIncognito/3.0"
 
 def sendrequest(payload):
     url = payload.get("url", "")
@@ -510,7 +510,7 @@ class bridge:
         coregui = self.root.findchild("CoreGui")
         if coregui is None or not coregui.addr:
             return None
-        node = coregui.findchild("ezhost")
+        node = coregui.findchild("bihost")
         if node is None or not getattr(node, "addr", 0):
             return None
         return node

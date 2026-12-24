@@ -1,0 +1,5 @@
+pywebview==6.2.1
+PyGetWindow==0.0.9
+PyAutoGUI==0.9.54
+psutil==7.2.2
+pywin32==312

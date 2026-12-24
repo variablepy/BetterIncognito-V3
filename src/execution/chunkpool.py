@@ -12,7 +12,7 @@ containersize = 0x40
 modulecachefield = 0x138
 capacitymask = 0x0F
 padbytes = 16
-holderpath = ("CoreGui", "ezhost")
+holderpath = ("CoreGui", "bihost")
 slotnames = ("slot", "slot2", "slot3", "slot4")
 
 def installnode(mem, node, blob):

@@ -11,7 +11,7 @@ from .rbx.mem import memory
 from .rbx.instance import instance
 from .rbx.attach import attachment
 from .execution import bytecode
-from .execution.engine import carrier, ranstates
+from .execution.engine import carrier, ranstates, loadedstate, runningstate
 
 processname = "RobloxPlayerBeta.exe"
 homename = "LuaApp"
@@ -21,7 +21,7 @@ pumpwait = 0.35
 
 reasonbusy = "carrier busy, reuse the listener instead"
 
-markerprefix = "ezsploit_mrk_"
+markerprefix = "bi_mrk_"
 corruptneedle = "Jest: bytecode corrupted"
 failneedle = "Requested module experienced an error"
 
@@ -34,46 +34,46 @@ local coregui = game:GetService("CoreGui")
 local serverurl = "http://127.0.0.1:SERVERPORT"
 local generation = GENERATION
 
-local holder = coregui:FindFirstChild("ezhost")
+local holder = coregui:FindFirstChild("bihost")
 if holder == nil then
 	holder = Instance.new("Folder")
-	holder.Name = "ezhost"
+	holder.Name = "bihost"
 	holder.Parent = coregui
 end
 
 local token = tostring(generation) .. "-" .. tostring(math.random(1000, 999999))
 
-local beacon = holder:FindFirstChild("ezgen")
+local beacon = holder:FindFirstChild("bigen")
 if beacon == nil then
 	beacon = Instance.new("StringValue")
-	beacon.Name = "ezgen"
+	beacon.Name = "bigen"
 	beacon.Parent = holder
 end
 beacon.Value = token
 
-local alive = holder:FindFirstChild("ezlive")
+local alive = holder:FindFirstChild("bilive")
 if alive == nil then
 	alive = Instance.new("BoolValue")
-	alive.Name = "ezlive"
+	alive.Name = "bilive"
 	alive.Parent = holder
 end
 alive.Value = true
 
-local beat = holder:FindFirstChild("ezbeat")
+local beat = holder:FindFirstChild("bibeat")
 if beat == nil then
 	beat = Instance.new("IntValue")
-	beat.Name = "ezbeat"
+	beat.Name = "bibeat"
 	beat.Parent = holder
 end
 beat.Value = 0
 
 local function owns()
 	local ok, mine = pcall(function()
-		local host = coregui:FindFirstChild("ezhost")
+		local host = coregui:FindFirstChild("bihost")
 		if host == nil then
 			return false
 		end
-		local mark = host:FindFirstChild("ezgen")
+		local mark = host:FindFirstChild("bigen")
 		if mark == nil then
 			return false
 		end
@@ -123,7 +123,7 @@ task.spawn(function()
 		ticks = ticks + 1
 		beat.Value = ticks
 		serial = serial + 1
-		local name = "ezr" .. tostring(generation) .. "x" .. tostring(serial)
+		local name = "bir" .. tostring(generation) .. "x" .. tostring(serial)
 
 		local piece = Instance.new("ModuleScript")
 		piece.Name = name
@@ -217,8 +217,8 @@ class sploit:
 
     def epilogue(self):
         return (
-            "\nez.gameenv = ez.buildgameenv()\n\nez.finish()\n"
-            "\nlocal installproxy = ez.getfunc(\"installgameproxy\")\n"
+            "\nbi.gameenv = bi.buildgameenv()\n\nbi.finish()\n"
+            "\nlocal installproxy = bi.getfunc(\"installgameproxy\")\n"
             "if type(installproxy) == \"function\" then\n\tpcall(installproxy)\nend\n"
         )
 
@@ -451,7 +451,7 @@ class sploit:
 
             if hit:
                 return (True, detail)
-            if state in ranstates:
+            if state in (loadedstate, runningstate, 0x3):
                 return (True, detail)
             return (False, "the carrier fired but the script did not run")
 
@@ -597,13 +597,13 @@ class sploit:
         node = runner.holder()
         if node is None or not getattr(node, "addr", 0):
             return False
-        alive = node.findchild("ezlive")
+        alive = node.findchild("bilive")
         if alive is None or not alive.addr:
             return False
         generation = bridge.listener.get("generation", 0)
         if generation <= 0:
             return False
-        mark = node.findchild("ezgen")
+        mark = node.findchild("bigen")
         if mark is None or not mark.addr:
             return False
         current = runner.mem.readint(mark.addr + 160)

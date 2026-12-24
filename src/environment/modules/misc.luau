@@ -1,27 +1,27 @@
-ez.addfunc("identifyexecutor", function()
-	return ez.name, ez.version
+bi.addfunc("identifyexecutor", function()
+	return bi.name, bi.version
 end)
 
-ez.addfunc("getexecutorname", function()
-	return ez.name
+bi.addfunc("getexecutorname", function()
+	return bi.name
 end)
 
-ez.addfunc("getexecutorversion", function()
-	return ez.version
+bi.addfunc("getexecutorversion", function()
+	return bi.version
 end)
 
-ez.addfunc("getgenv", function()
-	return ez.exported
+bi.addfunc("getgenv", function()
+	return bi.exported
 end)
 
-ez.addfunc("getrenv", function()
-	return ez.gameenv
+bi.addfunc("getrenv", function()
+	return bi.gameenv
 end)
 
 local function encodevalue(value)
 	local kind = type(value)
 	if kind == "string" then
-		return '"' .. ez.jsonescape(value) .. '"'
+		return '"' .. bi.jsonescape(value) .. '"'
 	elseif kind == "number" then
 		if value ~= value or value == math.huge or value == -math.huge then
 			return "null"
@@ -39,7 +39,7 @@ local function encodevalue(value)
 			return "[" .. table.concat(items, ",") .. "]"
 		end
 		for key, item in pairs(value) do
-			table.insert(items, '"' .. ez.jsonescape(tostring(key)) .. '":' .. encodevalue(item))
+			table.insert(items, '"' .. bi.jsonescape(tostring(key)) .. '":' .. encodevalue(item))
 		end
 		return "{" .. table.concat(items, ",") .. "}"
 	end
@@ -59,7 +59,7 @@ local function bridgecall(operation, payload)
 	local answer = nil
 	local pcallok = pcall(function()
 		http:RequestInternal({
-			Url = ez.bridgeurl .. "/fs/" .. operation,
+			Url = bi.bridgeurl .. "/fs/" .. operation,
 			Method = "POST",
 			Body = payload,
 			Headers = { ["Content-Type"] = "text/plain" },
@@ -95,7 +95,7 @@ local function bridgecall(operation, payload)
 	return answer.body
 end
 
-ez.addfunc("request", function(options)
+bi.addfunc("request", function(options)
 	if type(options) ~= "table" then
 		error("invalid argument #1 to 'request' (table expected)", 2)
 	end
@@ -149,12 +149,12 @@ ez.addfunc("request", function(options)
 	return decoded
 end)
 
-ez.addfunc("httprequest", function(options)
-	return ez.getfunc("request")(options)
+bi.addfunc("httprequest", function(options)
+	return bi.getfunc("request")(options)
 end)
 
-ez.addfunc("http_request", function(options)
-	return ez.getfunc("request")(options)
+bi.addfunc("http_request", function(options)
+	return bi.getfunc("request")(options)
 end)
 
 local httpcache = {}
@@ -196,17 +196,17 @@ local function httpfetch(url, nocache)
 	return text
 end
 
-ez.addfunc("httpget", httpfetch)
-ez.addfunc("http_get", httpfetch)
+bi.addfunc("httpget", httpfetch)
+bi.addfunc("http_get", httpfetch)
 
 local gameproxy = nil
 
 local function capturegame()
-	local held = rawget(ez.gameenv, "game")
+	local held = rawget(bi.gameenv, "game")
 	if held ~= nil then
 		return held
 	end
-	return ez.reachable("game")
+	return bi.reachable("game")
 end
 
 local function installgameproxy()
@@ -237,7 +237,7 @@ local function installgameproxy()
 				if type(contenttype) == "string" then
 					options.Headers = { ["Content-Type"] = contenttype }
 				end
-				return ez.getfunc("request")(options)
+				return bi.getfunc("request")(options)
 			end
 		end
 		local value = realgame[key]
@@ -259,14 +259,14 @@ local function installgameproxy()
 		return tostring(realgame)
 	end
 
-	rawset(ez.realenv, "game", proxy)
-	rawset(ez.exported, "game", proxy)
-	rawset(ez.store, "game", proxy)
+	rawset(bi.realenv, "game", proxy)
+	rawset(bi.exported, "game", proxy)
+	rawset(bi.store, "game", proxy)
 	gameproxy = proxy
 	return proxy
 end
 
-ez.addfunc("installgameproxy", installgameproxy)
+bi.addfunc("installgameproxy", installgameproxy)
 
 local base64chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
 
@@ -297,7 +297,7 @@ local function basedecode(text)
 	return table.concat(out)
 end
 
-ez.addfunc("getscriptbytecode", function(target)
+bi.addfunc("getscriptbytecode", function(target)
 	if target == nil then
 		return nil
 	end
@@ -316,7 +316,7 @@ ez.addfunc("getscriptbytecode", function(target)
 	if not okname or type(full) ~= "string" or full == "" then
 		return nil
 	end
-	local body = bridgecall("getscriptbytecode", ez.jsonobject({ "path", full }))
+	local body = bridgecall("getscriptbytecode", bi.jsonobject({ "path", full }))
 	if body == nil or body == "" then
 		return nil
 	end
@@ -327,11 +327,11 @@ ez.addfunc("getscriptbytecode", function(target)
 	return decoded
 end)
 
-ez.addfunc("dumpstring", function(target)
-	return ez.getfunc("getscriptbytecode")(target)
+bi.addfunc("dumpstring", function(target)
+	return bi.getfunc("getscriptbytecode")(target)
 end)
 
-ez.addfunc("getgc", function(includetables)
+bi.addfunc("getgc", function(includetables)
 	local results = {}
 	local seen = {}
 	local function push(value)
@@ -351,16 +351,16 @@ ez.addfunc("getgc", function(includetables)
 		seen[value] = true
 		table.insert(results, value)
 	end
-	for _, value in pairs(ez.store) do
+	for _, value in pairs(bi.store) do
 		push(value)
 	end
-	for _, name in ipairs(ez.globalnames()) do
-		push(ez.reachable(name))
+	for _, name in ipairs(bi.globalnames()) do
+		push(bi.reachable(name))
 	end
-	push(ez.realenv)
-	push(ez.gametable)
-	push(ez.sharedtable)
-	push(ez.exported)
+	push(bi.realenv)
+	push(bi.gametable)
+	push(bi.sharedtable)
+	push(bi.exported)
 	if includetables == true then
 		local ok, hit = pcall(function()
 			return game:GetDescendants()

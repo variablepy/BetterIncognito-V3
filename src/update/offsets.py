@@ -36,7 +36,7 @@ def fetchoffsetjson(version):
     url = hostbase + "/offsets.json"
     if version:
         url = hostbase + "/" + version + "/offsets.json"
-    request = urllib.request.Request(url, headers={"User-Agent": "ezsploit/1.0"})
+    request = urllib.request.Request(url, headers={"User-Agent": "BetterIncognito/3.0"})
     with urllib.request.urlopen(request, timeout=30) as response:
         return json.loads(response.read().decode("utf-8", "replace"))
 

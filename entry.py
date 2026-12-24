@@ -7,7 +7,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from src import bridge
 from src.sploit import sploit
 
-windowtitle = "ezsploit dev console"
+windowtitle = "BetterIncognito V3 dev console"
 engine = sploit()
 attached = False
 

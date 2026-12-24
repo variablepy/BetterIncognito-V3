@@ -1,4 +1,4 @@
-function ez.jsonescape(value)
+function bi.jsonescape(value)
 	if type(value) ~= "string" then
 		error("invalid argument (string expected)", 3)
 	end
@@ -10,19 +10,19 @@ function ez.jsonescape(value)
 	return text
 end
 
-function ez.jsonfield(name, value)
-	return '"' .. name .. '":"' .. ez.jsonescape(value) .. '"'
+function bi.jsonfield(name, value)
+	return '"' .. name .. '":"' .. bi.jsonescape(value) .. '"'
 end
 
-function ez.jsonobject(pairs)
+function bi.jsonobject(pairs)
 	local parts = {}
 	for index = 1, #pairs, 2 do
-		table.insert(parts, ez.jsonfield(pairs[index], pairs[index + 1]))
+		table.insert(parts, bi.jsonfield(pairs[index], pairs[index + 1]))
 	end
 	return "{" .. table.concat(parts, ",") .. "}"
 end
 
-function ez.split(text, pattern)
+function bi.split(text, pattern)
 	local found = {}
 	if type(text) ~= "string" or text == "" then
 		return found

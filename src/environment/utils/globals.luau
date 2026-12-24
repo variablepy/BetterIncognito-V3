@@ -1,0 +1,118 @@
+function ez.reachable(name)
+	local ok, value = pcall(function()
+		if name == "game" then
+			return game
+		elseif name == "workspace" then
+			return workspace
+		elseif name == "print" then
+			return print
+		elseif name == "warn" then
+			return warn
+		elseif name == "task" then
+			return task
+		elseif name == "Instance" then
+			return Instance
+		elseif name == "script" then
+			return script
+		elseif name == "shared" then
+			return shared
+		elseif name == "Enum" then
+			return Enum
+		elseif name == "typeof" then
+			return typeof
+		elseif name == "Vector3" then
+			return Vector3
+		elseif name == "CFrame" then
+			return CFrame
+		elseif name == "Color3" then
+			return Color3
+		elseif name == "UDim2" then
+			return UDim2
+		elseif name == "UDim" then
+			return UDim
+		elseif name == "Vector2" then
+			return Vector2
+		elseif name == "BrickColor" then
+			return BrickColor
+		elseif name == "TweenInfo" then
+			return TweenInfo
+		elseif name == "Random" then
+			return Random
+		elseif name == "DateTime" then
+			return DateTime
+		elseif name == "debug" then
+			return debug
+		elseif name == "os" then
+			return os
+		elseif name == "math" then
+			return math
+		elseif name == "string" then
+			return string
+		elseif name == "table" then
+			return table
+		elseif name == "coroutine" then
+			return coroutine
+		elseif name == "utf8" then
+			return utf8
+		elseif name == "bit32" then
+			return bit32
+		elseif name == "buffer" then
+			return buffer
+		elseif name == "tick" then
+			return tick
+		elseif name == "time" then
+			return time
+		elseif name == "spawn" then
+			return spawn
+		elseif name == "delay" then
+			return delay
+		elseif name == "wait" then
+			return wait
+		elseif name == "require" then
+			return require
+		elseif name == "loadstring" then
+			return rawget(ez.store, "loadstring")
+		end
+		return nil
+	end)
+	if ok then
+		return value
+	end
+	return nil
+end
+
+function ez.globalnames()
+	return {
+		"game", "workspace", "print", "warn", "task", "Instance", "script",
+		"shared", "Enum", "typeof", "Vector3", "Vector2", "CFrame", "Color3",
+		"UDim2", "UDim", "BrickColor", "TweenInfo", "Random", "DateTime",
+		"debug", "os", "math", "string", "table", "coroutine", "utf8",
+		"bit32", "buffer", "tick", "time", "spawn", "delay", "wait", "require",
+	}
+end
+
+function ez.buildgameenv()
+	local gameenv = {
+		_G = ez.gametable,
+		shared = ez.sharedtable,
+	}
+	for _, name in ipairs(ez.globalnames()) do
+		local value = ez.reachable(name)
+		if value ~= nil then
+			rawset(gameenv, name, value)
+		end
+	end
+	setmetatable(gameenv, {
+		__index = function(_, key)
+			local value = ez.reachable(key)
+			if value == nil then
+				value = rawget(ez.realenv, key)
+			end
+			return value
+		end,
+		__newindex = function(_, key, value)
+			rawset(ez.realenv, key, value)
+		end,
+	})
+	return gameenv
+end

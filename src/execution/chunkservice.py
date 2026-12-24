@@ -1,0 +1,272 @@
+import json
+import threading
+import time
+
+from . import chunkpool
+
+requestslot = "request"
+seqslot = "seq"
+ackslot = "ack"
+indexslot = "index"
+opslot = "op"
+argslot = "arg"
+resultslot = "result"
+valuefield = 160
+
+class service:
+    def __init__(self, mem, root, offs, interval=0.02):
+        self.mem = mem
+        self.root = root
+        self.offs = offs
+        self.interval = interval
+        self.running = False
+        self.thread = None
+        self.served = 0
+        self.error = ""
+        self.pool = chunkpool.pool(mem, root)
+        self.lastsource = ""
+        self.lastindex = 0
+        self.handled = 0
+        self.vault = None
+        self.fscalls = 0
+
+    def holder(self):
+        node = self.root
+        for name in chunkpool.holderpath:
+            if not node or not node.addr:
+                return None
+            node = node.findchild(name)
+            if not node or not node.addr:
+                return None
+        return node
+
+    def child(self, name):
+        holder = self.holder()
+        if not holder:
+            return None
+        found = holder.findchild(name)
+        if found and found.addr:
+            return found
+        return None
+
+    def readstring(self, node):
+        valuefield = self.offs.get("Misc.Value", 160)
+        lengthfield = self.offs.get("Misc.StringLength", 16)
+        base = node.addr + valuefield
+        pointer = self.mem.readptr(base)
+        length = self.mem.readint(base + lengthfield)
+        if not length or length <= 0 or length > 65536:
+            return ""
+        if length <= lengthfield:
+            block = self.mem.readbytes(base, length)
+            return block[:length].decode("utf-8", "replace") if block else ""
+        if not pointer:
+            return ""
+        block = self.mem.readbytes(pointer, length)
+        return block.decode("utf-8", "replace") if block else ""
+
+    def readint(self, node):
+        return self.mem.readint(node.addr + valuefield)
+
+    def writeint(self, node, value):
+        return self.mem.writeint(node.addr + valuefield, value)
+
+    def writebytes(self, node, text):
+        valuebase = node.addr + self.offs.get("Misc.Value", 160)
+        lengthfield = self.offs.get("Misc.StringLength", 16)
+        payload = text.encode("utf-8")
+        if len(payload) <= lengthfield:
+            block = payload + b"\x00" * (lengthfield - len(payload))
+            if not self.mem.writebytes(valuebase, block):
+                return False
+            if not self.mem.writeint(valuebase + lengthfield, len(payload)):
+                return False
+            return bool(self.mem.writeint(valuebase + lengthfield + 8, 15))
+        buffer = self.mem.alloc(len(payload) + 64)
+        if not buffer:
+            return False
+        if not self.mem.writebytes(buffer, payload + b"\x00" * 64):
+            self.mem.free(buffer)
+            return False
+        if not self.mem.writeptr(valuebase, buffer):
+            return False
+        if not self.mem.writeint(valuebase + lengthfield, len(payload)):
+            return False
+        return bool(self.mem.writeint(valuebase + lengthfield + 8, len(payload) + 64))
+
+    def step(self):
+        request = self.child(requestslot)
+        seq = self.child(seqslot)
+        ack = self.child(ackslot)
+        index = self.child(indexslot)
+        if request is None or seq is None or ack is None or index is None:
+            return False
+
+        wanted = self.readint(seq)
+        if not wanted or wanted == self.handled:
+            return False
+
+        ops = self.child(opslot)
+        args = self.child(argslot)
+        result = self.child(resultslot)
+
+        operation = ""
+        payloadtext = ""
+        if ops is not None and args is not None and result is not None:
+            operation = self.readstring(ops)
+            if operation:
+                payloadtext = self.readstring(args)
+
+        source = ""
+        if not operation:
+            source = self.readstring(request)
+
+        if not operation and not source:
+            return False
+
+        self.handled = wanted
+
+        if operation:
+            self.fscalls += 1
+            try:
+                payload = json.loads(payloadtext or "{}")
+            except ValueError:
+                payload = {}
+            outcome, failed = self.runoperation(operation, payload)
+            self.writebytes(result, ("!" if failed else "+") + outcome)
+            self.writeint(index, 0)
+            self.writeint(ack, wanted)
+            return True
+
+        self.lastsource = source
+        ok, detail = self.pool.install(source)
+        if not ok:
+            self.error = str(detail)
+            self.writeint(ack, -wanted)
+            return True
+        slots = self.pool.allslots()
+        position = 0
+        for step in range(len(slots)):
+            if slots[step].name() == detail.get("slot", ""):
+                position = step + 1
+                break
+        self.served += 1
+        self.lastindex = position
+        self.writeint(index, position)
+        self.writeint(ack, wanted)
+        return True
+
+    def scriptbytecode(self, payload):
+        import base64
+
+        name = payload.get("path", "")
+        if not isinstance(name, str) or not name:
+            return ("", True)
+
+        node = self.root
+        for piece in name.split("."):
+            if piece == "game" and node is self.root:
+                continue
+            if not node or not node.addr:
+                return ("", True)
+            node = node.findchild(piece)
+            if not node or not node.addr:
+                return ("", True)
+
+        kind = node.classname()
+        if kind not in ("LocalScript", "ModuleScript", "Script", "CoreScript"):
+            return ("", True)
+
+        offsets = [0x178, 0x128, 0x120]
+        for offset in offsets:
+            container = self.mem.readptr(node.addr + offset)
+            if not container or not (0x10000 < container < 0x7FFFFFFFFFFF):
+                continue
+            buffer = self.mem.readptr(container + 0x18)
+            length = self.mem.readptr(container + 0x28)
+            capacity = self.mem.readptr(container + 0x30)
+            if not buffer or not length or length > 5000000:
+                continue
+            if capacity < length:
+                continue
+            data = self.mem.readbytes(buffer, length)
+            if not data or len(data) != length:
+                continue
+            return (base64.b64encode(data).decode("ascii"), False)
+
+        return ("", True)
+
+    def runoperation(self, operation, payload):
+        if operation == "request":
+            try:
+                from .. import bridge
+
+                answer, failed = bridge.sendrequest(payload)
+                return (json.dumps(answer), failed)
+            except Exception as problem:
+                return (str(problem), True)
+        if operation == "getscriptbytecode":
+            return self.scriptbytecode(payload)
+        vault = self.vault
+        if vault is None:
+            return ("the filesystem is unavailable", True)
+        path = payload.get("path", "")
+        try:
+            if operation == "readfile":
+                return (vault.readfile(path).decode("utf-8", "replace"), False)
+            if operation == "writefile":
+                vault.writefile(path, payload.get("data", ""))
+                return ("", False)
+            if operation == "appendfile":
+                vault.appendfile(path, payload.get("data", ""))
+                return ("", False)
+            if operation == "isfile":
+                return ("true" if vault.isfile(path) else "false", False)
+            if operation == "isfolder":
+                return ("true" if vault.isfolder(path) else "false", False)
+            if operation == "makefolder":
+                vault.makefolder(path)
+                return ("", False)
+            if operation == "delfile":
+                vault.delfile(path)
+                return ("", False)
+            if operation == "delfolder":
+                vault.delfolder(path)
+                return ("", False)
+            if operation == "listfiles":
+                return ("\n".join(vault.listfiles(path)), False)
+            if operation == "getcustomasset":
+                return (vault.getcustomasset(path), False)
+        except Exception as problem:
+            return (str(problem), True)
+        return ("unknown operation: " + str(operation), True)
+
+    def loop(self):
+        while self.running:
+            try:
+                self.step()
+            except Exception as issue:
+                self.error = type(issue).__name__ + ": " + str(issue)
+            time.sleep(self.interval)
+
+    def start(self):
+        if self.running:
+            return
+        self.running = True
+        self.thread = threading.Thread(target=self.loop, daemon=True)
+        self.thread.start()
+
+    def stop(self):
+        self.running = False
+        if self.thread:
+            self.thread.join(timeout=2.0)
+            self.thread = None
+
+    def report(self):
+        return {
+            "running": self.running,
+            "served": self.served,
+            "error": self.error,
+            "lastsource": self.lastsource,
+            "lastindex": self.lastindex,
+        }

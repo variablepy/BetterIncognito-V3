@@ -893,215 +893,197 @@ content=r"""
             -moz-osx-font-smoothing: grayscale; 
         }
         
-        .settings-container {
-            display: flex;
-            height: 100%;
+        .settings-page {
             width: 100%;
+            max-width: 760px;
+            height: 100%;
+            margin: 0 auto;
+            box-sizing: border-box;
+            padding: 20px 24px 28px;
+            overflow-x: hidden;
+            overflow-y: auto;
         }
 
-        .settings-left {
-            display: flex;
-            flex-direction: column;
-            gap: 6px;
-            flex: 0 0 200px;
-            padding: 17px;
-            
-        }
-
-        .settings-category {
+        .settings-page-header {
             display: flex;
             align-items: center;
-            gap: 8px;
-            background-color: #2c2c2c;
-            border-radius: 7px;
-            padding: 10px 10px;
-            width: 200px;
-            border: 1px solid #413f3f;
-            cursor: pointer;
-            color: #c0c0c0;
+            justify-content: space-between;
+            margin-bottom: 20px;
         }
 
-        .settings-category:hover {
-            background-color: #333333;
-            border: 1px solid #525252;
-            color: #cecece;
+        .settings-page-title {
+            margin: 0;
+            color: #eeeeee;
+            font-size: 17px;
+            font-weight: 600;
         }
 
-        .settings-category > span {
-            font-size: 14px;
+        .settings-section {
+            margin-bottom: 20px;
         }
 
-        .settings-category > img, .settings-category > svg {
-            width: 17px;
-            height: 17px;
+        .settings-section-title {
+            margin: 0 0 8px 2px;
+            color: #9d9d9d;
+            font-size: 11px;
+            font-weight: 600;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
         }
 
-        .settings-category.active {
-            border: 1px solid #616161;
-            background-color: #3a3a3a;
-            color: #ffffff;
-        }
-
-        #settings-close {
-            cursor: pointer;
-        }
-
-        .settings-main-wrapper {
-            position: relative;
-            height: 100%;
-            width: 100%;
-            max-height: calc(100% - 96px);
-            margin-top: 17px;
-            margin-right: 17px;
-            border-radius: 7px;
+        .settings-card {
             overflow: hidden;
-            border: 1px solid #413f3f;
-            padding-bottom: 20px;
+            border: 1px solid #383838;
+            border-radius: 8px;
+            background-color: #2b2b2b;
         }
-
-        .settings-main {
-            display: flex;
-            flex-direction: column;
-            gap: 14px;
-            flex: 1;
-            background-color: #2c2c2c;
-            padding: 17px;
-            height: 100%;
-            overflow: hidden;
-            overflow-y: scroll;
-        }
-
-        .gradient-overlay {
-            position: absolute;
-            left: 0;
-            right: 0;
-            bottom: 0;
-            height: 100%;
-            background: linear-gradient(to bottom, #2c2c2c -1%, transparent 5%, transparent 95%, #2c2c2c 100%);
-            pointer-events: none;
-        }
-
-        .settings-main::-webkit-scrollbar-thumb {
-            background-color: #424242;
-        }
-
-        .setting-header {
-            display: flex;
-            gap: 6px;
-            margin-left: -2px;
-            background-color: #424242;
-            border: 1px solid #6d6d6d;
-            border-radius: 5px;
-            width: 100%;
-            max-width: calc(100% - 20px);
-            height: 20px;
-            padding: 5px 10px;
-            align-items: center;
-        }
-
-        .setting-header > img, .setting-header > svg {
-            width: 14px;
-            height: 14px;
-        }
-        
-        .setting-header > span {
-            font-size: 13px;
-        }
-
 
         .setting-option {
             display: flex;
             align-items: center;
             justify-content: space-between;
+            gap: 20px;
+            padding: 13px 15px;
+            border-bottom: 1px solid #353535;
+        }
+
+        .setting-option:last-child {
+            border-bottom: 0;
         }
 
         .setting-option-info {
             display: flex;
             flex-direction: column;
+            gap: 4px;
+            min-width: 0;
         }
 
         .settings-title {
-            display: block;
+            color: #e4e4e4;
             font-size: 13px;
-            font-weight: 400;
-            color: #cecece;
+            font-weight: 500;
+            line-height: 1.3;
         }
 
         .settings-description {
-            display: block;
-            font-size: 9px;
-            font-weight: 500;
-            color: #8b8888;
-            margin-top: 3px;
+            color: #969696;
+            font-size: 11px;
+            font-weight: 400;
+            line-height: 1.4;
         }
 
         .settings-option-button-1 {
-            display: flex;
+            display: inline-flex;
             align-items: center;
-            height: 25px;
-            border-radius: 4px;
-            padding: 12px;
-            color: #d8d8d8;
-            font-weight: 500;
+            justify-content: center;
+            flex: none;
+            height: 28px;
+            padding: 0 12px;
+            border: 1px solid #4c4c4c;
+            border-radius: 5px;
+            background-color: #383838;
+            color: #e2e2e2;
+            font-family: inherit;
             font-size: 11px;
-            background-color: #424242;
-            border: 1px solid #6d6d6d;
+            font-weight: 500;
             cursor: pointer;
+            transition: background-color 0.12s ease, border-color 0.12s ease;
+        }
+
+        .settings-option-button-1:hover {
+            background-color: #454545;
+            border-color: #626262;
+        }
+
+        .settings-option-button-1:active {
+            background-color: #313131;
         }
 
         .settings-option-button-2 {
-            width: 25px;
-            height: 25px;
-            border-radius: 4px;
-            background-color: #424242;
-            border: 1px solid #6d6d6d;
+            position: relative;
+            flex: none;
+            width: 34px;
+            height: 20px;
+            padding: 0;
+            border: 1px solid #595959;
+            border-radius: 999px;
+            background-color: #3d3d3d;
             cursor: pointer;
+            transition: background-color 0.15s ease, border-color 0.15s ease;
+        }
+
+        .settings-option-button-2::after {
+            content: '';
+            position: absolute;
+            top: 2px;
+            left: 2px;
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            background-color: #bdbdbd;
+            transition: transform 0.15s ease, background-color 0.15s ease;
+        }
+
+        .settings-option-button-2:hover {
+            border-color: #727272;
+        }
+
+        .settings-option-button-2.on {
+            background-color: #3f9162;
+            border-color: #50a974;
+        }
+
+        .settings-option-button-2.on:hover {
+            background-color: #48a16d;
+            border-color: #5db886;
+        }
+
+        .settings-option-button-2.on::after {
+            background-color: #ffffff;
+            transform: translateX(14px);
         }
 
         .settings-option-slider {
             display: flex;
             align-items: center;
+            flex: none;
             gap: 10px;
         }
 
         .settings-option-button-3 {
             -webkit-appearance: none;
-            width: 60px;
-            height: 5px;
-            background: #424242;
-            outline: none;
-            opacity: 0.7;
-            -webkit-transition: .2s;
-            transition: opacity .2s;
-            cursor: pointer;
+            appearance: none;
+            width: 120px;
+            height: 4px;
             border-radius: 4px;
+            background: #464646;
+            outline: none;
+            cursor: pointer;
         }
 
         .settings-option-button-3::-webkit-slider-thumb {
             -webkit-appearance: none;
             appearance: none;
-            width: 10px;
-            height: 10px;
+            width: 12px;
+            height: 12px;
             border-radius: 50%;
-            background: #6d6d6d;
+            background: #d2d2d2;
             cursor: pointer;
-        }
-
-        .slider-value {
-            color: #d8d8d8;
-            font-weight: 500;
-            font-size: 11px;
-        }
-
-        .settings-option-button-1:hover, .settings-option-button-2:hover {
-            background-color: #4e4e4e;
-            border: 1px solid #7a7a7a;
+            transition: background-color 0.12s ease;
         }
 
         .settings-option-button-3::-webkit-slider-thumb:hover {
-            background-color: #8a8a8a;
+            background: #ffffff;
         }
-    
+
+        .slider-value {
+            min-width: 30px;
+            color: #d8d8d8;
+            font-size: 11px;
+            font-weight: 500;
+            font-variant-numeric: tabular-nums;
+            text-align: right;
+        }
 
         .left-container-handle {
             position: absolute;
@@ -1163,126 +1145,80 @@ content=r"""
         </div>
     </div>
     <div class="settings-background view-inactive" inert aria-hidden="true">
-        <div class="settings-container">
-            <div class="settings-left">
-                <div class="settings-category active">
-                    <svg draggable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3"/><path d="M14 2v4M8 10v4M16 18v4"/></svg>
-                    <span>General</span>
-                </div>
-                <div class="settings-category">
-                    <svg draggable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
-                    <span>Layout</span>
-                </div>
-                <div class="settings-category">
-                    <svg draggable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m8 6-6 6 6 6"/><path d="m16 6 6 6-6 6"/></svg>
-                    <span>Editor</span>
-                </div>
-                <div class="settings-category">
-                    <svg draggable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
-                    <span>Appearance</span>
-                </div>
+        <div class="settings-page">
+            <div class="settings-page-header">
+                <h2 class="settings-page-title">Settings</h2>
+                <button type="button" id="resetEditorSettings" class="settings-option-button-1">Reset to defaults</button>
             </div>
-            <div class="settings-main-wrapper">
-                <div class="settings-main">
-                    <div class="setting-header">
-                        <svg draggable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3"/><path d="M14 2v4M8 10v4M16 18v4"/></svg>
-                        <span>General</span>
-                    </div>
-                    <div class="setting-option">
-                        <div class="settings-option-info">
-                            <span class="settings-title">Reset Settings</span>
-                            <span class="settings-description">Pressing this button will reset all settings back to defaul and close the application.</span>
-                        </div>
-                        <button class="settings-option-button-1">Reset</button>
-                    </div>
-                    <div class="setting-option">
-                        <div class="settings-option-info">
-                            <span class="settings-title">Show changelog</span>
-                            <span class="settings-description">Clicking this will show you the changelog for the lastest version.</span>
-                        </div>
-                        <button class="settings-option-button-1">Show</button>
-                    </div>
-                    <div class="setting-header">
-                        <svg draggable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
-                        <span>Layout</span>
-                    </div>
+            <section class="settings-section">
+                <h3 class="settings-section-title">Window</h3>
+                <div class="settings-card">
                     <div class="setting-option">
                         <div class="settings-option-info">
                             <span class="settings-title">Top Most</span>
-                            <span class="settings-description">Pressing this button will keep the BetterIncognito V3 window on top of all other applications.</span>
+                            <span class="settings-description">Keep the BetterIncognito V3 window above other applications.</span>
                         </div>
-                        <button class="settings-option-button-2"></button>
+                        <button type="button" class="settings-option-button-2" data-action="topMost" aria-label="Top Most"></button>
                     </div>
                     <div class="setting-option">
                         <div class="settings-option-info">
                             <span class="settings-title">Lock Window Size</span>
-                            <span class="settings-description">Clicking this will lock the window to its current size.</span>
+                            <span class="settings-description">Prevent resizing the window from its edges and corners.</span>
                         </div>
-                        <button class="settings-option-button-2"></button>
+                        <button type="button" class="settings-option-button-2" data-action="lockSize" aria-label="Lock Window Size"></button>
                     </div>
                     <div class="setting-option">
                         <div class="settings-option-info">
                             <span class="settings-title">Reduce Animations</span>
-                            <span class="settings-description">Clicking this will disable UI animations.</span>
+                            <span class="settings-description">Minimize interface transition and entrance animations.</span>
                         </div>
-                        <button class="settings-option-button-2"></button>
+                        <button type="button" class="settings-option-button-2" data-action="reduceAnimations" aria-label="Reduce Animations"></button>
                     </div>
-                    <div class="setting-header">
-                        <svg draggable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m8 6-6 6 6 6"/><path d="m16 6 6 6-6 6"/></svg>
-                        <span>Editor</span>
-                    </div>
+                </div>
+            </section>
+            <section class="settings-section">
+                <h3 class="settings-section-title">Editor</h3>
+                <div class="settings-card">
                     <div class="setting-option">
                         <div class="settings-option-info">
                             <span class="settings-title">Font Size</span>
-                            <span class="settings-description">Drag this slider to fine-tune you editor font size.</span>
+                            <span class="settings-description">Adjust the editor font size between 10px and 28px.</span>
                         </div>
                         <div class="settings-option-slider">
-                            <input type="range" class="settings-option-button-3" min="0" max="100" value="50">
-                            <span class="slider-value">12</span>
+                            <input type="range" id="fontSizeSlider" class="settings-option-button-3" min="10" max="28" step="1" value="14" aria-label="Font Size">
+                            <span class="slider-value">14px</span>
                         </div>
                     </div>
                     <div class="setting-option">
                         <div class="settings-option-info">
-                            <span class="settings-title">Lua Language Server</span>
-                            <span class="settings-description">Pressing this will enable/disable auto-completion and type hints.</span>
+                            <span class="settings-title">Auto-Completion</span>
+                            <span class="settings-description">Show inline code suggestions as you type.</span>
                         </div>
-                        <button class="settings-option-button-2"></button>
+                        <button type="button" class="settings-option-button-2" data-setting="luaSuggestions" aria-label="Auto-Completion"></button>
                     </div>
                     <div class="setting-option">
                         <div class="settings-option-info">
                             <span class="settings-title">Minimap</span>
-                            <span class="settings-description">Pressing this will enable/disable the editor minimap.</span>
+                            <span class="settings-description">Show the code overview minimap on the right side.</span>
                         </div>
-                        <button class="settings-option-button-2"></button>
+                        <button type="button" class="settings-option-button-2" data-setting="minimap" aria-label="Minimap"></button>
                     </div>
                     <div class="setting-option">
                         <div class="settings-option-info">
                             <span class="settings-title">Smooth Cursor</span>
-                            <span class="settings-description">Pressing this will enable/disable smooth cursor movement in the editor.</span>
+                            <span class="settings-description">Animate cursor movement between positions.</span>
                         </div>
-                        <button class="settings-option-button-2"></button>
+                        <button type="button" class="settings-option-button-2" data-setting="smoothCursor" aria-label="Smooth Cursor"></button>
                     </div>
                     <div class="setting-option">
                         <div class="settings-option-info">
                             <span class="settings-title">Smooth Scroll</span>
-                            <span class="settings-description">Pressing this will enable/disable smooth cursor scrolling in the editor.</span>
+                            <span class="settings-description">Animate scrolling instead of scrolling instantly.</span>
                         </div>
-                        <button class="settings-option-button-2"></button>
-                    </div>
-                    <div class="setting-header">
-                        <svg draggable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
-                        <span>Appearance</span>
-                    </div>
-                    <div class="setting-option">
-                        <div class="settings-option-info">
-                            <span class="settings-title">Coming Soon</span>
-                            <span class="settings-description">Settings for Appearance are not yet here! Check back later.</span>
-                        </div>
-                        
+                        <button type="button" class="settings-option-button-2" data-setting="smoothScroll" aria-label="Smooth Scroll"></button>
                     </div>
                 </div>
-                <div class="gradient-overlay"></div>
-            </div>
+            </section>
         </div>
     </div>
 
@@ -1422,10 +1358,16 @@ content=r"""
         const resizeHandle = document.querySelector('.left-container-handle');
         const topIsland = document.querySelectorAll('.top-navigation > .icon-container')
 
-        const settingsContainer = document.querySelector('.settings-main');
-        const settingHeaders = document.querySelectorAll('.setting-header');
-        const settingCategories = document.querySelectorAll('.settings-category');
         const settingsType2Buttons = document.querySelectorAll('.settings-option-button-2');
+        const fontSizeSlider = document.getElementById('fontSizeSlider');
+        const resetEditorSettingsButton = document.getElementById('resetEditorSettings');
+        const editorSettingDefaults = { luaSuggestions: true, minimap: true, smoothCursor: true, smoothScroll: true, fontSize: 14 };
+
+        function setToggleVisual(button, enabled) {
+            button.setAttribute('data-enabled', String(enabled));
+            button.setAttribute('aria-pressed', String(enabled));
+            button.classList.toggle('on', enabled);
+        }
 
         const mainBackground = document.querySelector('.main-background');
         const settingsBackground = document.querySelector('.settings-background');
@@ -3316,46 +3258,6 @@ content=r"""
             }, hold);
         }
 
-        let categoryScrollFrame = null;
-
-        function updateActiveCategory() {
-            const containerTop = settingsContainer.getBoundingClientRect().top;
-            let chIndex = -1;
-            let minDisTop = Infinity;
-
-            settingHeaders.forEach((header, index) => {
-                const topDis = header.getBoundingClientRect().top - containerTop;
-                if (topDis > 0 && topDis < minDisTop) {
-                    minDisTop = topDis;
-                    chIndex = index;
-                }
-            });
-
-            settingCategories.forEach((category, index) => {
-                category.classList.toggle('active', index === chIndex);
-            });
-        }
-
-        function handleCategoryClick() {
-            const cIndex = Array.prototype.indexOf.call(settingCategories, this);
-            const cHeader = settingHeaders[cIndex];
-            if (!cHeader) return;
-            const hTop = cHeader.getBoundingClientRect().top;
-            const cTop = settingsContainer.getBoundingClientRect().top;
-            settingsContainer.scrollTo({
-                top: settingsContainer.scrollTop + hTop - cTop - 10,
-                behavior: 'smooth'
-            });
-        }
-
-        function handleSettingsScroll() {
-            if (categoryScrollFrame) return;
-            categoryScrollFrame = requestAnimationFrame(() => {
-                categoryScrollFrame = null;
-                updateActiveCategory();
-            });
-        }
-
         function setAnimDuration(speed) {
             reduceMotion = speed !== 'restore';
             const skipUrls = [
@@ -3406,79 +3308,77 @@ content=r"""
             }
         }
 
-        settingCategories.forEach(category => {
-            category.addEventListener('click', handleCategoryClick);
-        });
+        function applyEditorSetting(key, enabled) {
+            if (!sharedEditor) return;
+            switch (key) {
+                case 'luaSuggestions':
+                    sharedEditor.updateOptions({ quickSuggestions: enabled, suggestOnTriggerCharacters: enabled });
+                    break;
+                case 'minimap':
+                    sharedEditor.updateOptions({ minimap: { enabled } });
+                    break;
+                case 'smoothCursor':
+                    sharedEditor.updateOptions({ cursorSmoothCaretAnimation: enabled });
+                    break;
+                case 'smoothScroll':
+                    sharedEditor.updateOptions({ smoothScrolling: enabled });
+                    break;
+            }
+        }
 
-        settingsContainer.addEventListener('scroll', handleSettingsScroll, { passive: true });
-        
-        // for type 2 buttons
         settingsType2Buttons.forEach(button => {
+            button.type = 'button';
+            const settingKey = button.getAttribute('data-setting');
+            setToggleVisual(button, settingKey ? editorSettingDefaults[settingKey] : false);
             button.addEventListener('click', function() {
-                const settingOption = button.closest('.setting-option');
-                const settingTitle = settingOption.querySelector('.settings-title').textContent.trim();
-                const currentState = button.getAttribute('data-enabled') === 'true';
-
-                button.setAttribute('data-enabled', `${!currentState}`);
-                button.style.backgroundColor = currentState ? '' : '#7dffa8';
-
-                switch (settingTitle) {
-                    // General
-                    case 'Top Most':
-                        if (currentState) {
-                            pywebview.api.topMost("disable")
-                        } else {
-                            pywebview.api.topMost("enable")
-                        }
+                const nextState = button.getAttribute('data-enabled') !== 'true';
+                setToggleVisual(button, nextState);
+                if (settingKey) {
+                    applyEditorSetting(settingKey, nextState);
+                    return;
+                }
+                switch (button.getAttribute('data-action')) {
+                    case 'topMost':
+                        pywebview.api.topMost(nextState ? 'enable' : 'disable');
                         break;
-                    case 'Lock Window Size':
-                        if (currentState) {
-                            toggleWindowResize(false);
-                        } else {
-                            toggleWindowResize(true);
-                        }
+                    case 'lockSize':
+                        toggleWindowResize(nextState);
                         break;
-                    case 'Reduce Animations':
-                        if (currentState) {
-                            console.log("restoring")
-                            setAnimDuration("restore");
-                        } else {
-                            console.log("removng")
-                            setAnimDuration("0.001s");
-                        }
+                    case 'reduceAnimations':
+                        setAnimDuration(nextState ? '0.001s' : 'restore');
                         break;
-
-                        
-                    // Layout
-                    case 'Lua Language Server':
-                        if (currentState) {
-                            // disabled
-                        } else {
-                            // enabled
-                        }
-                        break;
-                    case 'Minimap':
-                        if (sharedEditor) sharedEditor.updateOptions({ minimap: { enabled: !currentState } });
-                        break;
-                    case 'Smooth Cursor':
-                        if (currentState) {
-                            // disabled
-                        } else {
-                            // enabled
-                        }
-                        break;
-                    case 'Smooth Scroll':
-                        if (currentState) {
-                            // disabled
-                        } else {
-                            // enabled
-                        }
-                        break;
-                    default:
-                        console.log('No action for:', settingTitle);
                 }
             });
         });
+
+        if (fontSizeSlider) {
+            fontSizeSlider.addEventListener('input', () => {
+                const size = Math.min(28, Math.max(10, Number(fontSizeSlider.value) || editorSettingDefaults.fontSize));
+                const valueLabel = fontSizeSlider.parentElement.querySelector('.slider-value');
+                if (valueLabel) valueLabel.textContent = `${size}px`;
+                if (sharedEditor) sharedEditor.updateOptions({ fontSize: size });
+            });
+        }
+
+        if (resetEditorSettingsButton) {
+            resetEditorSettingsButton.addEventListener('click', () => {
+                settingsType2Buttons.forEach(button => {
+                    const settingKey = button.getAttribute('data-setting');
+                    setToggleVisual(button, settingKey ? editorSettingDefaults[settingKey] : false);
+                    if (settingKey) applyEditorSetting(settingKey, editorSettingDefaults[settingKey]);
+                });
+                pywebview.api.topMost('disable');
+                toggleWindowResize(false);
+                setAnimDuration('restore');
+                if (fontSizeSlider) {
+                    fontSizeSlider.value = String(editorSettingDefaults.fontSize);
+                    const valueLabel = fontSizeSlider.parentElement.querySelector('.slider-value');
+                    if (valueLabel) valueLabel.textContent = `${editorSettingDefaults.fontSize}px`;
+                    if (sharedEditor) sharedEditor.updateOptions({ fontSize: editorSettingDefaults.fontSize });
+                }
+                notify('info', 'Settings reset to defaults.');
+            });
+        }
 
         function layoutActiveEditor() {
             if (!sharedEditor || document.hidden || activeNavigationView !== 0) return;

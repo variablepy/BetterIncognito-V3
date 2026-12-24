@@ -27,3 +27,4 @@ Thanks To these people who inspired me to make another generation of skids happy
 - [@Ficelloo](https://github.com/Ficelloo)
 - [@jLn0n](https://github.com/jLn0n)
 - [@imagoodmanloll](https://github.com/imagoodmanloll)
+- [@dacodermane](https://github.com/dacodermane)

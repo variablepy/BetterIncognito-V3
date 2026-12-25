@@ -6,6 +6,10 @@ from ctypes import wintypes
 import threading
 import subprocess
 import re
+import time
+import urllib.parse
+import urllib.request
+import urllib.error
 from collections import deque
 
 import webview
@@ -87,6 +91,9 @@ class BetterIncognitoInterfaceAPI:
         self._closing = False
         self._file_watch_lock = threading.Lock()
         self._file_watcher = None
+        self._hub_lock = threading.Lock()
+        self._hub_cache = {}
+        self._hub_source_cache = {}
         self.engine = sploit()
 
     def ExecuteScript(self, content: str):
@@ -107,6 +114,224 @@ class BetterIncognitoInterfaceAPI:
             self.Notify("error", message)
             return json.dumps({'success': False, 'message': message})
         return json.dumps({'success': True, 'message': ""})
+
+    def _hubRequest(self, url, expect_json=True):
+        headers = {
+            'User-Agent': 'BetterIncognitoV3/3.0',
+            'Accept': 'application/json' if expect_json else 'text/plain, */*',
+        }
+        request = urllib.request.Request(url, headers=headers)
+        try:
+            with urllib.request.urlopen(request, timeout=12 if expect_json else 15) as response:
+                body = response.read(6 * 1024 * 1024 + 1)
+        except urllib.error.HTTPError as error:
+            try:
+                error.close()
+            except Exception:
+                pass
+            if error.code == 429:
+                raise RuntimeError('Provider rate limit reached. Wait a minute and try again.') from error
+            raise RuntimeError(f'Provider returned an error (HTTP {error.code}).') from error
+        except (urllib.error.URLError, TimeoutError, OSError) as error:
+            raise RuntimeError("Couldn't reach the script provider. Check your internet connection.") from error
+        if len(body) > 6 * 1024 * 1024:
+            raise RuntimeError('Provider response was too large.')
+        text = body.decode('utf-8', errors='replace').lstrip('\ufeff')
+        return json.loads(text) if expect_json else text
+
+    @staticmethod
+    def _hubImage(value, base_url):
+        if not isinstance(value, str) or not value.strip():
+            return ''
+        value = value.strip()
+        if value.startswith('http://') or value.startswith('https://'):
+            return value
+        if value.startswith('/'):
+            return urllib.parse.urljoin(base_url, value)
+        return ''
+
+    @staticmethod
+    def _hubViews(value):
+        try:
+            number = max(0, int(value or 0))
+        except (TypeError, ValueError):
+            number = 0
+        if number >= 1000000:
+            return f"{number / 1000000:.1f}M views".replace('.0M', 'M')
+        if number >= 1000:
+            return f"{number / 1000:.1f}k views".replace('.0k', 'k')
+        return f"{number} views"
+
+    def FetchHubScripts(self, provider, query="", page=1, sort="recent"):
+        provider = str(provider or '').strip()
+        if provider not in ('scriptblox', 'robloxscripts'):
+            return json.dumps({'success': False, 'message': 'Unknown script provider.', 'items': []})
+        query = str(query or '').strip()[:80]
+        try:
+            page = max(1, min(200, int(page or 1)))
+        except (TypeError, ValueError):
+            page = 1
+        sort = 'popular' if sort == 'popular' else 'recent'
+        cache_key = (provider, query.lower(), page, sort)
+        with self._hub_lock:
+            cached = self._hub_cache.get(cache_key)
+            if cached and time.time() - cached[0] < 60:
+                return cached[1]
+        try:
+            items = []
+            if provider == 'scriptblox':
+                params = {
+                    'page': page,
+                    'max': 16,
+                    'patched': '0',
+                    'order': 'desc',
+                    'sortBy': 'views' if sort == 'popular' else 'updatedAt',
+                }
+                endpoint = 'fetch'
+                if query:
+                    endpoint = 'search'
+                    params['q'] = query
+                url = f"https://scriptblox.com/api/script/{endpoint}?{urllib.parse.urlencode(params)}"
+                data = self._hubRequest(url, True)
+                if not isinstance(data, dict):
+                    raise RuntimeError('Unexpected response from Script Blox.')
+                if isinstance(data.get('message'), str) and not isinstance(data.get('result'), dict):
+                    raise RuntimeError(data['message'][:160])
+                result = data.get('result') or {}
+                raw_items = result.get('scripts') if isinstance(result.get('scripts'), list) else []
+                for entry in raw_items:
+                    if not isinstance(entry, dict) or entry.get('isPatched'):
+                        continue
+                    slug = str(entry.get('slug') or entry.get('_id') or '').strip()
+                    title = str(entry.get('title') or '').strip()
+                    if not slug or not title:
+                        continue
+                    game = entry.get('game') if isinstance(entry.get('game'), dict) else {}
+                    game_name = str(game.get('name') or '').strip()
+                    if entry.get('isUniversal') and (not game_name or game_name.lower() in ('script hub', 'universal')):
+                        game_name = 'Universal'
+                    badge = 'Paid' if entry.get('scriptType') == 'paid' else ('Key' if entry.get('key') else 'Keyless')
+                    image = self._hubImage(entry.get('image'), 'https://scriptblox.com') or self._hubImage(game.get('imageUrl'), 'https://scriptblox.com')
+                    credits = entry.get('credits') if isinstance(entry.get('credits'), list) else []
+                    author = ', '.join(str(c).strip()[:30] for c in credits[:2] if str(c).strip())
+                    description = str(entry.get('description') or entry.get('features') or '').strip()
+                    if not description:
+                        script_name = str(entry.get('scriptName') or '').strip()
+                        description = script_name if script_name and script_name.lower() != title.lower() else ''
+                        if author:
+                            description = f"{description} by {author}" if description else f"By {author}"
+                        if not description:
+                            description = f"{game_name} script" if game_name else 'Community script'
+                    items.append({
+                        'provider': provider,
+                        'id': str(entry.get('_id') or slug),
+                        'slug': slug,
+                        'title': title,
+                        'description': ' '.join(description.split())[:400],
+                        'image': image,
+                        'gameName': game_name[:60],
+                        'badge': badge,
+                        'viewsText': self._hubViews(entry.get('views')),
+                        'loader': str(entry.get('script') or ''),
+                    })
+                total_pages = result.get('totalPages') or 0
+                try:
+                    total_pages = int(total_pages)
+                except (TypeError, ValueError):
+                    total_pages = 0
+                has_more = bool(result.get('nextPage')) or (total_pages > page)
+                if total_pages <= 0:
+                    total_pages = page + 1 if has_more else page
+            else:
+                params = {
+                    'limit': 16,
+                    'page': page,
+                    'patched': 'false',
+                    'sort': 'most-viewed' if sort == 'popular' else 'newest',
+                }
+                if query:
+                    params['q'] = query
+                url = f"https://robloxscripts.com/api/v1/scripts?{urllib.parse.urlencode(params)}"
+                data = self._hubRequest(url, True)
+                if not isinstance(data, dict):
+                    raise RuntimeError('Unexpected response from Roblox Scripts.')
+                if data.get('error'):
+                    raise RuntimeError(str(data['error'])[:160])
+                raw_items = data.get('data') if isinstance(data.get('data'), list) else []
+                for entry in raw_items:
+                    if not isinstance(entry, dict) or entry.get('patched') or entry.get('status') in ('patched', 'broken'):
+                        continue
+                    slug = str(entry.get('slug') or entry.get('id') or '').strip()
+                    title = str(entry.get('title') or '').strip()
+                    if not slug or not title:
+                        continue
+                    game = entry.get('game') if isinstance(entry.get('game'), dict) else {}
+                    game_name = str(game.get('name') or '').strip()
+                    if entry.get('isUniversal') and not game_name:
+                        game_name = 'Universal'
+                    access_type = str(entry.get('accessType') or 'free')
+                    badge = 'Paid' if access_type == 'paid' else ('Key' if entry.get('key') or access_type == 'key' else 'Keyless')
+                    image = self._hubImage(entry.get('image'), 'https://robloxscripts.com') or self._hubImage(game.get('iconUrl'), 'https://robloxscripts.com')
+                    description = ' '.join(str(entry.get('description') or '').replace('**', '').replace('__', '').split()).strip()
+                    if not description:
+                        author = entry.get('author') if isinstance(entry.get('author'), dict) else {}
+                        username = str(author.get('username') or '').strip()
+                        description = f"By {username}" if username else (f"{game_name} script" if game_name else 'Community script')
+                    items.append({
+                        'provider': provider,
+                        'id': str(entry.get('id') or slug),
+                        'slug': slug,
+                        'title': title,
+                        'description': description[:400],
+                        'image': image,
+                        'gameName': game_name[:60],
+                        'badge': badge,
+                        'viewsText': self._hubViews(entry.get('views')),
+                        'loader': str(entry.get('script') or ''),
+                    })
+                pagination = data.get('pagination') if isinstance(data.get('pagination'), dict) else {}
+                has_more = bool(pagination.get('hasMore'))
+                try:
+                    total_pages = int(pagination.get('pages') or (page + 1 if has_more else page))
+                except (TypeError, ValueError):
+                    total_pages = page + 1 if has_more else page
+            response = json.dumps({'success': True, 'items': items[:16], 'hasMore': has_more, 'totalPages': total_pages, 'page': page, 'provider': provider})
+            with self._hub_lock:
+                if len(self._hub_cache) >= 40:
+                    self._hub_cache.pop(next(iter(self._hub_cache)))
+                self._hub_cache[cache_key] = (time.time(), response)
+            return response
+        except Exception as error:
+            message = str(error).strip() or "Couldn't load scripts right now. Try again later."
+            return json.dumps({'success': False, 'message': message[:200], 'items': []})
+
+    def FetchHubScriptSource(self, provider, slug, fallback=""):
+        provider = str(provider or '').strip()
+        slug = str(slug or '').strip()
+        fallback = str(fallback or '')
+        if provider not in ('scriptblox', 'robloxscripts') or not slug or len(slug) > 300 or any(ord(c) < 32 for c in slug):
+            return json.dumps({'success': False, 'message': 'Invalid script identifier.'})
+        cache_key = (provider, slug)
+        with self._hub_lock:
+            cached = self._hub_source_cache.get(cache_key)
+            if cached and time.time() - cached[0] < 300:
+                return cached[1]
+        try:
+            encoded = urllib.parse.quote(slug, safe='')
+            url = f"https://scriptblox.com/api/script/raw/{encoded}" if provider == 'scriptblox' else f"https://robloxscripts.com/raw/{encoded}"
+            content = self._hubRequest(url, False).strip()
+            if not content:
+                raise RuntimeError('Empty script.')
+            response = json.dumps({'success': True, 'content': content})
+        except Exception:
+            if not fallback.strip():
+                return json.dumps({'success': False, 'message': "Couldn't download this script. Check your connection and try again."})
+            response = json.dumps({'success': True, 'content': fallback})
+        with self._hub_lock:
+            if len(self._hub_source_cache) >= 60:
+                self._hub_source_cache.pop(next(iter(self._hub_source_cache)))
+            self._hub_source_cache[cache_key] = (time.time(), response)
+        return response
 
     def InitInject(self):
         try:

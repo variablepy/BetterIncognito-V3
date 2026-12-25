@@ -467,12 +467,16 @@ content=r"""
             font-size: 9px;
         }
         .top-island {
+            position: absolute;
+            top: 0;
+            left: 50%;
+            transform: translateX(-50%);
             display: flex;
             align-items: center;
             height: 100%;
             gap: 7px;
             justify-content: center;
-            flex-grow: 1;
+            flex-grow: 0;
         }
         .top-navigation {
             position: relative;
@@ -527,12 +531,17 @@ content=r"""
             transform: translateX(32px);
         }
 
+        .top-navigation:has(> .icon-container:nth-child(3).active)::after {
+            transform: translateX(64px);
+        }
+
         .buttons {
             display: flex;
             align-items: center;
             gap: 1px;
             width: 80px;
             height: 100%;
+            margin-left: auto;
         }
         
         #close > img, #close > svg, #minimize > img, #minimize > svg {
@@ -867,7 +876,7 @@ content=r"""
             transform: rotate(90deg);
         }
 
-        .main-background, .settings-background {
+        .main-background, .settings-background, .hub-background {
             position: absolute;
             inset: 30px 0 0;
             contain: layout;
@@ -1085,6 +1094,455 @@ content=r"""
             text-align: right;
         }
 
+        .hub-background {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            box-sizing: border-box;
+            padding: 14px 16px 12px;
+            background-color: #242424;
+        }
+
+        .hub-toolbar {
+            display: flex;
+            align-items: center;
+            flex: none;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .ui-dropdown {
+            position: relative;
+            flex: none;
+            z-index: 1;
+        }
+
+        .ui-dropdown.open {
+            z-index: 6000;
+        }
+
+        #hubProviderDropdown, #hubSortDropdown {
+            width: auto;
+        }
+
+        .ui-dropdown-trigger {
+            display: flex;
+            align-items: center;
+            justify-content: flex-start;
+            gap: 5px;
+            width: auto;
+            height: 31px;
+            padding: 0 10px;
+            box-sizing: border-box;
+            border: 1px solid #3d3d3d;
+            border-radius: 6px;
+            background-color: #2b2b2b;
+            color: #e6e6e6;
+            font-family: inherit;
+            font-size: 12px;
+            font-weight: 500;
+            cursor: pointer;
+            outline: none;
+            transition: background-color 0.12s ease, border-color 0.12s ease;
+        }
+
+        .ui-dropdown-trigger:hover {
+            background-color: #323232;
+            border-color: #525252;
+        }
+
+        .ui-dropdown.open .ui-dropdown-trigger,
+        .ui-dropdown-trigger:focus-visible {
+            background-color: #323232;
+            border-color: #6a6a6a;
+        }
+
+        .ui-dropdown-label {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .ui-dropdown-chevron {
+            margin-left: 0;
+            width: 12px;
+            height: 13px;
+            flex: none;
+            color: #b5b5b5;
+            transform: rotate(0deg);
+            transform-origin: center;
+            transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1), color 0.12s ease;
+        }
+
+        .ui-dropdown.open .ui-dropdown-chevron {
+            color: #ffffff;
+            transform: rotate(90deg);
+        }
+
+        .ui-dropdown-menu {
+            position: absolute;
+            top: calc(100% + 6px);
+            left: 0;
+            z-index: 6000;
+            width: max-content;
+            min-width: 100%;
+            max-width: 240px;
+            max-height: 240px;
+            margin: 0;
+            padding: 4px;
+            box-sizing: border-box;
+            overflow-y: auto;
+            border: 1px solid #434343;
+            border-radius: 7px;
+            background-color: #2b2b2b;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.24);
+            opacity: 0;
+            visibility: hidden;
+            transform: translateY(-5px) scale(0.98);
+            transform-origin: top center;
+            pointer-events: none;
+            transition: opacity 0.13s ease, transform 0.17s cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0s linear 0.17s;
+        }
+
+        .ui-dropdown.align-right .ui-dropdown-menu {
+            right: 0;
+            left: auto;
+            transform-origin: top right;
+        }
+
+        .ui-dropdown.open .ui-dropdown-menu {
+            opacity: 1;
+            visibility: visible;
+            transform: translateY(0) scale(1);
+            pointer-events: auto;
+            transition: opacity 0.14s ease, transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0s linear 0s;
+        }
+
+        .ui-dropdown-option {
+            display: flex;
+            align-items: center;
+            width: 100%;
+            padding: 7px 10px;
+            border: 0;
+            border-radius: 4px;
+            background: transparent;
+            color: #cfcfcf;
+            font-family: inherit;
+            font-size: 12px;
+            text-align: left;
+            white-space: nowrap;
+            cursor: pointer;
+            transition: background-color 0.1s ease, color 0.1s ease;
+        }
+
+        .ui-dropdown-option.selected {
+            background-color: #404040;
+            color: #ffffff;
+            font-weight: 500;
+        }
+
+        .ui-dropdown-option:hover,
+        .ui-dropdown-option.highlighted {
+            background-color: #383838;
+            color: #ffffff;
+        }
+
+        .hub-search {
+            flex: 1;
+            min-width: 140px;
+            height: 31px;
+            padding: 0 11px;
+            box-sizing: border-box;
+            border: 1px solid #3d3d3d;
+            border-radius: 6px;
+            background-color: #2b2b2b;
+            color: #e8e8e8;
+            font-family: inherit;
+            font-size: 12px;
+            outline: none;
+        }
+
+        .hub-search::placeholder {
+            color: #7d7d7d;
+        }
+
+        .hub-search:focus {
+            border-color: #5c5c5c;
+        }
+
+        .hub-action-btn {
+            height: 31px;
+            flex: none;
+            padding: 0 12px;
+            border: 1px solid #474747;
+            border-radius: 6px;
+            background-color: #383838;
+            color: #e6e6e6;
+            font-family: inherit;
+            font-size: 12px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: background-color 0.12s ease, border-color 0.12s ease;
+        }
+
+        .hub-action-btn:hover:not(:disabled) {
+            background-color: #464646;
+            border-color: #5e5e5e;
+        }
+
+        .hub-action-btn:disabled {
+            opacity: 0.55;
+            cursor: default;
+        }
+
+        .hub-action-btn[hidden] {
+            display: none;
+        }
+
+        .hub-grid.loading {
+            opacity: 0.55;
+            pointer-events: none;
+        }
+
+        .hub-grid {
+            transition: opacity 0.12s ease;
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+            grid-auto-rows: 296px;
+            align-content: start;
+            flex: 1;
+            min-height: 0;
+            gap: 12px;
+            padding-right: 4px;
+            overflow-x: hidden;
+            overflow-y: auto;
+        }
+
+        .hub-status-box {
+            display: flex;
+            grid-column: 1 / -1;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            padding: 42px 20px;
+            color: #8f8f8f;
+            font-size: 12px;
+            text-align: center;
+        }
+
+        .hub-card {
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+            min-width: 0;
+            overflow: hidden;
+            border: 1px solid #383838;
+            border-radius: 8px;
+            background-color: #2b2b2b;
+            transition: border-color 0.12s ease;
+        }
+
+        .hub-card:hover {
+            border-color: #4d4d4d;
+        }
+
+        .hub-card-media {
+            position: relative;
+            width: 100%;
+            height: 124px;
+            flex: none;
+            overflow: hidden;
+            background-color: #232323;
+        }
+
+        .hub-card-media img {
+            position: relative;
+            z-index: 1;
+            display: block;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .hub-card-fallback {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #525252;
+        }
+
+        .hub-card-fallback svg {
+            width: 28px;
+            height: 28px;
+        }
+
+        .hub-card-body {
+            display: flex;
+            flex: 1;
+            min-height: 0;
+            flex-direction: column;
+            gap: 6px;
+            padding: 10px 12px 11px;
+        }
+
+        .hub-card-title {
+            display: -webkit-box;
+            height: 32px;
+            flex: none;
+            overflow: hidden;
+            color: #eaeaea;
+            font-size: 12px;
+            font-weight: 600;
+            line-height: 16px;
+            overflow-wrap: anywhere;
+            -webkit-box-orient: vertical;
+            -webkit-line-clamp: 2;
+        }
+
+        .hub-card-tags {
+            display: flex;
+            flex: none;
+            flex-wrap: nowrap;
+            height: 19px;
+            overflow: hidden;
+            gap: 4px;
+        }
+
+        .hub-tag {
+            flex: none;
+            max-width: 46%;
+            padding: 2px 6px;
+            overflow: hidden;
+            border-radius: 4px;
+            background-color: #363636;
+            color: #bdbdbd;
+            font-size: 10px;
+            line-height: 1.3;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .hub-tag.key {
+            background-color: #3a352b;
+            color: #d8c28a;
+        }
+
+        .hub-card-desc {
+            display: -webkit-box;
+            height: 48px;
+            flex: none;
+            overflow: hidden;
+            color: #9d9d9d;
+            font-size: 11px;
+            line-height: 16px;
+            overflow-wrap: anywhere;
+            -webkit-box-orient: vertical;
+            -webkit-line-clamp: 3;
+        }
+
+        .hub-card-actions {
+            display: flex;
+            flex: none;
+            gap: 6px;
+            margin-top: auto;
+            padding-top: 0;
+        }
+
+        .hub-card-btn {
+            flex: 1;
+            height: 28px;
+            border: 1px solid #4a4a4a;
+            border-radius: 5px;
+            background-color: #383838;
+            color: #e2e2e2;
+            font-family: inherit;
+            font-size: 11px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: background-color 0.12s ease, border-color 0.12s ease;
+        }
+
+        .hub-card-btn:hover:not(:disabled) {
+            background-color: #474747;
+            border-color: #626262;
+        }
+
+        .hub-card-btn.primary {
+            background-color: #464646;
+            border-color: #5f5f5f;
+            color: #ffffff;
+        }
+
+        .hub-card-btn.primary:hover:not(:disabled) {
+            background-color: #545454;
+            border-color: #7a7a7a;
+        }
+
+        .hub-card-btn:disabled {
+            opacity: 0.55;
+            cursor: default;
+        }
+
+        .hub-pagination {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex: none;
+            gap: 5px;
+            min-height: 30px;
+        }
+
+        .hub-pagination[hidden] {
+            display: none;
+        }
+
+        .hub-page-numbers {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .hub-page-btn {
+            height: 28px;
+            min-width: 28px;
+            padding: 0 8px;
+            border: 1px solid #3d3d3d;
+            border-radius: 5px;
+            background-color: #2b2b2b;
+            color: #cfcfcf;
+            font-family: inherit;
+            font-size: 11px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+        }
+
+        .hub-page-btn:hover:not(:disabled):not(.active) {
+            background-color: #383838;
+            border-color: #565656;
+        }
+
+        .hub-page-btn.active {
+            background-color: #404040;
+            border-color: #6a6a6a;
+            color: #ffffff;
+            font-weight: 600;
+        }
+
+        .hub-page-btn:disabled {
+            opacity: 0.45;
+            cursor: default;
+        }
+
+        .hub-page-ellipsis {
+            padding: 0 2px;
+            color: #7c7c7c;
+            font-size: 12px;
+        }
+
         .left-container-handle {
             position: absolute;
             width: 6px;
@@ -1135,8 +1593,9 @@ content=r"""
         </div>
         <div class="top-island">
             <div class="top-navigation">
-            <div class="loadingFade icon-container"><svg draggable="false" id="editor" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m8 6-6 6 6 6"/><path d="m16 6 6 6-6 6"/></svg></div>
-            <div class="loadingFade icon-container"><svg draggable="false" id="settings" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></div>
+            <div class="icon-container" title="Editor" aria-label="Editor"><svg draggable="false" id="editor" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m8 6-6 6 6 6"/><path d="m16 6 6 6-6 6"/></svg></div>
+            <div class="icon-container" title="Cloud Scripts" aria-label="Cloud Scripts"><svg draggable="false" id="cloudHub" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg></div>
+            <div class="icon-container" title="Settings" aria-label="Settings"><svg draggable="false" id="settings" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></div>
             </div>
         </div>
         <div class="buttons">
@@ -1219,6 +1678,20 @@ content=r"""
                     </div>
                 </div>
             </section>
+        </div>
+    </div>
+
+    <div class="hub-background view-inactive" inert aria-hidden="true">
+        <div class="hub-toolbar">
+            <input type="text" id="hubSearch" class="hub-search" placeholder="Search scripts or games..." maxlength="80" aria-label="Search cloud scripts">
+            <div id="hubProviderDropdown" class="ui-dropdown"></div>
+            <div id="hubSortDropdown" class="ui-dropdown align-right"></div>
+        </div>
+        <div id="hubGrid" class="hub-grid"></div>
+        <div class="hub-pagination" id="hubPagination">
+            <button type="button" id="hubPrevPage" class="hub-page-btn hub-page-nav" aria-label="Previous page">Prev</button>
+            <div class="hub-page-numbers" id="hubPageNumbers"></div>
+            <button type="button" id="hubNextPage" class="hub-page-btn hub-page-nav" aria-label="Next page">Next</button>
         </div>
     </div>
 
@@ -1371,6 +1844,7 @@ content=r"""
 
         const mainBackground = document.querySelector('.main-background');
         const settingsBackground = document.querySelector('.settings-background');
+        const hubBackground = document.querySelector('.hub-background');
         let activeNavigationView = 0;
         const autocompleteData = {};
         const handles = ['top-left', 'top-right', 'bottom-left', 'bottom-right', 'left', 'right', 'top', 'bottom'];
@@ -2971,19 +3445,22 @@ content=r"""
         }
 
         function setNavigationView(index) {
-            if ((index !== 0 && index !== 1) || index === activeNavigationView) return;
+            const views = [mainBackground, hubBackground, settingsBackground];
+            if (index < 0 || index >= views.length || index === activeNavigationView) return;
             activeNavigationView = index;
             setActiveNavigation(topIsland[index]);
-            const showEditor = index === 0;
-            mainBackground.classList.toggle('view-inactive', !showEditor);
-            settingsBackground.classList.toggle('view-inactive', showEditor);
-            mainBackground.inert = !showEditor;
-            settingsBackground.inert = showEditor;
-            mainBackground.setAttribute('aria-hidden', String(!showEditor));
-            settingsBackground.setAttribute('aria-hidden', String(showEditor));
-            if (showEditor) {
+            customDropdownInstances.forEach(instance => instance.close(false));
+            views.forEach((view, i) => {
+                const active = i === index;
+                view.classList.toggle('view-inactive', !active);
+                view.inert = !active;
+                view.setAttribute('aria-hidden', String(!active));
+            });
+            if (index === 0) {
                 layoutActiveEditor();
                 flushFileChanges();
+            } else if (index === 1) {
+                onHubViewShown();
             }
         }
 
@@ -2991,10 +3468,637 @@ content=r"""
         setActiveNavigation(firstIcon);
 
         topIsland.forEach((div, index) => {
+            div.tabIndex = 0;
             div.addEventListener('click', function() {
                 setNavigationView(index);
             });
+            div.addEventListener('keydown', function(event) {
+                if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    setNavigationView(index);
+                }
+            });
         });
+
+        const customDropdownInstances = new Set();
+
+        function createCustomDropdown(root, config) {
+            const options = config.options || [];
+            let currentValue = config.value;
+            let isOpen = false;
+            let highlightIndex = Math.max(0, options.findIndex(o => o.value === currentValue));
+
+            root.classList.add('ui-dropdown');
+
+            const trigger = document.createElement('button');
+            trigger.type = 'button';
+            trigger.className = 'ui-dropdown-trigger';
+            trigger.setAttribute('aria-haspopup', 'listbox');
+            trigger.setAttribute('aria-expanded', 'false');
+            if (config.ariaLabel) trigger.setAttribute('aria-label', config.ariaLabel);
+
+            const label = document.createElement('span');
+            label.className = 'ui-dropdown-label';
+            const chevron = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+            chevron.setAttribute('class', 'ui-dropdown-chevron');
+            chevron.setAttribute('viewBox', '0 0 24 24');
+            chevron.setAttribute('fill', 'none');
+            chevron.setAttribute('stroke', 'currentColor');
+            chevron.setAttribute('stroke-width', '2');
+            chevron.setAttribute('stroke-linecap', 'round');
+            chevron.setAttribute('stroke-linejoin', 'round');
+            chevron.setAttribute('aria-hidden', 'true');
+            const chevronPath = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+            chevronPath.setAttribute('d', 'm9 18 6-6-6-6');
+            chevron.appendChild(chevronPath);
+
+            trigger.appendChild(label);
+            trigger.appendChild(chevron);
+
+            const menu = document.createElement('div');
+            menu.className = 'ui-dropdown-menu';
+            menu.setAttribute('role', 'listbox');
+            if (config.ariaLabel) menu.setAttribute('aria-label', config.ariaLabel);
+
+            const optionButtons = options.map((option, index) => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'ui-dropdown-option';
+                btn.id = `${root.id || 'dropdown'}-option-${index}`;
+                btn.setAttribute('role', 'option');
+                btn.textContent = option.label;
+                btn.tabIndex = -1;
+                btn.addEventListener('click', event => {
+                    event.stopPropagation();
+                    chooseOption(index);
+                });
+                btn.addEventListener('mouseenter', () => {
+                    if (isOpen) setHighlight(index);
+                });
+                menu.appendChild(btn);
+                return btn;
+            });
+
+            root.appendChild(trigger);
+            root.appendChild(menu);
+
+            function renderSelection() {
+                const selected = options.find(o => o.value === currentValue) || options[0];
+                label.textContent = selected ? selected.label : '';
+                optionButtons.forEach((btn, index) => {
+                    const active = options[index].value === currentValue;
+                    btn.classList.toggle('selected', active);
+                    btn.setAttribute('aria-selected', String(active));
+                });
+            }
+
+            function setHighlight(index) {
+                if (!options.length) return;
+                highlightIndex = ((index % options.length) + options.length) % options.length;
+                optionButtons.forEach((btn, i) => btn.classList.toggle('highlighted', i === highlightIndex));
+                trigger.setAttribute('aria-activedescendant', optionButtons[highlightIndex].id);
+            }
+
+            function onDocPointerDown(event) {
+                if (!root.contains(event.target)) closeMenu(false);
+            }
+
+            function openMenu(index) {
+                if (isOpen) return;
+                customDropdownInstances.forEach(instance => {
+                    if (instance !== api) instance.close(false);
+                });
+                isOpen = true;
+                root.classList.add('open');
+                trigger.setAttribute('aria-expanded', 'true');
+                const selectedIndex = typeof index === 'number' ? index : options.findIndex(o => o.value === currentValue);
+                setHighlight(selectedIndex >= 0 ? selectedIndex : 0);
+                document.addEventListener('pointerdown', onDocPointerDown, true);
+            }
+
+            function closeMenu(returnFocus = false) {
+                if (!isOpen) return;
+                isOpen = false;
+                root.classList.remove('open');
+                trigger.setAttribute('aria-expanded', 'false');
+                trigger.removeAttribute('aria-activedescendant');
+                optionButtons.forEach(btn => btn.classList.remove('highlighted'));
+                document.removeEventListener('pointerdown', onDocPointerDown, true);
+                if (returnFocus) trigger.focus({ preventScroll: true });
+            }
+
+            function chooseOption(index) {
+                const option = options[index];
+                if (!option) return;
+                const changed = option.value !== currentValue;
+                currentValue = option.value;
+                renderSelection();
+                closeMenu(true);
+                if (changed && typeof config.onChange === 'function') config.onChange(currentValue);
+            }
+
+            trigger.addEventListener('click', () => {
+                if (isOpen) closeMenu(false);
+                else openMenu();
+            });
+
+            trigger.addEventListener('keydown', event => {
+                if (!isOpen) {
+                    if (event.key === 'ArrowDown' || event.key === 'ArrowUp' || event.key === 'Enter' || event.key === ' ') {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        openMenu();
+                    }
+                    return;
+                }
+                if (event.key === 'ArrowDown' || event.key === 'ArrowUp' || event.key === 'Home' || event.key === 'End' ||
+                    event.key === 'Enter' || event.key === ' ' || event.key === 'Escape' || event.key === 'Tab') {
+                    event.stopPropagation();
+                }
+                switch (event.key) {
+                    case 'ArrowDown':
+                        event.preventDefault();
+                        setHighlight(highlightIndex + 1);
+                        break;
+                    case 'ArrowUp':
+                        event.preventDefault();
+                        setHighlight(highlightIndex - 1);
+                        break;
+                    case 'Home':
+                        event.preventDefault();
+                        setHighlight(0);
+                        break;
+                    case 'End':
+                        event.preventDefault();
+                        setHighlight(options.length - 1);
+                        break;
+                    case 'Enter':
+                    case ' ':
+                        event.preventDefault();
+                        chooseOption(highlightIndex);
+                        break;
+                    case 'Escape':
+                        event.preventDefault();
+                        closeMenu(true);
+                        break;
+                    case 'Tab':
+                        closeMenu(false);
+                        break;
+                }
+            });
+
+            renderSelection();
+            const api = {
+                open: openMenu,
+                close: closeMenu,
+                get value() { return currentValue; },
+                set(value) {
+                    if (options.some(o => o.value === value)) {
+                        currentValue = value;
+                        renderSelection();
+                    }
+                }
+            };
+            customDropdownInstances.add(api);
+            return api;
+        }
+
+        const hubGrid = document.getElementById('hubGrid');
+        const hubSearchInput = document.getElementById('hubSearch');
+        const hubPagination = document.getElementById('hubPagination');
+        const hubPageNumbers = document.getElementById('hubPageNumbers');
+        const hubPrevPage = document.getElementById('hubPrevPage');
+        const hubNextPage = document.getElementById('hubNextPage');
+
+        const hubState = {
+            provider: 'scriptblox',
+            query: '',
+            sort: 'recent',
+            page: 1,
+            totalPages: 1,
+            items: [],
+            hasMore: false,
+            loading: false,
+            loadedOnce: false,
+            error: '',
+            requestId: 0,
+            pageCache: new Map(),
+            viewCache: new Map()
+        };
+
+        const hubProviderDropdown = createCustomDropdown(document.getElementById('hubProviderDropdown'), {
+            ariaLabel: 'Provider',
+            value: hubState.provider,
+            options: [
+                { value: 'scriptblox', label: 'Script Blox' },
+                { value: 'robloxscripts', label: 'Roblox Scripts' }
+            ],
+            onChange: nextProvider => selectHubProvider(nextProvider)
+        });
+        const hubSortDropdown = createCustomDropdown(document.getElementById('hubSortDropdown'), {
+            ariaLabel: 'Sort scripts',
+            value: hubState.sort,
+            options: [
+                { value: 'recent', label: 'Recent' },
+                { value: 'popular', label: 'Popular' }
+            ],
+            onChange: nextSort => {
+                if (hubSearchTimer) {
+                    clearTimeout(hubSearchTimer);
+                    hubSearchTimer = null;
+                }
+                hubState.sort = nextSort;
+                hubState.query = hubSearchInput.value.trim().slice(0, 80);
+                loadHubScripts(1);
+            }
+        });
+
+        function hubCacheGet(map, key) {
+            const entry = map.get(key);
+            if (!entry) return null;
+            if (Date.now() - entry.time > 45000) {
+                map.delete(key);
+                return null;
+            }
+            return entry.data;
+        }
+
+        function hubCacheSet(map, key, data) {
+            if (map.size >= 40) map.delete(map.keys().next().value);
+            map.set(key, { time: Date.now(), data });
+        }
+
+        function hubViewKey() {
+            return `${hubState.provider}|${hubState.query.toLowerCase()}|${hubState.sort}`;
+        }
+
+        function saveHubView() {
+            if (!hubState.items.length) return;
+            hubCacheSet(hubState.viewCache, hubViewKey(), {
+                items: hubState.items,
+                page: hubState.page,
+                totalPages: hubState.totalPages,
+                hasMore: hubState.hasMore
+            });
+        }
+
+        function hubPageTokens() {
+            const page = hubState.page;
+            const last = Math.max(1, hubState.totalPages);
+            const set = new Set([1, last]);
+            for (let i = page - 2; i <= page + 2; i++) {
+                if (i >= 1 && i <= last) set.add(i);
+            }
+            const nums = [...set].sort((a, b) => a - b);
+            const tokens = [];
+            for (let i = 0; i < nums.length; i++) {
+                if (i > 0 && nums[i] - nums[i - 1] > 1) tokens.push('ellipsis');
+                tokens.push(nums[i]);
+            }
+            return tokens;
+        }
+
+        function updateHubChrome() {
+            const hasNext = hubState.hasMore || hubState.page < hubState.totalPages;
+            hubPagination.hidden = hubState.items.length === 0 && !hubState.loading;
+            hubPrevPage.disabled = hubState.loading || hubState.page <= 1;
+            hubNextPage.disabled = hubState.loading || !hasNext;
+            hubPageNumbers.textContent = '';
+            for (const token of hubPageTokens()) {
+                if (token === 'ellipsis') {
+                    const span = document.createElement('span');
+                    span.className = 'hub-page-ellipsis';
+                    span.textContent = '\u2026';
+                    hubPageNumbers.appendChild(span);
+                } else {
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = 'hub-page-btn hub-page-num' + (token === hubState.page ? ' active' : '');
+                    btn.textContent = String(token);
+                    if (token === hubState.page) btn.setAttribute('aria-current', 'page');
+                    btn.disabled = hubState.loading;
+                    btn.addEventListener('click', () => {
+                        if (!hubState.loading && token !== hubState.page) loadHubScripts(token);
+                    });
+                    hubPageNumbers.appendChild(btn);
+                }
+            }
+        }
+
+        function showHubMessage(text, withRetry) {
+            hubGrid.textContent = '';
+            const box = document.createElement('div');
+            box.className = 'hub-status-box';
+            const label = document.createElement('span');
+            label.textContent = text;
+            box.appendChild(label);
+            if (withRetry) {
+                const retry = document.createElement('button');
+                retry.type = 'button';
+                retry.className = 'hub-action-btn';
+                retry.textContent = 'Try again';
+                retry.addEventListener('click', () => loadHubScripts(hubState.page || 1, true));
+                box.appendChild(retry);
+            }
+            hubGrid.appendChild(box);
+        }
+
+        function buildHubCard(item) {
+            const card = document.createElement('div');
+            card.className = 'hub-card';
+
+            const media = document.createElement('div');
+            media.className = 'hub-card-media';
+            const fallback = document.createElement('div');
+            fallback.className = 'hub-card-fallback';
+            fallback.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>';
+            media.appendChild(fallback);
+            if (typeof item.image === 'string' && /^https?:\/\//i.test(item.image)) {
+                const img = document.createElement('img');
+                img.loading = 'lazy';
+                img.decoding = 'async';
+                img.referrerPolicy = 'no-referrer';
+                img.alt = '';
+                img.addEventListener('error', () => img.remove());
+                img.src = item.image;
+                media.appendChild(img);
+            }
+            card.appendChild(media);
+
+            const body = document.createElement('div');
+            body.className = 'hub-card-body';
+            const title = document.createElement('div');
+            title.className = 'hub-card-title';
+            title.textContent = item.title;
+            body.appendChild(title);
+
+            const tags = document.createElement('div');
+            tags.className = 'hub-card-tags';
+            const addTag = (text, extraClass) => {
+                if (!text) return;
+                const tag = document.createElement('span');
+                tag.className = 'hub-tag' + (extraClass ? ' ' + extraClass : '');
+                tag.textContent = text;
+                tag.title = text;
+                tags.appendChild(tag);
+            };
+            addTag(item.gameName);
+            addTag(item.badge, (item.badge === 'Key' || item.badge === 'Paid') ? 'key' : '');
+            addTag(item.viewsText);
+            if (tags.children.length) body.appendChild(tags);
+
+            const desc = document.createElement('div');
+            desc.className = 'hub-card-desc';
+            desc.textContent = item.description || item.gameName || 'Community script';
+            body.appendChild(desc);
+
+            const actions = document.createElement('div');
+            actions.className = 'hub-card-actions';
+            const openBtn = document.createElement('button');
+            openBtn.type = 'button';
+            openBtn.className = 'hub-card-btn';
+            openBtn.textContent = 'Open';
+            const execBtn = document.createElement('button');
+            execBtn.type = 'button';
+            execBtn.className = 'hub-card-btn primary';
+            execBtn.textContent = 'Execute';
+            openBtn.addEventListener('click', () => handleHubOpen(item, openBtn, execBtn));
+            execBtn.addEventListener('click', () => handleHubExecute(item, openBtn, execBtn));
+            actions.appendChild(openBtn);
+            actions.appendChild(execBtn);
+            body.appendChild(actions);
+
+            card.appendChild(body);
+            return card;
+        }
+
+        function renderHubList() {
+            hubGrid.classList.toggle('loading', hubState.loading && hubState.items.length > 0);
+            if (!hubState.items.length) {
+                if (hubState.loading) showHubMessage('Loading scripts...', false);
+                else if (hubState.error) showHubMessage(hubState.error, true);
+                else showHubMessage('No scripts found. Try a different search or provider.', false);
+                return;
+            }
+            if (hubState.loading) return;
+            hubGrid.textContent = '';
+            const fragment = document.createDocumentFragment();
+            for (const item of hubState.items) fragment.appendChild(buildHubCard(item));
+            hubGrid.appendChild(fragment);
+        }
+
+        async function loadHubScripts(page = 1, force = false) {
+            if (typeof pywebview === 'undefined' || !pywebview.api) return;
+            page = Math.max(1, Math.floor(Number(page) || 1));
+            const viewKey = hubViewKey();
+            const cached = !force ? hubCacheGet(hubState.pageCache, `${viewKey}|${page}`) : null;
+            const reqId = ++hubState.requestId;
+            if (cached) {
+                hubState.loading = false;
+                hubState.error = '';
+                hubState.page = cached.page || page;
+                hubState.items = cached.items;
+                hubState.hasMore = cached.hasMore;
+                hubState.totalPages = cached.totalPages || hubState.page;
+                hubState.loadedOnce = true;
+                updateHubChrome();
+                renderHubList();
+                hubGrid.scrollTop = 0;
+                saveHubView();
+                return;
+            }
+            hubState.loading = true;
+            hubState.error = '';
+            if (!hubState.items.length) hubState.page = page;
+            updateHubChrome();
+            renderHubList();
+            try {
+                const raw = await pywebview.api.FetchHubScripts(hubState.provider, hubState.query, page, hubState.sort);
+                const result = typeof raw === 'string' ? JSON.parse(raw) : raw;
+                if (reqId !== hubState.requestId) return;
+                if (!result || !result.success) throw new Error((result && result.message) || "Couldn't load scripts.");
+                const items = Array.isArray(result.items) ? result.items : [];
+                const totalPages = Math.max(1, Number(result.totalPages) || (result.hasMore ? page + 1 : page));
+                hubCacheSet(hubState.pageCache, `${viewKey}|${page}`, { items, hasMore: !!result.hasMore, totalPages, page: result.page || page });
+                hubState.items = items;
+                hubState.hasMore = !!result.hasMore;
+                hubState.totalPages = totalPages;
+                hubState.page = result.page || page;
+                hubState.loadedOnce = true;
+                hubGrid.scrollTop = 0;
+            } catch (error) {
+                if (reqId !== hubState.requestId) return;
+                hubState.error = String((error && error.message) || "Couldn't load scripts. Check your connection and try again.");
+                hubState.items = [];
+            } finally {
+                if (reqId === hubState.requestId) {
+                    hubState.loading = false;
+                    updateHubChrome();
+                    renderHubList();
+                    if (!hubState.error) saveHubView();
+                }
+            }
+        }
+
+        function onHubViewShown() {
+            updateHubChrome();
+            if (!hubState.loadedOnce && !hubState.loading) loadHubScripts(1);
+        }
+
+        function selectHubProvider(nextProvider) {
+            if (!nextProvider || nextProvider === hubState.provider) return;
+            if (hubSearchTimer) {
+                clearTimeout(hubSearchTimer);
+                hubSearchTimer = null;
+            }
+            saveHubView();
+            hubState.provider = nextProvider;
+            hubState.query = hubSearchInput.value.trim().slice(0, 80);
+            hubState.page = 1;
+            hubState.totalPages = 1;
+            hubState.error = '';
+            hubState.items = [];
+            hubState.hasMore = false;
+            const saved = hubCacheGet(hubState.viewCache, hubViewKey());
+            if (saved) {
+                hubState.requestId++;
+                hubState.loading = false;
+                hubState.items = saved.items;
+                hubState.page = saved.page;
+                hubState.totalPages = saved.totalPages || saved.page;
+                hubState.hasMore = saved.hasMore;
+                hubState.loadedOnce = true;
+                updateHubChrome();
+                renderHubList();
+            } else {
+                hubState.loadedOnce = false;
+                loadHubScripts(1);
+            }
+        }
+
+        let hubSearchTimer = null;
+
+        function submitHubSearch(force = false) {
+            const nextQuery = hubSearchInput.value.trim().slice(0, 80);
+            if (!force && nextQuery === hubState.query) return;
+            hubState.query = nextQuery;
+            loadHubScripts(1, force);
+        }
+
+        hubPrevPage.addEventListener('click', () => {
+            if (!hubState.loading && hubState.page > 1) loadHubScripts(hubState.page - 1);
+        });
+        hubNextPage.addEventListener('click', () => {
+            if (!hubState.loading && (hubState.hasMore || hubState.page < hubState.totalPages)) loadHubScripts(hubState.page + 1);
+        });
+        hubSearchInput.addEventListener('input', () => {
+            if (hubSearchTimer) clearTimeout(hubSearchTimer);
+            hubSearchTimer = setTimeout(() => {
+                hubSearchTimer = null;
+                submitHubSearch(false);
+            }, 350);
+        });
+        hubSearchInput.addEventListener('keydown', event => {
+            if (event.key === 'Enter' && !event.isComposing) {
+                event.preventDefault();
+                if (hubSearchTimer) {
+                    clearTimeout(hubSearchTimer);
+                    hubSearchTimer = null;
+                }
+                submitHubSearch(true);
+            } else if (event.key === 'Escape') {
+                if (hubSearchTimer) {
+                    clearTimeout(hubSearchTimer);
+                    hubSearchTimer = null;
+                }
+                hubSearchInput.value = '';
+                submitHubSearch(true);
+            }
+        });
+
+        function getHubScriptContent(item) {
+            if (item._content) return Promise.resolve(item._content);
+            if (!item._contentPromise) {
+                item._contentPromise = pywebview.api.FetchHubScriptSource(item.provider, item.slug, item.loader || '')
+                    .then(raw => {
+                        const result = typeof raw === 'string' ? JSON.parse(raw) : raw;
+                        if (!result || !result.success || !result.content) throw new Error((result && result.message) || "Couldn't load this script.");
+                        item._content = String(result.content);
+                        return item._content;
+                    })
+                    .catch(error => {
+                        item._contentPromise = null;
+                        throw error;
+                    });
+            }
+            return item._contentPromise;
+        }
+
+        function hubTabLabel(title) {
+            const clean = String(title || '').replace(/[<>:"/\\|?*\x00-\x1f]/g, ' ').replace(/\s+/g, ' ').replace(/^[. ]+|[. ]+$/g, '').slice(0, 34).trim();
+            return clean || 'Script';
+        }
+
+        async function handleHubOpen(item, openBtn, execBtn) {
+            if (openBtn.disabled) return;
+            openBtn.disabled = true;
+            execBtn.disabled = true;
+            openBtn.textContent = 'Opening...';
+            try {
+                const content = await getHubScriptContent(item);
+                setNavigationView(0);
+                await editorReady;
+                let editorId = createTab(undefined, content, 'scripts', false);
+                if (editorId && typeof editorId.then === 'function') editorId = await editorId;
+                if (editorId && editorFiles[editorId] && tabElements[editorId]) {
+                    const tab = tabElements[editorId];
+                    const span = tab.querySelector('span');
+                    if (span) {
+                        const label = hubTabLabel(item.title);
+                        editorFiles[editorId].name = label;
+                        span.textContent = label;
+                        updateTabUnsaved(editorId);
+                    }
+                    switchTab(editorId);
+                }
+            } catch (error) {
+                console.error('Error opening hub script:', error);
+                notify('error', (error && error.message) || "Couldn't open this script.");
+            } finally {
+                openBtn.disabled = false;
+                execBtn.disabled = false;
+                openBtn.textContent = 'Open';
+            }
+        }
+
+        async function handleHubExecute(item, openBtn, execBtn) {
+            if (execBtn.disabled) return;
+            openBtn.disabled = true;
+            execBtn.disabled = true;
+            execBtn.textContent = 'Running...';
+            try {
+                const content = await getHubScriptContent(item);
+                const raw = await pywebview.api.ExecuteScript(content);
+                const result = typeof raw === 'string' ? JSON.parse(raw) : raw;
+                refreshStatus();
+                if (result && result.success) {
+                    notify('success', 'Script executed.');
+                    fetchWorkspace();
+                } else if (!result || typeof result.success === 'undefined') {
+                    notify('error', "Couldn't run this script. Check that you're attached and try again.");
+                }
+            } catch (error) {
+                refreshStatus();
+                console.error('Error executing hub script:', error);
+                notify('error', (error && error.message) || "Couldn't run this script. Check your connection and try again.");
+            } finally {
+                openBtn.disabled = false;
+                execBtn.disabled = false;
+                execBtn.textContent = 'Execute';
+            }
+        }
+
+        updateHubChrome();
 
         window.addEventListener('pywebviewready', function () {
             pywebview.api.FetchAppVersion().then((version) => {

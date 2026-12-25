@@ -610,6 +610,38 @@ def gethwid():
     seed = str(machine_id) + "|" + platform.node() + "|" + platform.system() + "|" + platform.machine()
     return hashlib.sha256(seed.encode("utf-8")).hexdigest()
 
+
+def regexescape(text):
+    import re
+
+    return re.escape(str(text))
+
+
+def regexmatch(pattern, text):
+    import json
+    import re
+
+    try:
+        match = re.search(pattern, str(text))
+    except re.error as problem:
+        raise denied("regex: " + str(problem))
+    if match is None:
+        return json.dumps({"captures": None})
+    captures = [match.group(0)]
+    for group in match.groups():
+        captures.append(group if group is not None else "")
+    return json.dumps({"captures": captures})
+
+
+def regexreplace(pattern, text, replacement):
+    import re
+
+    try:
+        return re.sub(pattern, replacement, str(text))
+    except re.error as problem:
+        raise denied("regex: " + str(problem))
+
+
 def setclipboard(text):
     if not isinstance(text, str) or not text:
         raise denied("setclipboard: expected a string")
@@ -740,6 +772,9 @@ routes = {
     "setclipboard": lambda body: setclipboard(body.get("text", "")),
     "crypt_random": lambda body: cryptrandom(body.get("size", 0)),
     "gethwid": lambda body: gethwid(),
+    "regex_escape": lambda body: regexescape(body.get("text", "")),
+    "regex_match": lambda body: regexmatch(body.get("pattern", ""), body.get("text", "")),
+    "regex_replace": lambda body: regexreplace(body.get("pattern", ""), body.get("text", ""), body.get("replacement", "")),
     "rconsolecreate": lambda body: rconsolecreate(),
     "rconsoledestroy": lambda body: rconsoledestroy(),
     "rconsoleshow": lambda body: rconsoleshow(),

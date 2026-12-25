@@ -61,6 +61,8 @@ def compile(source, debuglevel=0, optimizationlevel=1):
     if active is None:
         return b""
     payload = source.encode("utf-8") if isinstance(source, str) else bytes(source)
+    if payload.startswith(b"\xef\xbb\xbf"):
+        payload = payload[3:]
     out = ctypes.c_char_p()
     length = ctypes.c_uint()
     status = active.ezcompile(

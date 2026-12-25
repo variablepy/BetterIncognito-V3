@@ -155,6 +155,9 @@ local function httpfetch(url, nocache)
 	if not okdecode or type(decoded) ~= "table" then
 		error("httpget failed: the bridge returned unreadable data", 2)
 	end
+	if decoded.Success == false then
+		error("httpget failed with status " .. tostring(decoded.StatusCode or 0), 2)
+	end
 	local text = decoded.Body
 	if type(text) ~= "string" then
 		text = ""
@@ -206,7 +209,11 @@ local function installgameproxy()
 				if type(contenttype) == "string" then
 					options.Headers = { ["Content-Type"] = contenttype }
 				end
-				return bi.getfunc("request")(options)
+				local response = bi.getfunc("request")(options)
+				if type(response) == "table" and type(response.Body) == "string" then
+					return response.Body
+				end
+				return ""
 			end
 		end
 		local value = realgame[key]

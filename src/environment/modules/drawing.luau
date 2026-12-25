@@ -1,4 +1,4 @@
-﻿local drawingCache = {}
+local drawingCache = {}
 local drawingObjects = {}
 
 local fonts = {
@@ -65,10 +65,11 @@ drawing.new = function(drawingType)
 	drawingObj.BorderSizePixel = 0
 	drawingObj.Size = UDim2.fromOffset(0, 0)
 	drawingObj.Position = UDim2.fromOffset(0, 0)
+	drawingObj.Visible = false
 	drawingObj.Parent = ui
 
 	local properties = {
-		Visible = true,
+		Visible = false,
 		Color = Color3.new(1, 1, 1),
 		Transparency = 1,
 		ZIndex = 1
@@ -91,6 +92,10 @@ drawing.new = function(drawingType)
 
 		if key == "__OBJECT_EXISTS" then
 			return
+		end
+
+		if key == "Thickness" and type(value) ~= "number" then
+			error("Thickness must be a number", 2)
 		end
 
 		properties[key] = value
@@ -116,6 +121,7 @@ drawing.new = function(drawingType)
 		if removed then return end
 
 		removed = true
+		properties.Visible = false
 
 		if drawingObj and drawingObj.Parent then
 			drawingObj:Destroy()
@@ -255,6 +261,7 @@ drawing.new = function(drawingType)
 		drawingObj.BackgroundTransparency = 1
 		drawingObj.BorderSizePixel = 0
 		drawingObj.Size = UDim2.fromOffset(100, 100)
+		drawingObj.Visible = false
 		drawingObj.Parent = ui
 
 		local point1Frame = Instance.new("Frame")
@@ -341,6 +348,7 @@ drawing.new = function(drawingType)
 		drawingObj.BackgroundTransparency = 1
 		drawingObj.BorderSizePixel = 0
 		drawingObj.Size = UDim2.fromOffset(100, 100)
+		drawingObj.Visible = false
 		drawingObj.Parent = ui
 
 		local line1 = Instance.new("Frame")
@@ -442,6 +450,7 @@ drawing.new = function(drawingType)
 		drawingObj.Font = Enum.Font.Code
 		drawingObj.Text = ""
 		drawingObj.AutomaticSize = Enum.AutomaticSize.XY
+		drawingObj.Visible = false
 		drawingObj.Parent = ui
 
 		properties.Text = ""
@@ -496,6 +505,7 @@ drawing.new = function(drawingType)
 		drawingObj = Instance.new("ImageLabel")
 		drawingObj.BackgroundTransparency = 1
 		drawingObj.BorderSizePixel = 0
+		drawingObj.Visible = false
 		drawingObj.Parent = ui
 
 		properties.Data = ""

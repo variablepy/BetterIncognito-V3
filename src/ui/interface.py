@@ -962,24 +962,30 @@ class BetterIncognitoInterfaceAPI:
         self.ConsoleCreate()
         type_name = {
             "output": "Enum.MessageType.MessageOutput",
-            "info": "Enum.MessageType.MessageOutput",
+            "info": "Enum.MessageType.MessageInfo",
             "warning": "Enum.MessageType.MessageWarning",
             "error": "Enum.MessageType.MessageError",
         }.get(str(kind).lower(), "Enum.MessageType.MessageOutput")
         self.messageHandler({"args": [str(text), type_name]})
 
     def ConsoleSetTitle(self, title):
+        title_text = str(title)
+        self._console_title = title_text
         console = getattr(BetterIncognitoInterface, 'console_window', None)
         if console is not None:
             try:
-                console.set_title(str(title))
+                console.set_title(title_text)
             except Exception:
+                pass
+            if self._console_ready:
                 try:
-                    console.evaluate_js(f"document.querySelector('.top-bar strong').textContent = {json.dumps(str(title))};")
+                    console.evaluate_js(f"document.querySelector('.top-bar strong').textContent = {json.dumps(title_text)};")
                 except Exception:
                     pass
 
     def ConsoleClear(self):
+        with self._console_lock:
+            self._console_messages.clear()
         console = getattr(BetterIncognitoInterface, 'console_window', None)
         if console is not None and self._console_ready:
             try:
@@ -1001,6 +1007,13 @@ class BetterIncognitoInterfaceAPI:
             self._console_ready = True
             self._scheduleConsole()
         self._sync_console_theme()
+        title = getattr(self, "_console_title", None)
+        console = getattr(BetterIncognitoInterface, 'console_window', None)
+        if title and console is not None:
+            try:
+                console.evaluate_js(f"document.querySelector('.top-bar strong').textContent = {json.dumps(title)};")
+            except Exception:
+                pass
 
     def _scheduleConsole(self):
         if self._closing or not self._console_ready or self._console_timer is not None or not self._console_messages:

@@ -185,3 +185,17 @@ bi.addfunc("dofile", function(path)
 	end
 	return chunk()
 end)
+
+bi.addfunc("renamefile", function(oldpath, newpath)
+	local body, problem = call("renamefile", bi.rawgame:GetService("HttpService"):JSONEncode({ old = oldpath, new = newpath }))
+	if body == nil then
+		error(problem, 2)
+	end
+end)
+
+bi.addfunc("movefile", function(oldpath, newpath)
+	local body, problem = call("movefile", bi.rawgame:GetService("HttpService"):JSONEncode({ old = oldpath, new = newpath }))
+	if body == nil then
+		error(problem, 2)
+	end
+end)

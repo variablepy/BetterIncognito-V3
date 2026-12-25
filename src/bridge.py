@@ -642,11 +642,100 @@ def regexreplace(pattern, text, replacement):
         raise denied("regex: " + str(problem))
 
 
+def renamefile(oldpath, newpath):
+    oldtarget = vault.resolve(oldpath)
+    if not os.path.isfile(oldtarget):
+        raise denied("no such file: " + str(oldpath))
+    if "/" not in str(newpath) and "\\" not in str(newpath):
+        newtarget = os.path.join(os.path.dirname(oldtarget), str(newpath))
+    else:
+        newtarget = vault.resolve(newpath)
+    if vault.blocked(newtarget):
+        raise denied("extension is blocked: " + str(newpath))
+    parent = os.path.dirname(newtarget)
+    if parent and not os.path.isdir(parent):
+        raise denied("the parent folder does not exist: " + str(newpath))
+    os.replace(oldtarget, newtarget)
+    return "ok"
+
+
+def movefile(oldpath, newpath):
+    oldtarget = vault.resolve(oldpath)
+    newtarget = vault.resolve(newpath)
+    if not os.path.isfile(oldtarget):
+        raise denied("no such file: " + str(oldpath))
+    if vault.blocked(newtarget):
+        raise denied("extension is blocked: " + str(newpath))
+    parent = os.path.dirname(newtarget)
+    if parent and not os.path.isdir(parent):
+        raise denied("the parent folder does not exist: " + str(newpath))
+    os.replace(oldtarget, newtarget)
+    return "ok"
+
+
+def messagebox(text, caption, kind):
+    import ctypes
+
+    MB_OK = 0
+    MB_OKCANCEL = 1
+    MB_YESNOCANCEL = 3
+    MB_YESNO = 4
+    MB_ICONERROR = 0x10
+    MB_ICONQUESTION = 0x20
+    MB_ICONWARNING = 0x30
+    MB_ICONINFORMATION = 0x40
+
+    kind = int(kind) if isinstance(kind, (int, float)) else 0
+    if kind == 1:
+        flags = MB_OKCANCEL
+    elif kind == 2:
+        flags = MB_YESNO
+    elif kind == 3:
+        flags = MB_YESNOCANCEL
+    elif kind in (16, 32, 48, 64):
+        flags = MB_OK | kind
+    else:
+        flags = kind
+
+    result = ctypes.windll.user32.MessageBoxW(None, str(text), str(caption), flags)
+    return str(int(result))
+
+
+def _clipboard_api():
+    from ctypes import wintypes
+
+    user32 = ctypes.WinDLL("user32", use_last_error=True)
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+
+    user32.OpenClipboard.argtypes = [wintypes.HWND]
+    user32.OpenClipboard.restype = wintypes.BOOL
+    user32.CloseClipboard.argtypes = []
+    user32.CloseClipboard.restype = wintypes.BOOL
+    user32.EmptyClipboard.argtypes = []
+    user32.EmptyClipboard.restype = wintypes.BOOL
+    user32.GetClipboardData.argtypes = [wintypes.UINT]
+    user32.GetClipboardData.restype = wintypes.HANDLE
+    user32.SetClipboardData.argtypes = [wintypes.UINT, wintypes.HANDLE]
+    user32.SetClipboardData.restype = wintypes.HANDLE
+
+    kernel32.GlobalAlloc.argtypes = [wintypes.UINT, ctypes.c_size_t]
+    kernel32.GlobalAlloc.restype = wintypes.HGLOBAL
+    kernel32.GlobalLock.argtypes = [wintypes.HGLOBAL]
+    kernel32.GlobalLock.restype = ctypes.c_void_p
+    kernel32.GlobalUnlock.argtypes = [wintypes.HGLOBAL]
+    kernel32.GlobalUnlock.restype = wintypes.BOOL
+    kernel32.GlobalFree.argtypes = [wintypes.HGLOBAL]
+    kernel32.GlobalFree.restype = wintypes.HGLOBAL
+    kernel32.GlobalSize.argtypes = [wintypes.HGLOBAL]
+    kernel32.GlobalSize.restype = ctypes.c_size_t
+
+    return user32, kernel32
+
+
 def getclipboard():
-    user32 = ctypes.windll.user32
-    kernel32 = ctypes.windll.kernel32
+    user32, kernel32 = _clipboard_api()
     opened = False
-    for attempt in range(10):
+    for _ in range(10):
         if user32.OpenClipboard(None):
             opened = True
             break
@@ -662,9 +751,10 @@ def getclipboard():
             return ""
         try:
             size = kernel32.GlobalSize(handle)
+            if not size:
+                return ""
             raw = ctypes.string_at(locked, size)
-            text = raw.split(b"\x00", 1)[0].decode("utf-16-le", "replace")
-            return text
+            return raw.decode("utf-16-le", "replace").split("\x00", 1)[0]
         finally:
             kernel32.GlobalUnlock(handle)
     finally:
@@ -672,16 +762,11 @@ def getclipboard():
 
 
 def setclipboard(text):
-    if not isinstance(text, str) or not text:
+    if not isinstance(text, str):
         raise denied("setclipboard: expected a string")
-    user32 = ctypes.windll.user32
-    kernel32 = ctypes.windll.kernel32
-    kernel32.GlobalAlloc.restype = ctypes.c_void_p
-    kernel32.GlobalLock.restype = ctypes.c_void_p
-    user32.SetClipboardData.argtypes = [ctypes.c_uint, ctypes.c_void_p]
-    user32.SetClipboardData.restype = ctypes.c_void_p
+    user32, kernel32 = _clipboard_api()
     opened = False
-    for attempt in range(10):
+    for _ in range(10):
         if user32.OpenClipboard(None):
             opened = True
             break
@@ -800,8 +885,11 @@ routes = {
     "request": lambda body: json.dumps(sendrequest(body)[0]),
     "setclipboard": lambda body: setclipboard(body.get("text", "")),
     "getclipboard": lambda body: getclipboard(),
+    "messagebox": lambda body: messagebox(body.get("text", ""), body.get("caption", ""), body.get("kind", 0)),
     "crypt_random": lambda body: cryptrandom(body.get("size", 0)),
     "gethwid": lambda body: gethwid(),
+    "renamefile": lambda body: renamefile(body.get("old", ""), body.get("new", "")),
+    "movefile": lambda body: movefile(body.get("old", ""), body.get("new", "")),
     "regex_escape": lambda body: regexescape(body.get("text", "")),
     "regex_match": lambda body: regexmatch(body.get("pattern", ""), body.get("text", "")),
     "regex_replace": lambda body: regexreplace(body.get("pattern", ""), body.get("text", ""), body.get("replacement", "")),

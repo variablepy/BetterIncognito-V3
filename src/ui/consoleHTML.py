@@ -116,6 +116,10 @@ content=r"""
             color: #ffc251;
         }
 
+        .info {
+            color: var(--accent, #58a6ff);
+        }
+
         .window-controls {
             display: flex;
             align-items: center;
@@ -322,6 +326,7 @@ content=r"""
     const outputContainer = document.querySelector('.output');
     const messageTypeMapping = {
         'Enum.MessageType.MessageOutput': 'message',
+        'Enum.MessageType.MessageInfo': 'info',
         'Enum.MessageType.MessageError': 'error',
         'Enum.MessageType.MessageWarning': 'warning'
     };

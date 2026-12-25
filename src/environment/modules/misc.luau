@@ -22,8 +22,8 @@ local function encodevalue(value)
 	return bi.rawgame:GetService("HttpService"):JSONEncode(value)
 end
 
-local function bridgecall(operation, payload)
-	local body, code = bi.httpPost("/fs/" .. operation, payload)
+local function bridgecall(operation, payload, timeout)
+	local body, code = bi.httpPost("/fs/" .. operation, payload, timeout)
 	if body == nil then
 		return nil, code or "the bridge did not answer in time"
 	end
@@ -426,77 +426,34 @@ bi.addfunc("decompile", function(script)
 	local encoded = bi.getfunc("base64encode")(bytecode)
 	local body = bi.rawgame:GetService("HttpService"):JSONEncode({ script = encoded })
 	local ok, response = pcall(function()
-		return bi.rawgame:HttpPost("https://api.lua.expert/v1/decompile", body, "application/json")
+		return bi.getfunc("request")({
+			Url = "https://api.lua.expert/v1/decompile",
+			Method = "POST",
+			Headers = {
+				["Content-Type"] = "application/json",
+			},
+			Body = body,
+		})
 	end)
-	if ok and type(response) == "string" and response ~= "" then
-		return response
+	if ok and type(response) == "table" and response.Success and type(response.Body) == "string" and response.Body ~= "" then
+		return response.Body
 	end
 	return nil
 end)
 
-local MessageBox = {}
-MessageBox.Icons = {
-	Error = 1,
-	Question = 2,
-	Warning = 3,
-	Information = 4,
-}
 
-local function new(options)
-	options = type(options) == "table" and options or {}
-	local box = {
-		Title = options.Title,
-		Text = options.Text,
-		Buttons = options.Buttons or { "OK" },
-		Duration = options.Duration,
-		Callback = options.Callback,
-		Yield = options.Yield ~= false,
-		_choice = nil,
-		_listeners = {},
-	}
-	function box:OnChoice(callback)
-		table.insert(self._listeners, callback)
-	end
-	function box:_trigger(choice)
-		if self._choice ~= nil then
-			return
-		end
-		self._choice = choice
-		if type(self.Callback) == "function" then
-			pcall(self.Callback, choice)
-		end
-		for _, listener in ipairs(self._listeners) do
-			pcall(listener, choice)
-		end
-	end
-	function box:Close(choice)
-		self:_trigger(choice or "Closed")
-	end
-	function box:Show()
-		self._choice = nil
-		if self.Duration and self.Duration > 0 then
-			task.delay(self.Duration, function()
-				self:_trigger("TimedOut")
-			end)
-		end
-		if self.Yield then
-			while self._choice == nil do
-				task.wait()
-			end
-			return self._choice
-		end
-		return nil
-	end
-	return box
-end
-
-MessageBox.new = new
-
-bi.addfunc("MessageBox", MessageBox)
 
 bi.addfunc("messagebox", function(text, caption, kind)
-	print(tostring(text))
-	return nil
+	local payload = encodevalue({
+		text = tostring(text),
+		caption = tostring(caption or ""),
+		kind = tonumber(kind) or 0,
+	})
+	local body, problem = bridgecall("messagebox", payload, 86400)
+	if body == nil then
+		error(problem, 2)
+	end
+	return tonumber(body) or 0
 end)
 
 
@@ -507,3 +464,6 @@ bi.addfunc("getclipboard", function()
 	end
 	return body
 end)
+
+
+

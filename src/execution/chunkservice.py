@@ -156,10 +156,34 @@ class service:
         self.writeint(ack, wanted)
         return True
 
+    def _decode_rsb1(self, data):
+        if len(data) < 12:
+            return data
+        import compression.zstd as zstd
+
+        magic = b"RSB1"
+        h_roll = [((data[i] ^ magic[i]) - i * 41) & 0xFF for i in range(4)]
+        if bytes(data[i] ^ ((h_roll[i & 3] + i * 41) & 0xFF) for i in range(8, 12)) == b"\x28\xb5\x2f\xfd":
+            try:
+                decoded = bytes(data[i] ^ ((h_roll[i & 3] + i * 41) & 0xFF) for i in range(len(data)))
+                return zstd.decompress(decoded[8:])
+            except Exception:
+                pass
+
+        key = [data[i] ^ magic[i] for i in range(4)]
+        if bytes(data[i] ^ key[i & 3] for i in range(8, 12)) == b"\x28\xb5\x2f\xfd":
+            try:
+                decoded = bytes(data[i] ^ key[i & 3] for i in range(len(data)))
+                return zstd.decompress(decoded[8:])
+            except Exception:
+                pass
+
+        return data
+
     def scriptbytecode(self, payload):
         import base64
 
-        name = payload.get("path", "")
+        name = payload.get("path", "") if isinstance(payload, dict) else payload
         if not isinstance(name, str) or not name:
             return ("", True)
 
@@ -192,6 +216,7 @@ class service:
             data = self.mem.readbytes(buffer, length)
             if not data or len(data) != length:
                 continue
+            data = self._decode_rsb1(data)
             return (base64.b64encode(data).decode("ascii"), False)
 
         return ("", True)

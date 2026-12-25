@@ -89,6 +89,8 @@ class workspace:
     def resolve(self, path):
         if not isinstance(path, str):
             raise denied("path must be a string")
+        if "\x00" in path:
+            raise denied("invalid path: embedded null byte")
         text = path.replace("\\", "/").strip()
         if text.startswith("/") or text.startswith("~") or text.startswith(".."):
             raise denied("paths must stay inside the workspace")
@@ -1205,6 +1207,8 @@ class handler(BaseHTTPRequestHandler):
                 self.send(200, action(request))
             except denied as problem:
                 self.send(403, str(problem))
+            except ValueError as problem:
+                self.send(400, str(problem))
             except OSError as problem:
                 self.send(500, str(problem))
             return

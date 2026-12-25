@@ -89,6 +89,14 @@ class BetterIncognitoInterfaceAPI:
         self._theme_path = os.path.join(os.path.dirname(save_path), "theme.json")
         self._theme_dir = os.path.join(os.path.dirname(save_path), "themes")
         self._theme_lock = threading.Lock()
+        self._layout_path = os.path.join(os.path.dirname(save_path), "layout.json")
+        try:
+            with open(self._layout_path, encoding="utf-8") as file:
+                layout = json.load(file)
+        except (OSError, ValueError):
+            layout = None
+        self._original_ui = layout in ("old", "original")
+        self._choose_layout = layout not in ("old", "new", "original", "capsule")
         try:
             with open(self._theme_path, encoding="utf-8") as file:
                 self._theme = self._theme_entry(json.load(file))
@@ -866,11 +874,23 @@ class BetterIncognitoInterfaceAPI:
             return "exists"
         return "saved"
 
+    def SetOriginalUI(self, original):
+        if type(original) is not bool:
+            raise ValueError("Invalid layout")
+        self._write_theme_json(self._layout_path, "old" if original else "new")
+        self._original_ui = original
+        self._choose_layout = False
+        self._sync_console_theme()
+
+    def _layout_html(self, html):
+        html = html.replace("/*original-ui*/false", json.dumps(self._original_ui))
+        return html.replace("/*choose-layout*/false", json.dumps(self._choose_layout))
+
     def _sync_console_theme(self):
         window = BetterIncognitoInterface.console_window
         if window and self._console_ready:
             try:
-                window.evaluate_js(f"applyConsoleTheme({json.dumps(self._theme['colors'])})")
+                window.evaluate_js(f"applyConsoleTheme({json.dumps(self._theme['colors'])}, {json.dumps(self._original_ui)})")
             except Exception:
                 # The console may have closed while the theme was being saved.
                 pass
@@ -886,7 +906,7 @@ class BetterIncognitoInterfaceAPI:
         else:
             BetterIncognitoInterface.console_window = webview.create_window(
                 'Console',
-                html=console_ui,
+                html=self._layout_html(console_ui),
                 height=400, width=700,
                 background_color='#242424',
                 on_top=False, frameless=True,
@@ -1022,7 +1042,7 @@ class BetterIncognitoInterface:
         self.interface_api = BetterIncognitoInterfaceAPI()
         self.main_window = webview.create_window(
             'BetterIncognito V3',
-            html=html_ui.replace("/*saved-theme*/{}", json.dumps(self.interface_api._theme["colors"])),
+            html=self.interface_api._layout_html(html_ui).replace("/*saved-theme*/{}", json.dumps(self.interface_api._theme["colors"])),
             height=525, width=980,
             background_color='#242424',
             on_top=False, frameless=True,

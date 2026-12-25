@@ -1750,7 +1750,6 @@ content=r"""
     </div>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.33.0/min/vs/loader.js"></script>
     <script>
-        // init
         const imgIds = {
             "editor": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAFoAAABaCAYAAAA4qEECAAAACXBIWXMAAAsTAAALEwEAmpwYAAAEQUlEQVR4nO2cTahVVRTHr0FKGpETDZvYpN5r4iCnfUBNNGqik1AqqEYZlHMNqlGG5sA0sEIhDQILaqQO8jWLoJFFk6Ampmj5WRHv7y/uuZfHq87e55zr/jr3rR9ceIN39lp7vf32f6+19rmDgWEYhmEYhmEYhmEYRnuAZR1+3egKsALpPaSrSH8iHQbu6DyQ4QdpHzdv8q+PdLDhMaMLwG1Iv9cE+kqngQw/wMz/gjwK9OWGR40uANsdgZ7rNJAxwf48CvTehkeNLiB9XRto2NZpIKNRCK86Aj3jedToAjDr2DauDf8InQYz3JgQJgITwmSBPuPYn7dPfc0EWI90Emke6RywI4MQzk445iqkD5D+GH8ODOsog9IYO/p9zcS3JMwIJxZCpPdrxjs8KA2kQ47JnwhuC7aFzgiRrjv+Q4IvlIkBnq51cjT5T4Pbk/Y6bO2b0P9lw0KUY8yLwL2h5zCJk/cgXXAGGp7sgxAi7fcsllNZz+bjlfCFx8EjfckIGWnMj54F81rYmXRzbocnyD8Bd/UpIwQeQvrbMf5fwIZwM2nv1Gx1DKp3SsCjiUujZwKNv8uzeM4mbZON+3TfeRx6o68ZIaOt6SvP3N4NYaedM9IejyPfArf3uTQK3Oc5hQyNbQ5ly+fEI1XmV+/EdeD+aSiNAs96FtN5YG1Ie/81fjfSzx5lfmGaSqNIxz3B/jy0vbaGP4tmOJEQTrCwXoxh9DlPkH8F1gQ3WkBpFHi4Yat8YDBV4jDI1yNEeju6+Lc47kxUX+hTj3AYSKRvPDF4M4SR3SUc4MncIxwnaDeiJGjAxlJSUhILocOHlz2L7hdgdYwiy6tRZlNwj7BFEe1ouImNBjyZurdGpB5hZz9gbZWwuBdgt4NBVfB2F8LXRZtJoh7hrQA8VZ226uNzrM+BnskphLEDXczWQYQeYcStY1NvxZAChDCaGJZ0vEOaK+HWaJTj3cLg8/Ov50xYKOTWaIuE5bEQE60/WiVIwSng1miLFPyt3heVKCEjbC4qLQ9nDJ7PUSYlsxAmLZMuGJU+SV34J6MQtij8vzQVrSwyC2G2Vtai5qxSNGfJKIRZm7MLTkjvpLhuQCYhbCH+we8TZr1AQ54eYVNHaX8s2y6HHox9JYwMQljUlbBFTr0S65IjGYSwyEuOi4osX8a4tkvqyzLNRbSdoW2Gvoj+RB9Ko8PLi54Fc7qIl0QbXq04UsLrEy3sXXLYu1TEqxUtXhY62oceobOjBFsHJTHe487WnD4e70OP0PGVQeW9/rZovz5R/btJPwDP9KVHCCyvgi39Vq3u4c8hq3IlQgGl0SUBhfQIpx4K6RFONfiFMHyRfalCAT3CJQEmhIkCLRPCVIGeMyFME+jLKTPCJQt1X1AyDL4JYfBAf1gT6AOBzRjAnUgfV52O0ecjYKVFJmYDmCkv6hiGYRiGYRiGYRiGMQjMP/4Yv/FE4HhAAAAAAElFTkSuQmCC",
             "settings": "data:image/png;base64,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",
@@ -1784,7 +1783,6 @@ content=r"""
 
         handleLoadingFade()
 
-        // start
         
         const versionLabel = document.querySelector('#version_app')
         const editorContainer = document.querySelector('.editor-container');
@@ -2164,7 +2162,6 @@ content=r"""
                 ],
                 operators: [
                     '+', '-', '*', '/', '%', '^', '#', '=',
-                    //';', ':', ',', '.', '..', '...', '+=', '-=', '*=', '/=', '..='
                     '..', '...', '+=', '-=', '*=', '/=', '..='
                 ],
                 special_operators: [
@@ -2196,9 +2193,6 @@ content=r"""
                         [/(Enum)(\.)(\w*)(\.)(\w*)/, ['variable.other.enummember.lua', '', 'variable.other.enummember.lua', '', 'variable.other.enummember.lua']],
                         [/(Enum)(\.)(\w*)/, ['variable.other.enummember.lua', '', 'variable.other.enummember.lua']],
 
-                        //[/(\bexport\b\s+)(?=(\btype\b\s+)([\w_]+)(<.+>)?(\s*=))/, 'keyword.control.export'],
-                        //[/(\btype\b\s+)([\w_]+)(<.+>)(\s*=)/, ['storage.type', 'support.type.alias', '', '']],
-                        //[/(\btype\b\s+)([\w_]+)(\s*=)/, ['storage.type', 'support.type.alias', '']],
                         [/(?=\b(export|type)\b\s*[a-zA-Z_])/, '', '@type_decl'],
 
                         [/[a-zA-Z_]\w*/, {
@@ -2214,12 +2208,9 @@ content=r"""
 
                         [/(?=(\.+[a-zA-Z_][a-zA-Z0-9_]*))(?!(\.+[a-zA-Z_][a-zA-Z0-9_]*)\()/, '', '@index'],
 
-                        //[/(,)(\s*)([a-zA-Z_]\w*)(\s*)(:)(?!:)/, ['delimiter', '', 'key', '', 'delimiter']],
-                        //[/({)(\s*)([a-zA-Z_]\w*)(\s*)(:)(?!:)/, ['@brackets', '', 'key', '', 'delimiter']],
 
                         [/\[([=]*)\[/, 'delimiter.longstring', '@longstring.$1'],
                         [/[{}()\[\]]/, '@brackets'],
-                        //[/\.\./, 'operator'],
                         [/@symbols/, {
                             cases: {
                                 '@operators': 'operator',
@@ -2306,11 +2297,9 @@ content=r"""
                     ],
                     type_group: [
                         [/[([]/, 'punctuation.definition.parameters', '@type_group'],
-                        [/[{]/, 'punctuation.definition.block', '@table_type_elements'], // { exclusive for type tables
+                        [/[{]/, 'punctuation.definition.block', '@table_type_elements'],
                         [/[\<]/, 'punctuation.definition.typeparameters', '@type_group'],
                         [/[a-zA-Z_][a-zA-Z0-9_]*/, 'support.type'],
-                        //[/\.\.\./, 'variable.parameter.variadic'],
-                        //[/[&|?]/, 'punctuation.definition.parameters'],
                         { include: '@type_operators' },
                         [/,/, 'punctuation'],
                         [/[>]/, 'punctuation.definition.typeparameters', '@pop'],
@@ -2319,14 +2308,9 @@ content=r"""
                     type_name: [
                         [/\[,/, 'punctuation.definition.parameters', '@pop'],
                         [/(\(|\[[^\,])/, 'punctuation.definition.parameters', '@type_group'],
-                        //[/[\<]/, 'punctuation.definition.typeparameters', '@type_group'],
-                        [/[{]/, 'punctuation.definition.block', '@table_type_elements'], // { exclusive for type tables
+                        [/[{]/, 'punctuation.definition.block', '@table_type_elements'],
                         [/[a-zA-Z_][a-zA-Z0-9_]*/, 'support.type'],
-                        //[/\.\.\./, 'variable.parameter.variadic'],
-                        //[/[&|?]/, 'punctuation.definition.parameters'],
                         [/[\<\>]/, 'punctuation.definition.typeparameters'],
-                        //[/->/, 'operator.returns'],
-                        //[/[>]/, 'punctuation.definition.typeparameters', '@pop'],
                         { include: '@type_operators' },
                         [/(?=[)\]},;])/, 'punctuation.definition.parameters', '@pop'],
                     ],

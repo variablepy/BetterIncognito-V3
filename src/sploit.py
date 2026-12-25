@@ -501,6 +501,11 @@ class sploit:
         })
 
     def inject(self, show=True, force=False):
+        if self.runner is not None and not getattr(self.runner, "running", False):
+            self.runner = None
+            self.probe = None
+            self.bypass = None
+            self.previous = None
         bridgeok, bridgereport = self.startbridge()
         if not bridgeok:
             return (False, str(bridgereport) or "Couldn't start the local bridge. Restart Roblox and try again.")

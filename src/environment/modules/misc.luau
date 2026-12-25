@@ -98,6 +98,34 @@ bi.addfunc("http_request", function(options)
 	return bi.getfunc("request")(options)
 end)
 
+local UserInputService = game:GetService("UserInputService")
+local rbxactive = true
+
+UserInputService.WindowFocused:Connect(function()
+	rbxactive = true
+end)
+
+UserInputService.WindowFocusReleased:Connect(function()
+	rbxactive = false
+end)
+
+bi.addfunc("isrbxactive", function()
+	return rbxactive
+end)
+
+bi.addfunc("isgameactive", function()
+	return bi.getfunc("isrbxactive")()
+end)
+
+local http = bi.realenv.http
+if type(http) ~= "table" then
+	http = {}
+end
+http.request = function(options)
+	return bi.getfunc("request")(options)
+end
+bi.realenv.http = http
+
 local httpcache = {}
 
 local function httpfetch(url, nocache)

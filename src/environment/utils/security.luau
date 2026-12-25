@@ -202,59 +202,72 @@ function bi.serviceproxy(name, real, gameproxy)
 	local proxy = newproxy(true)
 	local meta = getmetatable(proxy)
 	local blocked = blockedsets[name] or {}
+	meta._cache = {}
 	meta.__index = function(_, key)
-		if type(key) == "string" and blocked[string.lower(key)] then
-			return nil
+		if meta._cache[key] ~= nil then
+			return meta._cache[key]
 		end
-		if name == "RunService" and key == "IsStudio" then
-			return function()
+		local result = nil
+		if type(key) == "string" and blocked[string.lower(key)] then
+			result = nil
+		elseif name == "RunService" and key == "IsStudio" then
+			result = function()
 				return true
 			end
-		end
-		local ok, value = pcall(function()
-			return real[key]
-		end)
-		if not ok then
-			return nil
-		end
-		if key == "Parent" then
-			return gameproxy
-		end
-		if name == "Players" and key == "LocalPlayer" and type(value) ~= "nil" then
-			if servicecache[value] == nil then
-				local playerproxy = newproxy(true)
-				local playermeta = getmetatable(playerproxy)
-				local playerblocked = blockedsets["Player"] or {}
-				playermeta.__index = function(_, playerkey)
-					if type(playerkey) == "string" and playerblocked[string.lower(playerkey)] then
-						return nil
-					end
-					local ok, playervalue = pcall(function()
-						return value[playerkey]
-					end)
-					if not ok then
-						return nil
-					end
-					if type(playervalue) == "function" then
-						return function(_, ...)
-							return playervalue(value, ...)
+		else
+			local ok, value = pcall(function()
+				return real[key]
+			end)
+			if not ok then
+				result = nil
+			elseif key == "Parent" then
+				result = gameproxy
+			elseif name == "Players" and key == "LocalPlayer" and type(value) ~= "nil" then
+				if servicecache[value] == nil then
+					local playerproxy = newproxy(true)
+					local playermeta = getmetatable(playerproxy)
+					local playerblocked = blockedsets["Player"] or {}
+					playermeta._cache = {}
+					playermeta.__index = function(_, playerkey)
+						if playermeta._cache[playerkey] ~= nil then
+							return playermeta._cache[playerkey]
 						end
+						local playerresult = nil
+						if type(playerkey) == "string" and playerblocked[string.lower(playerkey)] then
+							playerresult = nil
+						else
+							local ok2, playervalue = pcall(function()
+								return value[playerkey]
+							end)
+							if not ok2 then
+								playerresult = nil
+							elseif type(playervalue) == "function" then
+								playerresult = function(_, ...)
+									return playervalue(value, ...)
+								end
+							else
+								playerresult = playervalue
+							end
+						end
+						playermeta._cache[playerkey] = playerresult
+						return playerresult
 					end
-					return playervalue
+					playermeta.__tostring = function()
+						return tostring(value)
+					end
+					servicecache[value] = playerproxy
 				end
-				playermeta.__tostring = function()
-					return tostring(value)
+				result = servicecache[value]
+			elseif type(value) == "function" then
+				result = function(_, ...)
+					return value(real, ...)
 				end
-				servicecache[value] = playerproxy
-			end
-			return servicecache[value]
-		end
-		if type(value) == "function" then
-			return function(_, ...)
-				return value(real, ...)
+			else
+				result = value
 			end
 		end
-		return value
+		meta._cache[key] = result
+		return result
 	end
 	meta.__newindex = function(_, key, value)
 		pcall(function()

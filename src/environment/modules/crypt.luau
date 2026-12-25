@@ -636,7 +636,7 @@ function crypt.random(size)
 	assert(type(size) == "number", "invalid argument #1 to 'random' (number expected, got " .. type(size) .. ")")
 	assert(size >= 0 and size % 1 == 0, "invalid argument #1 to 'random' (non-negative integer expected)")
 	assert(size <= 1048576, "invalid argument #1 to 'random' (size too large)")
-	local payload = game:GetService("HttpService"):JSONEncode({ size = size })
+	local payload = bi.rawgame:GetService("HttpService"):JSONEncode({ size = size })
 	local body, code = bi.httpPost("/fs/crypt_random", payload, 15)
 	if body == nil or code ~= 200 then
 		error("crypt.random: the bridge is unavailable", 2)

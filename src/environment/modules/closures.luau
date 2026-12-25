@@ -54,7 +54,7 @@ end
 
 local function coregui()
 	local ok, service = pcall(function()
-		return game:GetService("CoreGui")
+		return bi.rawgame:GetService("CoreGui")
 	end)
 	if ok then
 		return service
@@ -96,26 +96,33 @@ local function mailchunk(source, chunkname)
 		return nil, "the compile host is unavailable"
 	end
 	chunkcounter = chunkcounter + 1
-	local piece = Instance.new("ModuleScript")
-	piece.Name = "bi_chunk_" .. tostring(chunkcounter)
-	piece.Parent = folder
-	local body, code = bi.httpPost("/chunk?c=" .. piece.Name, source, 8)
-	if code == 200 then
-		if type(chunkname) == "string" and chunkname ~= "" then
-			piece.Name = chunkname
-		end
-		local ok, chunk = pcall(require, piece)
-		pcall(function()
-			piece:Destroy()
+	local slotname = "bi_load_" .. tostring(((chunkcounter - 1) % 16) + 1)
+	local piece = nil
+	local okfind, found = pcall(function()
+		return folder:FindFirstChild(slotname)
+	end)
+	if okfind and found ~= nil and found.ClassName == "ModuleScript" then
+		piece = found
+	else
+		local okmake, made = pcall(function()
+			local module = Instance.new("ModuleScript")
+			module.Name = slotname
+			module.Parent = folder
+			return module
 		end)
+		if not okmake then
+			return nil, "the compile host is unavailable"
+		end
+		piece = made
+	end
+	local body, code = bi.httpPost("/chunk?c=" .. slotname, source, 8)
+	if code == 200 then
+		local ok, chunk = pcall(require, piece)
 		if ok and type(chunk) == "function" then
 			return adoptenv(chunk)
 		end
 		return nil, tostring(chunk)
 	end
-	pcall(function()
-		piece:Destroy()
-	end)
 	return nil, body or ("the compile service failed: " .. tostring(code))
 end
 

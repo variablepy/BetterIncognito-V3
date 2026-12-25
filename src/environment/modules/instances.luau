@@ -1,7 +1,7 @@
 bi.addfunc("getloadedmodules", function()
 	local results = {}
 	local ok, hit = pcall(function()
-		return game:GetDescendants()
+		return bi.rawgame:GetDescendants()
 	end)
 	if ok and type(hit) == "table" then
 		for _, item in ipairs(hit) do
@@ -19,7 +19,7 @@ bi.addfunc("getrunningscripts", function()
 	local scripts = {}
 	local modules = {}
 	local ok, hit = pcall(function()
-		return game:GetDescendants()
+		return bi.rawgame:GetDescendants()
 	end)
 	if ok and type(hit) == "table" then
 		for _, item in ipairs(hit) do

@@ -26,8 +26,8 @@ failneedle = "Requested module experienced an error"
 requirebypass = 0xA30
 
 listenerscript = """
-local http = game:GetService("HttpService")
-local coregui = game:GetService("CoreGui")
+local http = bi.rawgame:GetService("HttpService")
+local coregui = bi.rawgame:GetService("CoreGui")
 
 local serverurl = "http://127.0.0.1:SERVERPORT"
 local generation = GENERATION
@@ -83,65 +83,59 @@ local function owns()
 	return mine == true
 end
 
+local slotnames = { "bslot1", "bslot2", "bslot3", "bslot4" }
+local slots = {}
+for index = 1, #slotnames do
+	local found = holder:FindFirstChild(slotnames[index])
+	if found == nil or found.ClassName ~= "ModuleScript" then
+		if found ~= nil then
+			pcall(function()
+				found:Destroy()
+			end)
+		end
+		found = Instance.new("ModuleScript")
+		found.Name = slotnames[index]
+		found.Parent = holder
+	end
+	slots[index] = found
+end
+
 local serial = 0
 local retired = false
+local failures = 0
 
 task.spawn(function()
 	while not retired and owns() do
 		serial = serial + 1
 		beat.Value = serial
-		local piece = Instance.new("ModuleScript")
-		piece.Name = "bir" .. tostring(generation) .. "x" .. tostring(serial)
-		piece.Parent = holder
-
-		local running = coroutine.running()
-		local finished = false
-		local state = 0
-		local dispatched = pcall(function()
-			http:RequestInternal({
-				Url = serverurl .. "/ls?c=" .. piece.Name .. "&g=" .. tostring(generation),
-				Method = "POST",
-				Body = "",
-				Headers = { ["Content-Type"] = "text/plain" },
-			}):Start(function(success, response)
-				if success and response ~= nil then
-					state = response.StatusCode
-				end
-				if not finished then
-					finished = true
-					task.spawn(running)
-				end
-			end)
-		end)
-		if not dispatched then
-			pcall(function()
-				piece:Destroy()
-			end)
-			break
-		end
-
-		while not finished and owns() do
-			coroutine.yield()
-		end
-
-		if state == 409 then
+		local index = ((serial - 1) % #slots) + 1
+		local body, status = bi.httpPost("/ls?c=" .. slotnames[index] .. "&g=" .. tostring(generation), "", 5)
+		if status == 409 then
 			retired = true
-		elseif state == 200 then
-			local ok, chunk = pcall(require, piece)
+		elseif status == 200 then
+			failures = 0
+			local ok, chunk = pcall(require, slots[index])
 			if ok and type(chunk) == "function" then
 				pcall(setfenv, chunk, getfenv(0))
 				task.spawn(pcall, chunk)
 			end
+		elseif status == nil or status == 0 then
+			failures = failures + 1
+			if failures >= 25 then
+				retired = true
+			else
+				task.wait(0.1)
+			end
+		elseif status >= 500 then
+			task.wait(0.1)
+		else
+			failures = 0
 		end
-		pcall(function()
-			piece:Destroy()
-		end)
 	end
 	if owns() then
 		alive.Value = false
 	end
 end)
-
 """
 
 class sploit:

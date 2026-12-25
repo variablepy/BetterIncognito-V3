@@ -1,5 +1,5 @@
 local function dropmark(tag)
-	local hosts = { game:GetService("CoreGui"), game:GetService("Workspace") }
+	local hosts = { bi.rawgame:GetService("CoreGui"), bi.rawgame:GetService("Workspace") }
 	for index = 1, #hosts do
 		local host = hosts[index]
 		if host then

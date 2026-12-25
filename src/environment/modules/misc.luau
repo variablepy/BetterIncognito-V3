@@ -19,7 +19,7 @@ bi.addfunc("getrenv", function()
 end)
 
 local function encodevalue(value)
-	return game:GetService("HttpService"):JSONEncode(value)
+	return bi.rawgame:GetService("HttpService"):JSONEncode(value)
 end
 
 local function bridgecall(operation, payload)
@@ -43,6 +43,9 @@ bi.addfunc("request", function(options)
 	local url = options.Url or options.url
 	if type(url) ~= "string" or url == "" then
 		error("request needs a Url", 2)
+	end
+	if bi.blockedurl(url) then
+		error("request blocked: vulnerable Roblox API endpoint", 2)
 	end
 	local payload = {
 		url = url,
@@ -76,7 +79,7 @@ bi.addfunc("request", function(options)
 	end
 
 	local okdecode, decoded = pcall(function()
-		return game:GetService("HttpService"):JSONDecode(body)
+		return bi.rawgame:GetService("HttpService"):JSONDecode(body)
 	end)
 	if not okdecode or type(decoded) ~= "table" then
 		return {
@@ -98,7 +101,7 @@ bi.addfunc("http_request", function(options)
 	return bi.getfunc("request")(options)
 end)
 
-local UserInputService = game:GetService("UserInputService")
+local UserInputService = bi.rawgame:GetService("UserInputService")
 local rbxactive = true
 
 UserInputService.WindowFocused:Connect(function()
@@ -135,6 +138,9 @@ local function httpfetch(url, nocache)
 	if string.sub(url, 1, 7) ~= "http://" and string.sub(url, 1, 8) ~= "https://" then
 		error("invalid argument #1 to 'httpget' (must start with http:// or https://)", 3)
 	end
+	if bi.blockedurl(url) then
+		error("httpget blocked: vulnerable Roblox API endpoint", 3)
+	end
 	if nocache ~= true then
 		local cached = httpcache[url]
 		if cached ~= nil then
@@ -150,7 +156,7 @@ local function httpfetch(url, nocache)
 		error("httpget failed: " .. tostring(problem), 2)
 	end
 	local okdecode, decoded = pcall(function()
-		return game:GetService("HttpService"):JSONDecode(body)
+		return bi.rawgame:GetService("HttpService"):JSONDecode(body)
 	end)
 	if not okdecode or type(decoded) ~= "table" then
 		error("httpget failed: the bridge returned unreadable data", 2)
@@ -188,14 +194,14 @@ local function capturegame()
 	if held ~= nil then
 		return held
 	end
-	return bi.reachable("game")
+	return bi.rawgame or bi.reachable("game")
 end
 
 local function installgameproxy()
 	if gameproxy ~= nil then
 		return gameproxy
 	end
-	local realgame = capturegame()
+	local realgame = bi.rawgame or capturegame()
 	if realgame == nil then
 		return nil
 	end
@@ -204,6 +210,32 @@ local function installgameproxy()
 	local meta = getmetatable(proxy)
 
 	meta.__index = function(_, key)
+		if bi.datamodelblocked(key) then
+			return nil
+		end
+		if key == "GetService" or key == "FindService" then
+			local findonly = key == "FindService"
+			return function(_, name)
+				if type(name) ~= "string" or name == "" or string.find(name, "[^%w_]") then
+					error("invalid service name", 2)
+				end
+				if findonly then
+					local service = realgame:FindService(name)
+					if service == nil then
+						return nil
+					end
+					if bi.blockservice(name) then
+						return bi.serviceproxy(name, service, proxy)
+					end
+					return service
+				end
+				local service = realgame:GetService(name)
+				if bi.blockservice(name) then
+					return bi.serviceproxy(name, service, proxy)
+				end
+				return service
+			end
+		end
 		if key == "HttpGet" or key == "HttpGetAsync" or key == "httpget" or key == "http_get" then
 			return function(_, url, nocache)
 				return httpfetch(url, nocache)
@@ -226,7 +258,12 @@ local function installgameproxy()
 				return ""
 			end
 		end
-		local value = realgame[key]
+		local ok, value = pcall(function()
+			return realgame[key]
+		end)
+		if not ok then
+			return nil
+		end
 		if type(value) == "function" then
 			return function(_, ...)
 				return value(realgame, ...)
@@ -248,7 +285,14 @@ local function installgameproxy()
 	rawset(bi.realenv, "game", proxy)
 	rawset(bi.exported, "game", proxy)
 	rawset(bi.store, "game", proxy)
+	rawset(bi.gameenv, "game", proxy)
 	gameproxy = proxy
+	local rawworkspace = bi.rawgame:GetService("Workspace")
+	local workspaceproxy = bi.serviceproxy("Workspace", rawworkspace, proxy)
+	rawset(bi.realenv, "workspace", workspaceproxy)
+	rawset(bi.exported, "workspace", workspaceproxy)
+	rawset(bi.store, "workspace", workspaceproxy)
+	rawset(bi.gameenv, "workspace", workspaceproxy)
 	return proxy
 end
 
@@ -302,7 +346,7 @@ bi.addfunc("getscriptbytecode", function(target)
 	if not okname or type(full) ~= "string" or full == "" then
 		return nil
 	end
-	local body = bridgecall("getscriptbytecode", game:GetService("HttpService"):JSONEncode({ path = full }))
+	local body = bridgecall("getscriptbytecode", bi.rawgame:GetService("HttpService"):JSONEncode({ path = full }))
 	if body == nil or body == "" then
 		return nil
 	end

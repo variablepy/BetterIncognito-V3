@@ -16,7 +16,7 @@ local function ensureDrawingUi()
 	end
 
 	local ok, service = pcall(function()
-		return game:GetService("CoreGui")
+		return bi.rawgame:GetService("CoreGui")
 	end)
 	local parent = ok and service or nil
 	assert(parent, "GUI parent unavailable")
@@ -487,7 +487,7 @@ drawing.new = function(drawingType)
 				drawingObj.TextStrokeTransparency = 1
 			end
 
-			game:GetService("RunService").RenderStepped:Wait()
+			bi.rawgame:GetService("RunService").RenderStepped:Wait()
 			properties.TextBounds = drawingObj.TextBounds
 		end
 

@@ -15,7 +15,7 @@ local function call(operation, payload)
 end
 
 local function required(path)
-	return game:GetService("HttpService"):JSONEncode({ path = path })
+	return bi.rawgame:GetService("HttpService"):JSONEncode({ path = path })
 end
 
 bi.addfunc("readfile", function(path)
@@ -27,14 +27,14 @@ bi.addfunc("readfile", function(path)
 end)
 
 bi.addfunc("writefile", function(path, data)
-	local body, problem = call("writefile", game:GetService("HttpService"):JSONEncode({ path = path, data = data }))
+	local body, problem = call("writefile", bi.rawgame:GetService("HttpService"):JSONEncode({ path = path, data = data }))
 	if body == nil then
 		error(problem, 2)
 	end
 end)
 
 bi.addfunc("appendfile", function(path, data)
-	local body, problem = call("appendfile", game:GetService("HttpService"):JSONEncode({ path = path, data = data }))
+	local body, problem = call("appendfile", bi.rawgame:GetService("HttpService"):JSONEncode({ path = path, data = data }))
 	if body == nil then
 		error(problem, 2)
 	end

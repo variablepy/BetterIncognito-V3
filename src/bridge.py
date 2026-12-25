@@ -3,6 +3,7 @@ import ctypes
 import hashlib
 import json
 import os
+import secrets
 import shutil
 import socket
 import ssl
@@ -574,6 +575,11 @@ def sendrequest(payload):
         return ({"Success": False, "Body": str(problem), "StatusCode": 0,
                  "StatusMessage": "", "Headers": {}}, True)
 
+def cryptrandom(size):
+    if isinstance(size, bool) or not isinstance(size, int) or size < 0 or size > 1048576:
+        raise denied("crypt.random: invalid size")
+    return base64.b64encode(secrets.token_bytes(size)).decode("ascii")
+
 def setclipboard(text):
     if not isinstance(text, str) or not text:
         raise denied("setclipboard: expected a string")
@@ -623,6 +629,7 @@ routes = {
     "getcustomasset": lambda body: vault.getcustomasset(body.get("path", "")),
     "request": lambda body: json.dumps(sendrequest(body)[0]),
     "setclipboard": lambda body: setclipboard(body.get("text", "")),
+    "crypt_random": lambda body: cryptrandom(body.get("size", 0)),
 }
 
 class handler(BaseHTTPRequestHandler):

@@ -207,8 +207,7 @@ class sploit:
     def epilogue(self):
         return (
             "\nbi.gameenv = bi.buildgameenv()\n\nbi.finish()\n"
-            "\nlocal installproxy = bi.getfunc(\"installgameproxy\")\n"
-            "if type(installproxy) == \"function\" then\n\tpcall(installproxy)\nend\n"
+            "\nif type(bi.installgameproxy) == \"function\" then\n\tpcall(bi.installgameproxy)\nend\n"
         )
 
     def loadenvironment(self, portnumber=None):

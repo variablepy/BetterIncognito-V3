@@ -252,7 +252,7 @@ local function installgameproxy()
 	return proxy
 end
 
-bi.addfunc("installgameproxy", installgameproxy)
+bi.installgameproxy = installgameproxy
 
 local base64chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
 
@@ -315,48 +315,4 @@ end)
 
 bi.addfunc("dumpstring", function(target)
 	return bi.getfunc("getscriptbytecode")(target)
-end)
-
-bi.addfunc("getgc", function(includetables)
-	local results = {}
-	local seen = {}
-	local function push(value)
-		if value == nil then
-			return
-		end
-		local kind = type(value)
-		if kind ~= "function" and kind ~= "table" and kind ~= "userdata" then
-			return
-		end
-		if kind == "table" and includetables ~= true then
-			return
-		end
-		if seen[value] then
-			return
-		end
-		seen[value] = true
-		table.insert(results, value)
-	end
-	for _, value in pairs(bi.store) do
-		push(value)
-	end
-	for _, name in ipairs(bi.globalnames()) do
-		push(bi.reachable(name))
-	end
-	push(bi.realenv)
-	push(bi.gametable)
-	push(bi.sharedtable)
-	push(bi.exported)
-	if includetables == true then
-		local ok, hit = pcall(function()
-			return game:GetDescendants()
-		end)
-		if ok and type(hit) == "table" then
-			local limit = math.min(#hit, 400)
-			for index = 1, limit do
-				push(hit[index])
-			end
-		end
-	end
-	return results
 end)

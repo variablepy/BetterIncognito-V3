@@ -139,29 +139,6 @@ end)
 
 wrapper = rawget(bi.store, "loadstring")
 
-local function isexecutorclosure(fn)
-	if type(fn) ~= "function" then
-		return false
-	end
-	if bi.executorclosures[fn] then
-		return true
-	end
-	local okline, firstline = pcall(function()
-		return debug.info(fn, "l")
-	end)
-	if okline and firstline == -1 then
-		return false
-	end
-	local okfenv, fnEnv = pcall(function()
-		return getfenv(fn)
-	end)
-	return okfenv and fnEnv == bi.realenv
-end
-
-bi.addfunc("isexecutorclosure", isexecutorclosure)
-bi.addfunc("checkclosure", isexecutorclosure)
-bi.addfunc("isourclosure", isexecutorclosure)
-
 local function iscclosure(fn)
 	assert(type(fn) == "function", "expected function")
 	local ok, firstline = pcall(function()

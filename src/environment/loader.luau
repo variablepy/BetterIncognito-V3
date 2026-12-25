@@ -3,7 +3,6 @@ local bi = {}
 bi.name = "BetterIncognito V3"
 bi.version = "3.0"
 bi.store = {}
-bi.executorclosures = setmetatable({}, { __mode = "k" })
 bi.pending = {}
 bi.bridgeurl = "http://127.0.0.1:BRIDGEPORT"
 
@@ -45,9 +44,6 @@ local exported = setmetatable({}, {
 bi.exported = exported
 
 function bi.addfunc(name, value)
-	if type(value) == "function" then
-		bi.executorclosures[value] = true
-	end
 	rawset(bi.store, name, value)
 	rawset(realenv, name, value)
 end

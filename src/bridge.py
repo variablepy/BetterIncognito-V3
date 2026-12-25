@@ -574,6 +574,42 @@ def sendrequest(payload):
         return ({"Success": False, "Body": str(problem), "StatusCode": 0,
                  "StatusMessage": "", "Headers": {}}, True)
 
+def setclipboard(text):
+    if not isinstance(text, str) or not text:
+        raise denied("setclipboard: expected a string")
+    user32 = ctypes.windll.user32
+    kernel32 = ctypes.windll.kernel32
+    kernel32.GlobalAlloc.restype = ctypes.c_void_p
+    kernel32.GlobalLock.restype = ctypes.c_void_p
+    user32.SetClipboardData.argtypes = [ctypes.c_uint, ctypes.c_void_p]
+    user32.SetClipboardData.restype = ctypes.c_void_p
+    opened = False
+    for attempt in range(10):
+        if user32.OpenClipboard(None):
+            opened = True
+            break
+        time.sleep(0.05)
+    if not opened:
+        raise denied("setclipboard: clipboard unavailable")
+    try:
+        user32.EmptyClipboard()
+        payload = text.encode("utf-16-le") + b"\x00\x00"
+        memory = kernel32.GlobalAlloc(0x0002, len(payload))
+        if not memory:
+            raise denied("setclipboard: out of memory")
+        locked = kernel32.GlobalLock(memory)
+        if not locked:
+            kernel32.GlobalFree(memory)
+            raise denied("setclipboard: out of memory")
+        ctypes.memmove(locked, payload, len(payload))
+        kernel32.GlobalUnlock(memory)
+        if not user32.SetClipboardData(13, memory):
+            kernel32.GlobalFree(memory)
+            raise denied("setclipboard: could not set the clipboard")
+    finally:
+        user32.CloseClipboard()
+    return "ok"
+
 routes = {
     "readfile": lambda body: vault.readfile(body.get("path", "")).decode("utf-8", "replace"),
     "writefile": lambda body: "ok" if vault.writefile(body.get("path", ""), body.get("data", "")) else "fail",
@@ -586,6 +622,7 @@ routes = {
     "listfiles": lambda body: "\n".join(vault.listfiles(body.get("path", ""))),
     "getcustomasset": lambda body: vault.getcustomasset(body.get("path", "")),
     "request": lambda body: json.dumps(sendrequest(body)[0]),
+    "setclipboard": lambda body: setclipboard(body.get("text", "")),
 }
 
 class handler(BaseHTTPRequestHandler):

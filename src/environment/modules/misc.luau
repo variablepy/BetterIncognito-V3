@@ -171,6 +171,16 @@ end
 bi.addfunc("httpget", httpfetch)
 bi.addfunc("http_get", httpfetch)
 
+bi.addfunc("setclipboard", function(text)
+	assert(type(text) == "string", "setclipboard: expected string")
+	local body, problem = bridgecall("setclipboard", encodevalue({ text = text }))
+	if body == nil then
+		error(problem, 2)
+	end
+end)
+
+bi.addfunc("toclipboard", bi.getfunc("setclipboard"))
+
 local gameproxy = nil
 
 local function capturegame()

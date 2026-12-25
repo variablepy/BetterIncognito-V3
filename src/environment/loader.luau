@@ -75,3 +75,39 @@ function bi.finish()
 		rawset(realenv, name, value)
 	end
 end
+
+function bi.httpPost(path, payload, timeout)
+	local service = game:GetService("HttpService")
+	local running = coroutine.running()
+	local done = false
+	local status = 0
+	local body = ""
+	local dispatched, problem = pcall(function()
+		service:RequestInternal({
+			Url = bi.bridgeurl .. path,
+			Method = "POST",
+			Body = payload or "",
+			Headers = { ["Content-Type"] = "text/plain" },
+		}):Start(function(success, response)
+			if success and response ~= nil then
+				status = response.StatusCode
+				body = response.Body
+			end
+			if not done then
+				done = true
+				task.spawn(running)
+			end
+		end)
+	end)
+	if not dispatched then
+		return nil, tostring(problem)
+	end
+	local deadline = os.clock() + (timeout or 8)
+	while not done and os.clock() < deadline do
+		coroutine.yield()
+	end
+	if not done then
+		return nil, "the bridge did not answer in time"
+	end
+	return body, status
+end

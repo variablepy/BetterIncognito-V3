@@ -1,4 +1,5 @@
 import hashlib
+from collections import deque
 
 from . import bytecode
 
@@ -14,6 +15,22 @@ capacitymask = 0x0F
 padbytes = 16
 holderpath = ("CoreGui", "bihost")
 slotnames = ("slot", "slot2", "slot3", "slot4")
+
+recent = deque()
+
+
+def cleanup(mem):
+    while recent:
+        container, buffer = recent.popleft()
+        try:
+            mem.free(buffer)
+        except Exception:
+            pass
+        try:
+            mem.free(container)
+        except Exception:
+            pass
+
 
 def installnode(mem, node, blob):
     if not mem or not mem.valid():
@@ -36,34 +53,26 @@ def installnode(mem, node, blob):
         mem.free(buffer)
         mem.free(container)
         return (False, "payload write failed")
-    if mem.readbytes(buffer, len(blob)) != blob:
+
+    header = bytearray(containersize)
+    if oldcontainer and 0x10000 < oldcontainer < 0x7FFFFFFFFFFF:
+        previous = mem.readbytes(oldcontainer, containersize)
+        if len(previous) == containersize:
+            header[:len(previous)] = previous
+    digest = hashlib.blake2b(blob, digest_size=digestsize).digest()
+    header[containerdigest:containerdigest + digestsize] = digest
+    header[containerbuffer:containerbuffer + 8] = buffer.to_bytes(8, "little")
+    header[containerlength:containerlength + 8] = len(blob).to_bytes(8, "little")
+    header[containercapacity:containercapacity + 8] = (len(blob) | capacitymask).to_bytes(8, "little")
+
+    if not mem.writebytes(container, bytes(header)):
         mem.free(buffer)
         mem.free(container)
-        return (False, "payload readback mismatch")
-
-    digest = hashlib.blake2b(blob, digest_size=digestsize).digest()
-    writes = [
-        (container + containerdigest, digest),
-        (container + containercapacity, (len(blob) | capacitymask).to_bytes(8, "little")),
-        (container + containerlength, len(blob).to_bytes(8, "little")),
-        (container + containerbuffer, buffer.to_bytes(8, "little")),
-    ]
-    if oldcontainer and 0x10000 < oldcontainer < 0x7FFFFFFFFFFF:
-        for fieldoffset in (0x10, 0x38):
-            preserved = mem.readbytes(oldcontainer + fieldoffset, 8)
-            if preserved and len(preserved) == 8 and any(preserved):
-                writes.append((container + fieldoffset, preserved))
-    for address, data in writes:
-        if not mem.writebytes(address, data):
-            mem.free(buffer)
-            mem.free(container)
-            return (False, "container write failed at " + hex(address))
-
+        return (False, "container write failed")
     if not mem.writeptr(node.addr + containeroffset, container):
         mem.free(buffer)
         mem.free(container)
         return (False, "container pointer write failed")
-
     if not mem.writeptr(node.addr + modulecachefield, 0):
         mem.free(buffer)
         mem.free(container)
@@ -75,6 +84,12 @@ def installnode(mem, node, blob):
         mem.free(container)
         return (False, "flag reset failed")
 
+    recent.append((container, buffer))
+    while len(recent) > 64:
+        oldcontainer, oldbuffer = recent.popleft()
+        mem.free(oldbuffer)
+        mem.free(oldcontainer)
+
     return (True, {
         "ok": True,
         "reason": "",
@@ -85,6 +100,7 @@ def installnode(mem, node, blob):
         "chunkname": "",
         "slot": node.name() or "",
     })
+
 
 class pool:
     def __init__(self, mem, root):

@@ -120,6 +120,23 @@ def unpack(blob):
         return b""
     return blob[8:]
 
+def lasterror():
+    active = loadlibrary()
+    if active is None:
+        return error or "luau compilation failed"
+    try:
+        active.ezlasterror.restype = ctypes.c_char_p
+        active.ezlasterror.argtypes = []
+        message = active.ezlasterror()
+        if message:
+            text = message.decode("utf-8", "replace").strip()
+            if text:
+                return text
+    except Exception:
+        pass
+    return error or "luau compilation failed"
+
+
 def verify(source):
     bytecode = compile(source)
     if not bytecode:

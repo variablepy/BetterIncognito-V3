@@ -19,80 +19,21 @@ bi.addfunc("getrenv", function()
 end)
 
 local function encodevalue(value)
-	local kind = type(value)
-	if kind == "string" then
-		return '"' .. bi.jsonescape(value) .. '"'
-	elseif kind == "number" then
-		if value ~= value or value == math.huge or value == -math.huge then
-			return "null"
-		end
-		return tostring(value)
-	elseif kind == "boolean" then
-		return value and "true" or "false"
-	elseif kind == "table" then
-		local items = {}
-		local count = #value
-		if count > 0 then
-			for index = 1, count do
-				table.insert(items, encodevalue(value[index]))
-			end
-			return "[" .. table.concat(items, ",") .. "]"
-		end
-		for key, item in pairs(value) do
-			table.insert(items, '"' .. bi.jsonescape(tostring(key)) .. '":' .. encodevalue(item))
-		end
-		return "{" .. table.concat(items, ",") .. "}"
-	end
-	return "null"
+	return game:GetService("HttpService"):JSONEncode(value)
 end
 
 local function bridgecall(operation, payload)
-	local http = nil
-	local okhttp, service = pcall(function()
-		return game:GetService("HttpService")
-	end)
-	if not okhttp or service == nil then
-		return nil, "HttpService is not reachable"
+	local body, code = bi.httpPost("/fs/" .. operation, payload)
+	if body == nil then
+		return nil, code or "the bridge did not answer in time"
 	end
-	http = service
-
-	local answer = nil
-	local pcallok = pcall(function()
-		http:RequestInternal({
-			Url = bi.bridgeurl .. "/fs/" .. operation,
-			Method = "POST",
-			Body = payload,
-			Headers = { ["Content-Type"] = "text/plain" },
-		}):Start(function(success, response)
-			if success and response ~= nil then
-				answer = { ok = true, body = response.Body, code = response.StatusCode }
-			else
-				answer = { ok = false, body = "", code = 0 }
-			end
-		end)
-	end)
-	if not pcallok then
-		return nil, "the bridge request could not be dispatched"
+	if code == 403 then
+		return nil, body ~= "" and body or "the operation was denied"
 	end
-
-	local waited = 0
-	while answer == nil and waited < 300 do
-		task.wait(0.02)
-		waited = waited + 1
+	if code ~= 200 then
+		return nil, body ~= "" and body or ("the bridge returned " .. tostring(code))
 	end
-	if answer == nil then
-		return nil, "the bridge did not answer in time"
-	end
-	if not answer.ok then
-		return nil, "the bridge is not listening"
-	end
-	if answer.code == 403 then
-		return nil, answer.body ~= "" and answer.body or "the operation was denied"
-	end
-	if answer.code ~= 200 then
-		return nil, answer.body ~= "" and answer.body or ("the bridge returned " .. tostring(answer.code))
-	end
-	return answer.body
+	return body
 end
 
 bi.addfunc("request", function(options)
@@ -316,7 +257,7 @@ bi.addfunc("getscriptbytecode", function(target)
 	if not okname or type(full) ~= "string" or full == "" then
 		return nil
 	end
-	local body = bridgecall("getscriptbytecode", bi.jsonobject({ "path", full }))
+	local body = bridgecall("getscriptbytecode", game:GetService("HttpService"):JSONEncode({ path = full }))
 	if body == nil or body == "" then
 		return nil
 	end

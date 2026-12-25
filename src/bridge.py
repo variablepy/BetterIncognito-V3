@@ -8,6 +8,7 @@ import threading
 import time
 import urllib.error
 import urllib.request
+from collections import deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -30,24 +31,45 @@ class denied(Exception):
     pass
 
 class pending:
+    class ticket:
+        def __init__(self, source):
+            self.source = source
+            self.ok = False
+            self.message = ""
+            self.done = threading.Event()
+
     def __init__(self):
-        self.lock = threading.Lock()
-        self.source = ""
+        self.condition = threading.Condition()
+        self.items = deque()
 
     def offer(self, body):
-        with self.lock:
-            self.source = body
-        return True
+        item = pending.ticket(body)
+        with self.condition:
+            self.items.append(item)
+            self.condition.notify_all()
+        return item
 
-    def take(self):
-        with self.lock:
-            source = self.source
-            self.source = ""
-        return source
+    def take(self, timeout=2.5):
+        deadline = time.monotonic() + timeout
+        with self.condition:
+            while not self.items:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    return None
+                self.condition.wait(remaining)
+            return self.items.popleft()
+
+    def flush(self, message):
+        with self.condition:
+            items = list(self.items)
+            self.items.clear()
+        for item in items:
+            item.message = message
+            item.done.set()
 
     def waiting(self):
-        with self.lock:
-            return bool(self.source)
+        with self.condition:
+            return bool(self.items)
 
 queue = pending()
 listener = {"active": False, "port": port, "container": "", "generation": 0}
@@ -353,31 +375,70 @@ class handler(BaseHTTPRequestHandler):
         if generation and generation != str(listener["generation"]):
             self.send(409, "stale")
             return
-        source = queue.take()
-        if not source:
+        item = queue.take(2.5)
+        if item is None:
             self.send(204, "")
             return
         runner = self.runner()
         if runner is None:
-            queue.offer(source)
-            self.send(204, "")
+            item.message = "the bridge has no memory access"
+            item.done.set()
+            queue.items.appendleft(item)
+            self.send(503, item.message)
             return
         if not runner.holderaddr():
-            queue.offer(source)
-            self.send(204, "")
+            item.message = "the listener holder is missing"
+            item.done.set()
+            queue.items.appendleft(item)
+            self.send(503, item.message)
             return
         try:
-            ok, detail = runner.fill(name, source)
+            ok, detail = runner.fill(name, item.source)
         except Exception as problem:
-            queue.offer(source)
-            self.send(204, "")
+            item.message = str(problem)
+            item.done.set()
+            queue.items.appendleft(item)
+            self.send(500, item.message)
             return
         if not ok:
-            queue.offer(source)
-            if str(detail) == "the listener holder is missing":
-                self.send(204, "")
-                return
-            self.send(500, str(detail))
+            item.message = str(detail)
+            item.done.set()
+            self.send(422, item.message)
+            return
+        item.ok = True
+        self.send(200, "ok")
+        item.done.set()
+
+    def dochunk(self, body):
+        runner = self.runner()
+        if runner is None:
+            self.send(503, "the bridge has no memory access")
+            return
+        if not runner.holderaddr():
+            self.send(503, "the listener holder is missing")
+            return
+        query = self.path.split("?", 1)[1] if "?" in self.path else ""
+        name = ""
+        for pair in query.split("&"):
+            if pair.startswith("c="):
+                name = urllib.parse.unquote(pair[2:])
+        if not name:
+            self.send(400, "a module name is required")
+            return
+        if not body:
+            self.send(400, "empty script")
+            return
+        try:
+            source = body.decode("utf-8")
+        except UnicodeDecodeError:
+            self.send(400, "the script is not valid utf-8")
+            return
+        if len(source) > 4 * 1024 * 1024:
+            self.send(413, "script is too large")
+            return
+        ok, detail = runner.fill(name, source)
+        if not ok:
+            self.send(422, str(detail))
             return
         self.send(200, "ok")
 
@@ -387,6 +448,10 @@ class handler(BaseHTTPRequestHandler):
 
         if self.path.startswith("/ls"):
             self.dolisten(body)
+            return
+
+        if self.path.startswith("/chunk"):
+            self.dochunk(body)
             return
 
         if self.path.startswith("/execute"):
@@ -499,10 +564,10 @@ class bridge:
     def startservice(self):
         if self.mem is None or self.root is None or self.offs is None:
             return False
-        self.service = chunkservice.service(self.mem, self.root, self.offs, interval=0.02)
-        self.service.vault = vault
-        self.service.start()
-        return self.service.running
+        if self.service is None:
+            self.service = chunkservice.service(self.mem, self.root, self.offs)
+            self.service.vault = vault
+        return True
 
     def holder(self):
         if self.root is None or not self.root.addr:
@@ -539,18 +604,13 @@ class bridge:
         holder = self.holder()
         if holder is None or not holder.addr:
             return (False, "the listener holder is missing")
-        node = None
-        for _ in range(20):
-            node = holder.findchild(name)
-            if node is not None and node.addr:
-                break
-            time.sleep(0.01)
+        node = holder.findchild(name)
         if node is None or not node.addr:
             return (False, "the listener did not create " + name)
         wrapped = "return function(...)\n" + source + "\nend"
         raw = bytecode.compile(wrapped, 0, 1)
         if not raw:
-            return (False, "compile failed: " + (bytecode.error or "unknown"))
+            return (False, "compile failed: " + bytecode.lasterror())
         blob = bytecode.buildblob(raw)
         if not blob:
             return (False, "sign failed")
@@ -706,6 +766,7 @@ class bridge:
             listener["active"] = False
         if listener.get("runner") is self:
             listener["runner"] = None
+        queue.flush("the bridge stopped")
         self.closeserver()
         service = self.service
         self.service = None
@@ -714,6 +775,8 @@ class bridge:
                 service.stop()
             except (Exception, KeyboardInterrupt):
                 pass
+        if self.mem is not None:
+            chunkpool.cleanup(self.mem)
         self.runstate = False
 
     def report(self):

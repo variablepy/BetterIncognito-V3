@@ -1,56 +1,21 @@
 local reason = "the bridge is not reachable"
 
 local function call(operation, payload)
-	local http = nil
-	local okhttp, service = pcall(function()
-		return game:GetService("HttpService")
-	end)
-	if not okhttp or service == nil then
-		return nil, reason
+	local body, code = bi.httpPost("/fs/" .. operation, payload)
+	if body == nil then
+		return nil, code or "the bridge did not answer in time"
 	end
-	http = service
-
-	local answer = nil
-	local dispatched = pcall(function()
-		http:RequestInternal({
-			Url = bi.bridgeurl .. "/fs/" .. operation,
-			Method = "POST",
-			Body = payload,
-			Headers = { ["Content-Type"] = "text/plain" },
-		}):Start(function(success, response)
-			if success and response ~= nil then
-				answer = { ok = true, body = response.Body, code = response.StatusCode }
-			else
-				answer = { ok = false, body = "", code = 0 }
-			end
-		end)
-	end)
-	if not dispatched then
-		return nil, "the bridge request could not be dispatched"
+	if code == 403 then
+		return nil, body ~= "" and body or "the filesystem rejected the call"
 	end
-
-	local waited = 0
-	while answer == nil and waited < 300 do
-		task.wait(0.02)
-		waited = waited + 1
+	if code ~= 200 then
+		return nil, body ~= "" and body or ("the bridge returned " .. tostring(code))
 	end
-	if answer == nil then
-		return nil, "the bridge did not answer in time"
-	end
-	if not answer.ok then
-		return nil, "the bridge is not listening"
-	end
-	if answer.code == 403 then
-		return nil, answer.body ~= "" and answer.body or "the filesystem rejected the call"
-	end
-	if answer.code ~= 200 then
-		return nil, answer.body ~= "" and answer.body or ("the bridge returned " .. tostring(answer.code))
-	end
-	return answer.body
+	return body
 end
 
 local function required(path)
-	return bi.jsonobject({ "path", path })
+	return game:GetService("HttpService"):JSONEncode({ path = path })
 end
 
 bi.addfunc("readfile", function(path)
@@ -62,14 +27,14 @@ bi.addfunc("readfile", function(path)
 end)
 
 bi.addfunc("writefile", function(path, data)
-	local body, problem = call("writefile", bi.jsonobject({ "path", path, "data", data }))
+	local body, problem = call("writefile", game:GetService("HttpService"):JSONEncode({ path = path, data = data }))
 	if body == nil then
 		error(problem, 2)
 	end
 end)
 
 bi.addfunc("appendfile", function(path, data)
-	local body, problem = call("appendfile", bi.jsonobject({ "path", path, "data", data }))
+	local body, problem = call("appendfile", game:GetService("HttpService"):JSONEncode({ path = path, data = data }))
 	if body == nil then
 		error(problem, 2)
 	end

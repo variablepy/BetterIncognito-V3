@@ -83,74 +83,65 @@ local function owns()
 	return mine == true
 end
 
-local function ask(name)
-	local state = nil
-	local responded = false
-	pcall(function()
-		http:RequestInternal({
-			Url = serverurl .. "/ls?c=" .. name .. "&g=" .. tostring(generation),
-			Method = "POST",
-			Body = "",
-			Headers = { ["Content-Type"] = "text/plain" },
-		}):Start(function(success, response)
-			responded = true
-			if success and response ~= nil then
-				state = response.StatusCode
-			else
-				state = 0
-			end
-		end)
-	end)
-	local waited = 0
-	while not responded and waited < 500 do
-		task.wait(0.01)
-		waited = waited + 1
-	end
-	if not responded then
-		return 0
-	end
-	return state or 0
-end
-
 local serial = 0
-local ticks = 0
 local retired = false
 
 task.spawn(function()
 	while not retired and owns() do
-		ticks = ticks + 1
-		beat.Value = ticks
 		serial = serial + 1
-		local name = "bir" .. tostring(generation) .. "x" .. tostring(serial)
-
+		beat.Value = serial
 		local piece = Instance.new("ModuleScript")
-		piece.Name = name
+		piece.Name = "bir" .. tostring(generation) .. "x" .. tostring(serial)
 		piece.Parent = holder
 
-		local status = ask(name)
-		if status == 409 then
-			retired = true
-			pcall(function()
-				piece:Destroy()
-			end)
-		else
-			if status == 200 then
-				local ok, chunk = pcall(require, piece)
-				if ok and type(chunk) == "function" then
-					pcall(setfenv, chunk, getfenv(0))
-					task.spawn(pcall, chunk)
+		local running = coroutine.running()
+		local finished = false
+		local state = 0
+		local dispatched = pcall(function()
+			http:RequestInternal({
+				Url = serverurl .. "/ls?c=" .. piece.Name .. "&g=" .. tostring(generation),
+				Method = "POST",
+				Body = "",
+				Headers = { ["Content-Type"] = "text/plain" },
+			}):Start(function(success, response)
+				if success and response ~= nil then
+					state = response.StatusCode
 				end
-			end
+				if not finished then
+					finished = true
+					task.spawn(running)
+				end
+			end)
+		end)
+		if not dispatched then
 			pcall(function()
 				piece:Destroy()
 			end)
-			task.wait(0.2)
+			break
 		end
+
+		while not finished and owns() do
+			coroutine.yield()
+		end
+
+		if state == 409 then
+			retired = true
+		elseif state == 200 then
+			local ok, chunk = pcall(require, piece)
+			if ok and type(chunk) == "function" then
+				pcall(setfenv, chunk, getfenv(0))
+				task.spawn(pcall, chunk)
+			end
+		end
+		pcall(function()
+			piece:Destroy()
+		end)
 	end
 	if owns() then
 		alive.Value = false
 	end
 end)
+
 """
 
 class sploit:
@@ -470,23 +461,11 @@ class sploit:
         return "Roblox's script engine isn't ready. Restart Roblox and try again."
 
     def run(self, source, show=True):
-        from . import bridge
-
-        if self.runviaexists():
-            delivered, detail = self.runvialistener(source, show=show)
-            if delivered:
-                return (True, detail)
-
-        environment = self.loadenvironment(bridge.port)
-        if not environment:
-            return (False, "A required BetterIncognito file is missing. Verify the installation and try again.")
-        tag = "%d" % int(time.time() * 1000)
-        marker = self.loadmarker(tag)
-        if not marker:
-            return (False, "A required BetterIncognito file is missing. Verify the installation and try again.")
-        full = environment + "\n" + marker + "\ndo\n" + source + "\nend\n"
-        full += "\nreturn {HideTemp=print,GetIsModal=print}\n"
-        return self.fire(full, tag, show)
+        if not self.runviaexists():
+            ok, detail = self.inject(show=False)
+            if not ok:
+                return (False, detail)
+        return self.runvialistener(source, show=show)
 
     def runviaexists(self):
         from . import bridge
@@ -503,13 +482,14 @@ class sploit:
     def runvialistener(self, source, show=False):
         from . import bridge
 
-        if not bridge.queue.offer(source):
-            return (False, "The listener couldn't accept your script. Click Attach and try again.")
-
+        ticket = bridge.queue.offer(source)
+        if not ticket.done.wait(6.0):
+            return (False, "The listener is busy. Try again.")
+        if not ticket.ok:
+            return (False, ticket.message or "The listener couldn't run your script.")
         if show:
             print("via        listener")
             print("queued     " + str(len(source)) + " bytes")
-
         return (True, {
             "via": "listener",
             "queued": len(source),

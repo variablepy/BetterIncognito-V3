@@ -66,7 +66,12 @@ bi.addfunc("request", function(options)
 	elseif type(options.cookies) == "table" then
 		payload.cookies = options.cookies
 	end
-
+	if type(payload.headers) ~= "table" then
+		payload.headers = {}
+	end
+	if payload.headers["Fingerprint"] == nil and payload.headers["fingerprint"] == nil then
+		payload.headers["Fingerprint"] = bi.getfunc("gethwid")()
+	end
 	local body, problem = bridgecall("request", encodevalue(payload))
 	if body == nil then
 		return {
@@ -89,6 +94,9 @@ bi.addfunc("request", function(options)
 			StatusMessage = "",
 			Headers = {},
 		}
+	end
+	if type(decoded.Body) == "string" then
+		decoded.Body = b64decode(decoded.Body)
 	end
 	return decoded
 end)
@@ -118,6 +126,14 @@ end)
 
 bi.addfunc("isgameactive", function()
 	return bi.getfunc("isrbxactive")()
+end)
+
+bi.addfunc("gethwid", function()
+	local body, problem = bridgecall("gethwid", "{}")
+	if body == nil then
+		error(problem, 2)
+	end
+	return body
 end)
 
 local http = bi.realenv.http
@@ -165,6 +181,9 @@ local function httpfetch(url, nocache)
 		error("httpget failed with status " .. tostring(decoded.StatusCode or 0), 2)
 	end
 	local text = decoded.Body
+	if type(text) == "string" then
+		text = b64decode(text)
+	end
 	if type(text) ~= "string" then
 		text = ""
 	end
@@ -293,6 +312,43 @@ local function installgameproxy()
 	rawset(bi.exported, "workspace", workspaceproxy)
 	rawset(bi.store, "workspace", workspaceproxy)
 	rawset(bi.gameenv, "workspace", workspaceproxy)
+
+	local function proxyservice(name)
+		local real = nil
+		pcall(function()
+			real = realgame:GetService(name)
+		end)
+		if real == nil then
+			return nil
+		end
+		return bi.serviceproxy(name, real, proxy)
+	end
+
+	local statsproxy = proxyservice("Stats")
+	if statsproxy ~= nil then
+		local fn = function()
+			return statsproxy
+		end
+		rawset(bi.realenv, "stats", fn)
+		rawset(bi.exported, "stats", fn)
+		rawset(bi.store, "stats", fn)
+		rawset(bi.gameenv, "stats", fn)
+	end
+
+	local usersettingsproxy = proxyservice("UserSettings")
+	if usersettingsproxy ~= nil then
+		local fn = function()
+			return usersettingsproxy
+		end
+		rawset(bi.realenv, "settings", fn)
+		rawset(bi.exported, "settings", fn)
+		rawset(bi.store, "settings", fn)
+		rawset(bi.gameenv, "settings", fn)
+		rawset(bi.realenv, "UserSettings", fn)
+		rawset(bi.exported, "UserSettings", fn)
+		rawset(bi.store, "UserSettings", fn)
+		rawset(bi.gameenv, "UserSettings", fn)
+	end
 	return proxy
 end
 

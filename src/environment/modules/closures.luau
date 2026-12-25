@@ -115,7 +115,7 @@ local function mailchunk(source, chunkname)
 		end
 		piece = made
 	end
-	local body, code = bi.httpPost("/chunk?c=" .. slotname, source, 8)
+	local body, code = bi.httpPost("/chunk?c=" .. slotname .. "&n=" .. tostring(chunkname or ""), source, 8)
 	if code == 200 then
 		local ok, chunk = pcall(require, piece)
 		if ok and type(chunk) == "function" then

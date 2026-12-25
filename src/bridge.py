@@ -183,11 +183,17 @@ class workspace:
         shutil.rmtree(target)
         return True
 
-    def listfiles(self, path):
+    def listfiles(self, path, recursive=False):
         target = self.resolve(path)
         if not os.path.isdir(target):
             raise denied("no such folder: " + str(path))
-        return sorted(self.relative(os.path.join(target, name)) for name in os.listdir(target))
+        if not recursive:
+            return sorted(self.relative(os.path.join(target, name)) for name in os.listdir(target))
+        result = []
+        for root, dirs, files in os.walk(target):
+            for name in dirs + files:
+                result.append(self.relative(os.path.join(root, name)))
+        return sorted(result)
 
     def robloxexe(self, pid=0):
         if pid:
@@ -548,7 +554,10 @@ def sendrequest(payload):
         requested = urllib.request.Request(url, data=encoded, headers=headers, method=method)
         with urllib.request.urlopen(requested, timeout=30) as response:
             raw = response.read()
-            text = raw.decode("utf-8", "replace")
+            if response.headers.get("Content-Encoding", "").lower() == "gzip":
+                import gzip as _gzip
+                raw = _gzip.decompress(raw)
+            text = base64.b64encode(raw).decode("ascii")
             answer = {
                 "Success": 200 <= response.status < 400,
                 "Body": text,
@@ -559,7 +568,7 @@ def sendrequest(payload):
             return (answer, False)
     except urllib.error.HTTPError as problem:
         raw = problem.read()
-        text = raw.decode("utf-8", "replace")
+        text = base64.b64encode(raw).decode("ascii")
         answer = {
             "Success": False,
             "Body": text,
@@ -579,6 +588,27 @@ def cryptrandom(size):
     if isinstance(size, bool) or not isinstance(size, int) or size < 0 or size > 1048576:
         raise denied("crypt.random: invalid size")
     return base64.b64encode(secrets.token_bytes(size)).decode("ascii")
+
+def gethwid():
+    import hashlib
+    import platform
+    import winreg
+
+    machine_id = ""
+    try:
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\Microsoft\Cryptography") as key:
+            machine_id = winreg.QueryValueEx(key, "MachineGuid")[0]
+    except Exception:
+        machine_id = ""
+    if not machine_id:
+        try:
+            import uuid
+
+            machine_id = str(uuid.getnode())
+        except Exception:
+            machine_id = platform.node()
+    seed = str(machine_id) + "|" + platform.node() + "|" + platform.system() + "|" + platform.machine()
+    return hashlib.sha256(seed.encode("utf-8")).hexdigest()
 
 def setclipboard(text):
     if not isinstance(text, str) or not text:
@@ -696,19 +726,20 @@ def rconsoleclear():
 
 
 routes = {
-    "readfile": lambda body: vault.readfile(body.get("path", "")).decode("utf-8", "replace"),
-    "writefile": lambda body: "ok" if vault.writefile(body.get("path", ""), body.get("data", "")) else "fail",
-    "appendfile": lambda body: "ok" if vault.appendfile(body.get("path", ""), body.get("data", "")) else "fail",
+    "readfile": lambda body: base64.b64encode(vault.readfile(body.get("path", ""))).decode("ascii"),
+    "writefile": lambda body: "ok" if vault.writefile(body.get("path", ""), base64.b64decode(body.get("data", "")) if body.get("encoding") == "base64" else body.get("data", "")) else "fail",
+    "appendfile": lambda body: "ok" if vault.appendfile(body.get("path", ""), base64.b64decode(body.get("data", "")) if body.get("encoding") == "base64" else body.get("data", "")) else "fail",
     "isfile": lambda body: "true" if vault.isfile(body.get("path", "")) else "false",
     "isfolder": lambda body: "true" if vault.isfolder(body.get("path", "")) else "false",
     "makefolder": lambda body: "ok" if vault.makefolder(body.get("path", "")) else "fail",
     "delfile": lambda body: "ok" if vault.delfile(body.get("path", "")) else "fail",
     "delfolder": lambda body: "ok" if vault.delfolder(body.get("path", "")) else "fail",
-    "listfiles": lambda body: "\n".join(vault.listfiles(body.get("path", ""))),
+    "listfiles": lambda body: "\n".join(vault.listfiles(body.get("path", ""), bool(body.get("recursive", False)))),
     "getcustomasset": lambda body: vault.getcustomasset(body.get("path", "")),
     "request": lambda body: json.dumps(sendrequest(body)[0]),
     "setclipboard": lambda body: setclipboard(body.get("text", "")),
     "crypt_random": lambda body: cryptrandom(body.get("size", 0)),
+    "gethwid": lambda body: gethwid(),
     "rconsolecreate": lambda body: rconsolecreate(),
     "rconsoledestroy": lambda body: rconsoledestroy(),
     "rconsoleshow": lambda body: rconsoleshow(),
@@ -835,9 +866,12 @@ class handler(BaseHTTPRequestHandler):
             return
         query = self.path.split("?", 1)[1] if "?" in self.path else ""
         name = ""
+        chunkname = ""
         for pair in query.split("&"):
             if pair.startswith("c="):
                 name = urllib.parse.unquote(pair[2:])
+            elif pair.startswith("n="):
+                chunkname = urllib.parse.unquote(pair[2:])
         if not name:
             self.send(400, "a module name is required")
             return
@@ -852,7 +886,7 @@ class handler(BaseHTTPRequestHandler):
         if len(source) > 4 * 1024 * 1024:
             self.send(413, "script is too large")
             return
-        ok, detail = runner.fill(name, source)
+        ok, detail = runner.fill(name, source, chunkname)
         if not ok:
             self.send(422, str(detail))
             return
@@ -965,6 +999,23 @@ class handler(BaseHTTPRequestHandler):
             if name in ("ws_connect", "ws_send", "ws_poll", "ws_close"):
                 self.dows(name, body)
                 return
+            if name in ("writefile", "appendfile") and "?" in self.path:
+                from urllib.parse import unquote, parse_qs
+
+                query = self.path.split("?", 1)[1]
+                params = parse_qs(query)
+                path = unquote(params.get("path", [""])[0])
+                try:
+                    if name == "writefile":
+                        vault.writefile(path, body)
+                    else:
+                        vault.appendfile(path, body)
+                    self.send(200, "ok")
+                except denied as problem:
+                    self.send(403, str(problem))
+                except OSError as problem:
+                    self.send(500, str(problem))
+                return
             try:
                 request = json.loads(body.decode("utf-8")) if body else {}
             except ValueError:
@@ -1073,7 +1124,7 @@ class bridge:
             return ("", True)
         return self.service.scriptbytecode({"path": name})
 
-    def fill(self, name, source):
+    def fill(self, name, source, chunkname=None):
         if self.mem is None or not self.mem.valid():
             return (False, "roblox is not attached")
         holder = self.holder()
@@ -1085,7 +1136,8 @@ class bridge:
         wrapped = "return function(...)\n" + source + "\nend"
         raw = bytecode.compile(wrapped, 0, 1)
         if not raw:
-            return (False, "compile failed: " + bytecode.lasterror())
+            label = chunkname if chunkname else name
+            return (False, "compile failed: " + label + ": " + bytecode.lasterror())
         blob = bytecode.buildblob(raw)
         if not blob:
             return (False, "sign failed")

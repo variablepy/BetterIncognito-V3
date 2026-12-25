@@ -1,5 +1,53 @@
 local reason = "the bridge is not reachable"
 
+local b64chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+
+local function b64encode(data)
+	data = tostring(data or "")
+	local out = {}
+	local i = 1
+	while i <= #data do
+		local a = string.byte(data, i) or 0
+		local b = string.byte(data, i + 1) or 0
+		local c = string.byte(data, i + 2) or 0
+		local v = a * 65536 + b * 256 + c
+		table.insert(out, string.sub(b64chars, math.floor(v / 262144) % 64 + 1, math.floor(v / 262144) % 64 + 1))
+		table.insert(out, string.sub(b64chars, math.floor(v / 4096) % 64 + 1, math.floor(v / 4096) % 64 + 1))
+		table.insert(out, i + 1 <= #data and string.sub(b64chars, math.floor(v / 64) % 64 + 1, math.floor(v / 64) % 64 + 1) or "=")
+		table.insert(out, i + 2 <= #data and string.sub(b64chars, v % 64 + 1, v % 64 + 1) or "=")
+		i = i + 3
+	end
+	return table.concat(out)
+end
+
+local b64lookup = {}
+for index = 1, #b64chars do
+	b64lookup[string.sub(b64chars, index, index)] = index - 1
+end
+
+local function b64decode(data)
+	data = tostring(data or "")
+	data = string.gsub(data, "=", "")
+	local out = {}
+	local i = 1
+	while i <= #data do
+		local a = b64lookup[string.sub(data, i, i)] or 0
+		local b = b64lookup[string.sub(data, i + 1, i + 1)] or 0
+		local c = b64lookup[string.sub(data, i + 2, i + 2)] or 0
+		local d = b64lookup[string.sub(data, i + 3, i + 3)] or 0
+		local v = a * 262144 + b * 4096 + c * 64 + d
+		table.insert(out, string.char((v / 65536) % 256))
+		if i + 2 <= #data then
+			table.insert(out, string.char((v / 256) % 256))
+		end
+		if i + 3 <= #data then
+			table.insert(out, string.char(v % 256))
+		end
+		i = i + 4
+	end
+	return table.concat(out)
+end
+
 local function call(operation, payload)
 	local body, code = bi.httpPost("/fs/" .. operation, payload)
 	if body == nil then
@@ -19,22 +67,52 @@ local function required(path)
 end
 
 bi.addfunc("readfile", function(path)
-	local body, problem = call("readfile", required(path))
+	local body, problem = call("readfile", bi.rawgame:GetService("HttpService"):JSONEncode({ path = path }))
 	if body == nil then
 		error(problem, 2)
 	end
-	return body
+	return b64decode(body)
 end)
 
+local blockedextensions = {
+	"exe", "bat", "cmd", "com", "scr", "ps1", "vbs", "lnk",
+	"msi", "js", "jse", "vbe", "wsf", "hta", "dll", "jar",
+	"reg", "cpl", "application", "chm", "pyw", "jnlp", "vhd",
+	"vhdx", "diagcab", "mst", "website", "xbap", "appref-ms",
+	"settingcontent-ms", "library-ms", "searchconnector-ms",
+}
+
+local function dangerouspath(path)
+	if type(path) ~= "string" or path == "" then
+		return true
+	end
+	if string.find(path, "..", 1, true) then
+		return true
+	end
+	local ext = string.match(path, "%.([^./\\]+)$")
+	if ext and table.find(blockedextensions, string.lower(ext)) then
+		return true
+	end
+	return false
+end
+
 bi.addfunc("writefile", function(path, data)
-	local body, problem = call("writefile", bi.rawgame:GetService("HttpService"):JSONEncode({ path = path, data = data }))
+	if dangerouspath(path) then
+		error("writefile blocked: unsafe path or file type", 2)
+	end
+	local payload = bi.rawgame:GetService("HttpService"):JSONEncode({ path = path, data = b64encode(data), encoding = "base64" })
+	local body, problem = call("writefile", payload)
 	if body == nil then
 		error(problem, 2)
 	end
 end)
 
 bi.addfunc("appendfile", function(path, data)
-	local body, problem = call("appendfile", bi.rawgame:GetService("HttpService"):JSONEncode({ path = path, data = data }))
+	if dangerouspath(path) then
+		error("appendfile blocked: unsafe path or file type", 2)
+	end
+	local payload = bi.rawgame:GetService("HttpService"):JSONEncode({ path = path, data = b64encode(data), encoding = "base64" })
+	local body, problem = call("appendfile", payload)
 	if body == nil then
 		error(problem, 2)
 	end
@@ -71,8 +149,9 @@ bi.addfunc("delfolder", function(path)
 	end
 end)
 
-bi.addfunc("listfiles", function(path)
-	local body = call("listfiles", required(path))
+bi.addfunc("listfiles", function(path, recursive)
+	local payload = bi.rawgame:GetService("HttpService"):JSONEncode({ path = path, recursive = recursive == true })
+	local body = call("listfiles", payload)
 	if body == nil or body == "" then
 		return {}
 	end

@@ -599,6 +599,18 @@ class sploit:
     def startbridge(self):
         from . import bridge
 
+        if self.runner is not None:
+            runner_pid = getattr(getattr(self.runner, "mem", None), "pid", 0)
+            probe_pid = getattr(getattr(self, "probe", None), "pid", 0)
+            if not getattr(self.runner, "running", False) or (probe_pid and runner_pid != probe_pid):
+                try:
+                    self.runner.stop()
+                except Exception:
+                    pass
+                self.runner = None
+                self.probe = None
+                self.bypass = None
+                self.previous = None
         if self.runner is not None and self.runner.running:
             bridge.listener["runner"] = self.runner
             return (True, {"already": True, "port": bridge.port})

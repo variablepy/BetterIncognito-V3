@@ -116,3 +116,54 @@ bi.addfunc("getrunningscripts", function()
 	end
 	return results
 end)
+
+bi.addfunc("getscripts", function()
+	local results = {}
+	local seen = {}
+	local okGui, coreGui = pcall(function()
+		return game:GetService("CoreGui")
+	end)
+	local okPackages, corePackages = pcall(function()
+		return game:GetService("CorePackages")
+	end)
+	local getinstances = bi.getfunc("getinstances")
+	if type(getinstances) ~= "function" then
+		return results
+	end
+	for _, item in ipairs(getinstances()) do
+		if not seen[item] then
+			seen[item] = true
+			local okclass, kind = pcall(function()
+				return item.ClassName
+			end)
+			if okclass and type(kind) == "string" then
+				local include = kind == "LocalScript" or kind == "ModuleScript"
+				if kind == "Script" then
+					local okrun, runContext = pcall(function()
+						return item.RunContext
+					end)
+					include = okrun and runContext == Enum.RunContext.Client
+				end
+				if include then
+					local excluded = false
+					if okGui and coreGui ~= nil then
+						local okdesc, descendant = pcall(function()
+							return item:IsDescendantOf(coreGui)
+						end)
+						excluded = excluded or (okdesc and descendant == true)
+					end
+					if okPackages and corePackages ~= nil then
+						local okdesc, descendant = pcall(function()
+							return item:IsDescendantOf(corePackages)
+						end)
+						excluded = excluded or (okdesc and descendant == true)
+					end
+					if not excluded then
+						table.insert(results, item)
+					end
+				end
+			end
+		end
+	end
+	return results
+end)

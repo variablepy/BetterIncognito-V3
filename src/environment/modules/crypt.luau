@@ -1210,3 +1210,53 @@ bi.addfunc("lz4compress", lz4Compress)
 bi.addfunc("lz4decompress", lz4Decompress)
 bi.addfunc("cryptencrypt", cryptEncryptLegacy)
 bi.addfunc("cryptdecrypt", cryptDecryptLegacy)
+
+bi.addfunc("getscripthash", function(script)
+	local oksource, source = pcall(function()
+		return script.Source
+	end)
+	if oksource and type(source) == "string" and source ~= "" then
+		return sha384(source)
+	end
+	local getbytecode = bi.getfunc("getscriptbytecode")
+	local bytecode = nil
+	if type(getbytecode) == "function" then
+		bytecode = getbytecode(script)
+		if (bytecode == nil or bytecode == "") and script ~= nil then
+			local okparent, parent = pcall(function()
+				return script.Parent
+			end)
+			local okclass, kind = pcall(function()
+				return script.ClassName
+			end)
+			if okparent and okclass and parent == nil and (kind == "LocalScript" or kind == "ModuleScript") then
+				local okname, originalName = pcall(function()
+					return script.Name
+				end)
+				local unique = "bihash" .. string.gsub(tostring(os.clock()), "%.", "") .. tostring(math.random(100000, 999999))
+				local okplace = pcall(function()
+					script.Name = unique
+					script.Parent = game:GetService("Workspace")
+				end)
+				if okplace then
+					local okbyte, tempbytecode = pcall(getbytecode, script)
+					if okbyte then
+						bytecode = tempbytecode
+					end
+				end
+				pcall(function()
+					script.Parent = nil
+				end)
+				if okname then
+					pcall(function()
+						script.Name = originalName
+					end)
+				end
+			end
+		end
+	end
+	if bytecode ~= nil and bytecode ~= "" then
+		return sha384(bytecode)
+	end
+	return nil
+end)

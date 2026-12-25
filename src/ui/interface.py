@@ -1,9 +1,12 @@
 import os
 import sys
 import json
+import base64
+import hashlib
 import ctypes
 from ctypes import wintypes
 import threading
+import tempfile
 import subprocess
 import re
 import time
@@ -83,6 +86,14 @@ class BetterIncognitoInterfaceAPI:
 
     def __init__(self):
         self._attached_window = None
+        self._theme_path = os.path.join(os.path.dirname(save_path), "theme.json")
+        self._theme_dir = os.path.join(os.path.dirname(save_path), "themes")
+        self._theme_lock = threading.Lock()
+        try:
+            with open(self._theme_path, encoding="utf-8") as file:
+                self._theme = self._theme_entry(json.load(file))
+        except (OSError, ValueError):
+            self._theme = self._theme_entry({"name": "Dark", "colors": {}})
         self._workspace_lock = threading.RLock()
         self._console_lock = threading.Lock()
         self._console_messages = deque()
@@ -737,6 +748,133 @@ class BetterIncognitoInterfaceAPI:
         with open(file_path, 'w', encoding='utf-8') as file:
             file.write(content)
 
+    @staticmethod
+    def _validate_theme(colors):
+        if not isinstance(colors, dict) or len(colors) > 80:
+            raise ValueError("Invalid theme")
+        for key, value in colors.items():
+            if (not isinstance(key, str) or not re.fullmatch(r"[a-z][a-zA-Z]{0,39}", key)
+                    or not isinstance(value, str) or not re.fullmatch(r"#[0-9a-fA-F]{6}", value)):
+                raise ValueError("Invalid theme color")
+        return colors
+
+    @classmethod
+    def _theme_entry(cls, data):
+        if not isinstance(data, dict):
+            raise ValueError("Expected a theme object")
+        # The original theme.json was just a map of color overrides.
+        if "colors" not in data:
+            data = {"name": "My theme", "colors": data}
+        name = data.get("name")
+        if (not isinstance(name, str) or not name.strip() or len(name) > 40
+                or not name.isprintable() or data.get("version", 1) != 1):
+            raise ValueError("Invalid theme name or version")
+        dim = data.get("dim", 70)
+        if type(dim) is not int or not 0 <= dim <= 100:
+            raise ValueError("Invalid dimming level")
+        image = data.get("image", "")
+        if not isinstance(image, str) or len(image) > 4194304:
+            raise ValueError("Invalid image size")
+        if image:
+            header, _, encoded = image.partition(",")
+            signatures = {
+                "data:image/jpeg;base64": b"\xff\xd8\xff",
+                "data:image/png;base64": b"\x89PNG\r\n\x1a\n",
+                "data:image/webp;base64": b"RIFF",
+            }
+            if header not in signatures:
+                raise ValueError("Unsupported image type")
+            raw = base64.b64decode(encoded, validate=True)
+            if not raw.startswith(signatures[header]) or (raw.startswith(b"RIFF") and raw[8:12] != b"WEBP"):
+                raise ValueError("Invalid image")
+        return {"version": 1, "name": name.strip(), "colors": cls._validate_theme(data["colors"]),
+                "image": image, "dim": dim}
+
+    @staticmethod
+    def _write_theme_json(path, data):
+        folder = os.path.dirname(path)
+        os.makedirs(folder, exist_ok=True)
+        temporary = None
+        try:
+            with tempfile.NamedTemporaryFile(dir=folder, mode="w", encoding="utf-8", delete=False) as file:
+                temporary = file.name
+                json.dump(data, file)
+            os.replace(temporary, path)
+        finally:
+            if temporary and os.path.exists(temporary):
+                os.unlink(temporary)
+
+    def _library_path(self, name):
+        if not isinstance(name, str) or not 1 <= len(name) <= 40 or not name.isprintable():
+            raise ValueError("Invalid theme name")
+        # Names never become path components, even when imported from a file.
+        key = name.casefold().encode("utf-8")
+        return os.path.join(self._theme_dir, hashlib.sha256(key).hexdigest() + ".json")
+
+    def GetTheme(self, name=None):
+        with self._theme_lock:
+            if name is not None:
+                with open(self._library_path(name), encoding="utf-8") as file:
+                    return self._theme_entry(json.load(file))
+            names = []
+            if os.path.isdir(self._theme_dir):
+                for filename in os.listdir(self._theme_dir):
+                    if not re.fullmatch(r"[0-9a-f]{64}\.json", filename):
+                        continue
+                    try:
+                        with open(os.path.join(self._theme_dir, filename), encoding="utf-8") as file:
+                            entry = self._theme_entry(json.load(file))
+                        if os.path.basename(self._library_path(entry["name"])) == filename:
+                            names.append(entry["name"])
+                    except (OSError, ValueError):
+                        continue
+            return {"active": self._theme, "names": sorted(names, key=str.casefold)}
+
+    def SaveTheme(self, data, save_copy=False, replace=False):
+        entry = self._theme_entry(data)
+        with self._theme_lock:
+            if save_copy:
+                target = self._library_path(entry["name"])
+                if os.path.exists(target) and not replace:
+                    return "exists"
+                self._write_theme_json(target, entry)
+            else:
+                self._write_theme_json(self._theme_path, entry)
+                self._theme = entry
+        if not save_copy:
+            self._sync_console_theme()
+        return "saved"
+
+    def DeleteTheme(self, name):
+        with self._theme_lock:
+            os.unlink(self._library_path(name))
+
+    def ExportTheme(self, data):
+        entry = self._theme_entry(data)
+        filename = re.sub(r"[^a-zA-Z0-9 _-]", "", entry["name"]).strip() or "Theme"
+        paths = self._attached_window.create_file_dialog(
+            webview.FileDialog.SAVE, save_filename=filename + ".json", file_types=("Theme (*.json)",))
+        if not paths:
+            return "cancel"
+        path = paths if isinstance(paths, str) else paths[0]
+        if not path.lower().endswith(".json"):
+            path += ".json"
+        try:
+            with open(path, "x", encoding="utf-8") as file:
+                json.dump(entry, file, indent=2)
+        except FileExistsError:
+            return "exists"
+        return "saved"
+
+    def _sync_console_theme(self):
+        window = BetterIncognitoInterface.console_window
+        if window and self._console_ready:
+            try:
+                window.evaluate_js(f"applyConsoleTheme({json.dumps(self._theme['colors'])})")
+            except Exception:
+                # The console may have closed while the theme was being saved.
+                pass
+
     def ConsoleWindow(self):
         if getattr(BetterIncognitoInterface, 'console_window', None):
             if not self.ConsoleWindowHidden:
@@ -752,9 +890,27 @@ class BetterIncognitoInterfaceAPI:
                 height=400, width=700,
                 background_color='#242424',
                 on_top=False, frameless=True,
-                easy_drag=False, zoomable=False
+                easy_drag=False, zoomable=False,
+                js_api=self
             )
             BetterIncognitoInterface.console_window.events.loaded += self.consoleLoaded
+
+    def MinimizeConsole(self):
+        console = getattr(BetterIncognitoInterface, 'console_window', None)
+        if console is not None:
+            try:
+                console.minimize()
+            except Exception:
+                pass
+
+    def CloseConsole(self):
+        console = getattr(BetterIncognitoInterface, 'console_window', None)
+        if console is not None:
+            try:
+                console.hide()
+            except Exception:
+                pass
+        self.ConsoleWindowHidden = True
 
     def messageHandler(self, data):
         if not getattr(BetterIncognitoInterface, 'console_window', None):
@@ -769,6 +925,7 @@ class BetterIncognitoInterfaceAPI:
         with self._console_lock:
             self._console_ready = True
             self._scheduleConsole()
+        self._sync_console_theme()
 
     def _scheduleConsole(self):
         if self._closing or not self._console_ready or self._console_timer is not None or not self._console_messages:
@@ -865,7 +1022,7 @@ class BetterIncognitoInterface:
         self.interface_api = BetterIncognitoInterfaceAPI()
         self.main_window = webview.create_window(
             'BetterIncognito V3',
-            html=html_ui,
+            html=html_ui.replace("/*saved-theme*/{}", json.dumps(self.interface_api._theme["colors"])),
             height=525, width=980,
             background_color='#242424',
             on_top=False, frameless=True,

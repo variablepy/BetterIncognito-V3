@@ -5,22 +5,23 @@ content=r"""
 <head>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
     <meta charset="UTF-8">
     <title>BetterIncognito V3 BETA</title>
     <style>
         body, html {
+            --header: 58px;
             height: 100%;
             margin: 0;
-            background-color: #242424;
-            color-scheme: dark;
+            background-color: var(--shell, #303030);
+            color-scheme: var(--scheme, dark);
         }
 
         body {
             display: flex;
             flex-direction: row;
-            background-color: #242424;
-            color: #e2e2e2;
+            background-color: var(--shell, #303030);
+            color: var(--text, #e2e2e2);
             font-family: "Inter", sans-serif;
             font-style: normal;
             font-weight: 300;
@@ -39,12 +40,12 @@ content=r"""
         }
 
         ::-webkit-scrollbar-thumb {
-            background-color: #303030;
+            background-color: var(--shell, #303030);
             border-radius: 5px;
         }
 
         ::-webkit-scrollbar-thumb:hover {
-            background: #3b3b3b;
+            background: var(--hover, #3b3b3b);
         }
 
 
@@ -52,13 +53,17 @@ content=r"""
             position: relative;
             display: flex;
             flex-direction: column;
-            background-color: #282828;
-            width: 300px;
+            background-color: var(--sidebar, #282828);
+            width: 218px;
             height: 100%;
-            border-right: 1px solid #3a3a3a;
+            max-width: 40%;
+            margin-right: 10px;
+            border-radius: 16px;
             flex: none;
             overflow: hidden;
         }
+
+        .left-container[hidden] { display: none; }
 
         .bottom-left-container {
             flex: 1;
@@ -74,7 +79,7 @@ content=r"""
         }
 
         .folder-section + .folder-section {
-            border-top: 1px solid #343434;
+            border-top: 1px solid var(--line, #343434);
             padding-top: 6px;
         }
 
@@ -85,7 +90,7 @@ content=r"""
             padding: 0 8px;
             gap: 7px;
             border-radius: 5px;
-            color: #b6b6b6;
+            color: var(--muted, #b6b6b6);
             font-size: 11px;
             font-weight: 600;
             letter-spacing: 0.05em;
@@ -96,8 +101,8 @@ content=r"""
         }
 
         .folder-header:hover {
-            background-color: #2f2f2f;
-            color: #ededed;
+            background-color: var(--hover, #2f2f2f);
+            color: var(--text);
         }
 
         .folder-header > img, .folder-header > svg:first-child {
@@ -140,7 +145,7 @@ content=r"""
         }
 
         .file-wrapper:hover {
-            background-color: #2f2f2f;
+            background-color: var(--hover, #2f2f2f);
         }
 
         .file {
@@ -152,14 +157,14 @@ content=r"""
             border-radius: 5px;
             font-size: 12px;
             font-weight: 400;
-            color: #c4c4c4;
+            color: var(--text, #c4c4c4);
             cursor: pointer;
             overflow: hidden;
             transition: color 0.12s ease;
         }
 
         .file-wrapper:hover .file {
-            color: #f0f0f0;
+            color: var(--text);
         }
 
         .file > img, .file > span > svg {
@@ -185,93 +190,27 @@ content=r"""
 
         .files-empty {
             padding: 6px 15px 7px;
-            color: #6f6f6f;
+            color: var(--muted);
             font-size: 11px;
             font-weight: 400;
         }
 
         .main-container {
+            flex: 1;
+            min-width: 0;
             display: flex;
             flex-direction: column;
-            flex-grow: 1;
-            min-width: 0;
-            min-height: 0;
-            height: 100%;
-            box-sizing: border-box;
-            padding: 10px 14px 14px;
-            overflow: hidden;
-        }
-
-        .actions {
-            display: flex;
-            justify-content: space-between;
-            align-items: center; 
-            width: 100%
-        }
-
-        .action-buttons {
-            display: flex;
-            justify-content: space-between;
-            gap: 4px;
-        }
-
-        .action-buttons > div {
-            display: flex;
-            align-items: center;
-            background-color: #303030;
-            border: 1px solid #3d3d3d;
-            border-radius: 6px;
-            padding: 10px;
-            width: 20px;
-            height: 20px;
-            cursor: pointer;
-            box-shadow: inset 0 1px 2px 0 rgba(255, 255, 255, 0.08);
-            overflow: hidden;
-            white-space: nowrap;
-            interpolate-size: allow-keywords;
-            transition: width 0.2s ease-in-out, background-color 0.15s ease;
-        }
-
-        .action-buttons > div > span {
-            visibility: hidden;
-            opacity: 0;
-            transition: visibility 0s, opacity 0.5s ease;
-            padding-left: 6px;
-            font-weight: 600;
-        }
-
-        .action-buttons > div:hover > span {
-            visibility: visible;
-            opacity: 1;
-        }
-
-        .action-buttons > div > img, .action-buttons > div > svg {
-            width: 20px;
-            height: 20px;
-            flex-shrink: 0;
-        }
-
-        .action-buttons > div:hover {
-            background-color: #363636;
-            width: fit-content;
-        }
-
-        .action-buttons > div:active {
-            background-color: #454545;
         }
 
         .tabs-wrapper {
             display: flex;
             align-items: center;
-            position: relative;
-            gap: 4px;
-            width: 100%;
-            max-width: 100%;
-            height: 30px;
             flex: none;
-            margin-top: 10px;
-            overflow: hidden;
-            overflow-anchor: none;
+            padding: 10px 12px 6px;
+            gap: 6px;
+            height: 34px;
+            background: var(--editor, #242424);
+            border-radius: 16px 16px 0 0;
         }
 
         .tabs-gradient-wrapper {
@@ -305,7 +244,7 @@ content=r"""
             display: flex;
             align-items: center;
             gap: 7px;
-            height: 29px;
+            height: 30px;
             min-width: 0;
             max-width: 190px;
             padding: 0 7px 0 10px;
@@ -313,8 +252,8 @@ content=r"""
             flex: none;
             background-color: transparent;
             border: 1px solid transparent;
-            border-radius: 6px;
-            color: #9c9c9c;
+            border-radius: 10px;
+            color: var(--muted, #b6b6b6);
             font-size: 12px;
             font-weight: 500;
             white-space: nowrap;
@@ -324,14 +263,14 @@ content=r"""
         }
 
         .tab:hover {
-            background-color: #2b2b2b;
-            color: #d6d6d6;
+            background-color: var(--hover, #2b2b2b);
+            color: var(--text);
         }
 
         .tab.active {
-            background-color: #323232;
-            border-color: #464646;
-            color: #f2f2f2;
+            background-color: var(--active, #454545);
+            border-color: transparent;
+            color: var(--text, #f2f2f2);
             box-shadow: none;
         }
 
@@ -373,8 +312,8 @@ content=r"""
 
         .tab > svg.close-tab:hover {
             opacity: 1;
-            background-color: #464646;
-            color: #ffffff;
+            background-color: var(--hover, #464646);
+            color: var(--text);
         }
 
         .tab.unsaved::after {
@@ -385,7 +324,7 @@ content=r"""
             width: 6px;
             height: 6px;
             border-radius: 50%;
-            background: #cfcfcf;
+            background: var(--text, #cfcfcf);
             transform: translateY(-50%);
             pointer-events: none;
             transition: opacity 0.12s ease;
@@ -410,219 +349,127 @@ content=r"""
         .editor-container {
             flex: 1;
             min-height: 0;
-            width: 100%;
-            margin-top: 8px;
             overflow: hidden;
-            border-radius: 8px;
-            border: 1px solid #383838;
-            background-color: #292929;
-            box-shadow: 0 1px 0 rgba(255, 255, 255, 0.02), 0 8px 20px rgba(0, 0, 0, 0.14);
+            background: var(--editor, #242424);
+            border-radius: 0 0 16px 16px;
         }
 
-        #newTab {
-            width: 30px;
-            height: 30px;
-            padding: 7px;
-            box-sizing: border-box;
-            flex: none;
-            background-color: transparent;
-            border: 1px solid transparent;
-            border-radius: 6px;
-            color: #8f8f8f;
-            cursor: pointer;
-            transition: background-color 0.12s ease, color 0.12s ease;
-        }
-
-        #newTab:hover {
-            background-color: #2f2f2f;
-            color: #e8e8e8;
-        }
-
-        #newTab:active {
-            background-color: #383838;
+        .drag, .left-drag-bar, .top-navigation, .actions, .holder {
+            display: flex;
+            align-items: center;
+            user-select: none;
         }
 
         .drag {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
             position: absolute;
-            background-color: #303030;
-            width: 100%;
-            height: 30px;
-            border-bottom: 1px solid #454545;
-            user-select: none;
+            inset: 0 0 auto;
+            height: var(--header);
+            padding: 0 12px 0 18px;
+            justify-content: space-between;
             touch-action: none;
         }
 
-        .left-drag-bar {
+        .left-drag-bar { gap: 8px; }
+        .left-drag-bar h2 { font-size: 15px; letter-spacing: -.45px; margin: 0; }
+        #version_app { color: var(--muted, #b6b6b6); font-size: 11px; }
+        .top-island { position: absolute; left: 50%; transform: translateX(-50%); }
+        .top-navigation { background: var(--surface, #242424); padding: 4px; border-radius: 24px; gap: 3px; }
+        .window-controls {
             display: flex;
             align-items: center;
-            gap: 8px;
-            font-size: 8px;
-            padding-left: 12px;
-        }
-
-        .left-drag-bar > span {
-            font-size: 9px;
-        }
-        .top-island {
-            position: absolute;
-            top: 0;
-            left: 50%;
-            transform: translateX(-50%);
-            display: flex;
-            align-items: center;
-            height: 100%;
-            gap: 7px;
-            justify-content: center;
-            flex-grow: 0;
-        }
-        .top-navigation {
-            position: relative;
-            display: flex;
-            gap: 7px;
-            height: 100%;
+            gap: 3px;
+            padding: 3px;
             flex: none;
+            border-radius: 22px;
+            background: var(--surface, #242424);
         }
-
-        .icon-container {
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            border-radius: 6px;
-            padding: 5px;
-            width: 25px;
-            height: 100%;
-            box-sizing: border-box;
-            cursor: pointer;
-            overflow: visible;
-            white-space: nowrap;
-            position: relative;
-            transition: background-color 0.15s ease, color 0.15s ease;
-        }
-
-        .icon-container > img, .icon-container > svg {
-            width: 15px;
-            height: 15px;
-            flex: none;
-            opacity: 0.75;
-            transition: opacity 0.12s ease;
-        }
-
-        .icon-container:hover img, .icon-container:hover svg {
-            opacity: 1;
-        }
-
-        .top-navigation::after {
-            content: '';
-            position: absolute;
-            bottom: 0;
-            left: 0;
-            width: 25px;
-            height: 2px;
-            background-color: white;
-            pointer-events: none;
-            transform: translateX(0);
-            transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
-        }
-
-        .top-navigation:has(> .icon-container:nth-child(2).active)::after {
-            transform: translateX(32px);
-        }
-
-        .top-navigation:has(> .icon-container:nth-child(3).active)::after {
-            transform: translateX(64px);
-        }
-
-        .buttons {
-            display: flex;
-            align-items: center;
-            gap: 1px;
-            width: 80px;
-            height: 100%;
-            margin-left: auto;
-        }
-        
-        #close > img, #close > svg, #minimize > img, #minimize > svg {
-            width: 11px;
-            height: 11px;
-            margin: 0 5px;
-            background-color: transparent;
-            color: #b0b0b0;
+        .window-button {
+            display: grid;
+            place-items: center;
+            width: 32px;
+            height: 30px;
+            border-radius: 18px;
+            padding: 0;
             border: none;
+            color: var(--text, #e2e2e2);
+            background: transparent;
             cursor: pointer;
-            transition: color 0.15s ease;
+            transition: background-color .16s ease, color .16s ease;
+        }
+        .window-button svg { width: 16px; height: 16px; stroke-width: 2.2; }
+        .window-button:hover { background: var(--hover, #454545); }
+        #close:hover { background: var(--accent, #e2e2e2); color: var(--accentText, #242424); }
+        .window-button:focus-visible { outline: 2px solid var(--text, #e2e2e2); }
+        @media (prefers-reduced-motion: reduce) {
+            .window-button { transition: none; }
         }
 
-        #close, #minimize {
-            display: flex;
+        .capsule {
+            display: inline-flex;
+            align-items: center;
             justify-content: center;
-            align-items: center;
-            height: 100%;
-            width: 80px;
-        }
-
-        #close:hover, #minimize:hover {
-            background-color: #3a3a3a;
-        }
-
-        #close:hover > svg, #minimize:hover > svg {
-            color: #ffffff;
-        }
-
-        #attach > img, #attach > svg {
-            width: 20px;
-            height: 20px;
-        }
-
-        .status-holder {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 4px;
-        }
-
-        .action-buttons > div {
+            flex: none;
+            height: 32px;
+            padding: 0 11px;
+            color: var(--text, #e2e2e2);
+            font: 600 12px Inter, system-ui, sans-serif;
+            background: transparent;
+            border: none;
+            border-radius: 18px;
             cursor: pointer;
-        }   
-
-        .status-holder > div:first-child, .action-buttons > div {
-            background-color: #303030;
-            border-radius: 6px;
-            padding: 10px;
-            width: 20px;
-            height: 20px;
-            box-shadow: inset 0 1px 2px 0 rgba(255, 255, 255, 0.08);
+            transition: background-color .16s ease, color .16s ease;
         }
 
-        .status-holder > div:first-child:hover, .action-buttons > div:hover {
-            background-color: #363636;
+
+        .capsule svg { width: 17px; height: 17px; flex: none; }
+        .capsule:hover { background: var(--hover, #383838); }
+        .capsule.active, .capsule[aria-expanded="true"] { background: var(--active, #454545); }
+        .capsule:focus-visible {
+            outline: 2px solid var(--text, #e2e2e2);
+            outline-offset: 1px;
         }
 
-        .status-holder > div:first-child {
-            border-top-right-radius: 0;
-            border-bottom-right-radius: 0;
-            cursor: pointer;
+        /* Intrinsic label width keeps the transition independent of font metrics. */
+        .capsule > span {
+            display: grid;
+            grid-template-columns: 0fr;
+            opacity: 0;
+            transform: translateX(-4px);
+            transition: grid-template-columns .22s cubic-bezier(.2,.75,.25,1),
+                        opacity .16s ease, transform .22s ease;
         }
+        .capsule > span > span { overflow: hidden; white-space: nowrap; text-indent: 7px; }
+        .capsule:is(:hover, :focus-visible) > span {
+            grid-template-columns: 1fr;
+            opacity: 1;
+            transform: none;
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .capsule, .capsule > span { transition: none; }
+        }
+
+        #execute { background: var(--accent, #e2e2e2); color: var(--accentText, #242424); padding: 0 13px; }
+        #execute:hover { filter: brightness(1.12); }
+        .actions { flex: none; height: 50px; gap: 4px; padding: 0 4px 0 10px; }
+        .holder { margin-right: auto; gap: 9px; font-size: 12px; font-weight: 500; }
 
         .status {
             width: 9px;
             height: 9px;
             flex: none;
-            background-color: #ff4545;
+            background-color: var(--error, #ff4545);
             border-radius: 50%;
             transition: background-color 0.25s ease, box-shadow 0.25s ease;
         }
 
         .status.on {
-            background-color: #7dffa8;
-            box-shadow: 0 0 8px rgba(125, 255, 168, 0.65);
+            background-color: var(--success, #7dffa8);
+            box-shadow: 0 0 6px var(--success);
         }
 
         .status.busy {
-            background-color: #ffb84d;
-            box-shadow: 0 0 8px rgba(255, 184, 77, 0.65);
+            background-color: var(--warning, #ffb84d);
+            box-shadow: 0 0 6px var(--warning);
             animation: statusPulse 1s ease-in-out infinite;
         }
 
@@ -634,197 +481,131 @@ content=r"""
             white-space: nowrap;
         }
 
-        .holder {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            font-weight: 500;
-            padding: 12px;
-            background-color: #303030;
-            border-radius: 7px;
-            height: 16px;
-            border-top-left-radius: 0;
-            border-bottom-left-radius: 0;
-            box-shadow: inset 0 1px 2px 0 rgba(255, 255, 255, 0.08);
-        }
-
         .file-name-input {
             outline: none;
-            border: 1px solid #4a4a4a;
+            border: 1px solid var(--line, #4a4a4a);
             border-radius: 4px;
             padding: 2px 6px;
             width: 110px;
-            color: #f0f0f0;
-            background-color: #303030;
+            color: var(--text);
+            background-color: var(--shell, #303030);
             font-family: inherit;
             font-size: 12px;
             min-width: 0;
             flex: 1;
         }
 
+        .notification, .file-context-menu, .file-confirm-dialog {
+            box-sizing: border-box;
+            background: var(--popup);
+            border: 1px solid var(--line);
+            color: var(--text);
+            box-shadow: 0 8px 26px #0004;
+            font: 500 12px/1.5 Inter, system-ui, sans-serif;
+        }
         .notification {
             position: fixed;
             z-index: 999999;
             left: 50%;
             bottom: 16px;
-            box-sizing: border-box;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 8px 18px 8px 9px;
+            border-radius: 22px;
             width: max-content;
-            max-width: min(440px, calc(100vw - 32px));
-            padding: 9px 12px;
-            background-color: #2d2d2d;
-            border: 1px solid #3e3e3e;
-            border-radius: 6px;
-            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
-            color: #d8d8d8;
-            font-size: 12px;
-            font-weight: 400;
-            line-height: 1.5;
-            text-align: left;
+            max-width: min(460px, calc(100vw - 32px));
             pointer-events: none;
-            opacity: 0;
-            transform: translate(-50%, 4px);
-            will-change: transform, opacity;
+            transform: translateX(-50%);
         }
-
+        .notice-symbol, .file-confirm-body > svg {
+            display: grid;
+            place-items: center;
+            background: var(--button);
+            border-radius: 50%;
+            width: 26px;
+            height: 26px;
+            flex: none;
+        }
+        .success .notice-symbol { color: var(--success); }
+        .warning .notice-symbol { color: var(--warning); }
+        .error .notice-symbol, .context-item.danger { color: var(--error); }
         .file-context-menu {
             position: fixed;
             z-index: 1000000;
-            min-width: 190px;
+            min-width: 212px;
             max-width: calc(100vw - 16px);
             max-height: calc(100vh - 16px);
             overflow-y: auto;
-            padding: 4px;
-            box-sizing: border-box;
-            border: 1px solid #414141;
-            border-radius: 6px;
-            background-color: #292929;
-            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+            padding: 6px;
+            border-radius: 19px;
         }
-
         .context-item {
             display: flex;
             align-items: center;
-            justify-content: space-between;
-            gap: 24px;
+            gap: 10px;
             width: 100%;
-            padding: 7px 9px;
+            padding: 7px 11px;
             border: 0;
-            border-radius: 3px;
+            border-radius: 18px;
             background: transparent;
-            color: #d6d6d6;
-            font: 12px "Inter", sans-serif;
-            text-align: left;
+            color: inherit;
+            font: inherit;
             white-space: nowrap;
             cursor: pointer;
         }
-
+        .context-item svg, .notice-symbol svg { width: 16px; height: 16px; }
         .context-item:hover:not(:disabled), .context-item:focus-visible {
-            background-color: #3a3a3a;
+            background: var(--hover);
             outline: none;
         }
-
-        .context-item:disabled {
-            color: #727272;
-            cursor: default;
-        }
-
-        .context-item.danger {
-            color: #e38a8a;
-        }
-
-        .context-shortcut {
-            color: #909090;
-            font-size: 11px;
-        }
-
-        .context-separator {
-            height: 1px;
-            margin: 4px 5px;
-            background-color: #3b3b3b;
-        }
-
+        .context-item:disabled { opacity: .5; cursor: default; }
+        .context-shortcut { margin-left: auto; padding-left: 18px; color: var(--muted); font-size: 11px; }
+        .context-separator { height: 1px; margin: 5px 10px; background: var(--line); }
         .file-confirm-dialog {
-            width: 350px;
+            width: 384px;
             max-width: calc(100vw - 32px);
             max-height: calc(100vh - 32px);
-            box-sizing: border-box;
             overflow: auto;
-            padding: 0;
-            border: 1px solid #454545;
-            border-radius: 8px;
-            background-color: #2c2c2c;
-            color: #e2e2e2;
-            font: 12px "Inter", sans-serif;
-            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+            padding: 22px;
+            border-radius: 22px;
         }
-
-        .file-confirm-dialog::backdrop {
-            background: rgba(0, 0, 0, 0.4);
-        }
-
-        .file-confirm-body {
-            padding: 18px 20px;
-        }
-
-        .file-confirm-title {
-            margin: 0 0 8px;
-            font-size: 13px;
-            font-weight: 600;
-            overflow-wrap: anywhere;
-        }
-
-        .file-confirm-description {
-            margin: 0;
-            color: #a8a8a8;
-            line-height: 1.5;
-        }
-
-        .file-confirm-actions {
-            display: flex;
-            justify-content: flex-end;
-            gap: 8px;
-            padding: 12px 20px;
-            border-top: 1px solid #3a3a3a;
-        }
-
+        .file-confirm-dialog::backdrop { background: #0008; }
+        .file-confirm-body > svg { padding: 9px; width: 21px; height: 21px; }
+        .file-confirm-title { margin: 14px 0 6px; font-size: 17px; overflow-wrap: anywhere; }
+        .file-confirm-description { margin: 0; color: var(--muted); overflow-wrap: anywhere; }
+        .file-confirm-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-top: 22px; }
         .file-confirm-actions button {
-            padding: 7px 12px;
-            border: 1px solid #494949;
-            border-radius: 4px;
-            background: #353535;
-            color: #e2e2e2;
+            padding: 8px 15px;
+            border: none;
+            border-radius: 22px;
+            background: var(--button);
+            color: var(--text);
             font: inherit;
             cursor: pointer;
         }
-
-        .file-confirm-actions button:hover {
-            background: #414141;
+        .file-confirm-actions button:hover { background: var(--hover); }
+        .file-confirm-actions button:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+        .file-confirm-actions :is(.file-confirm-delete,.file-confirm-overwrite) {
+            background: var(--error);
+            color: var(--accentText, #242424);
         }
-
-        .file-confirm-actions button:focus-visible {
-            outline: 1px solid #aaa;
-            outline-offset: 2px;
+        .file-confirm-actions :is(.file-confirm-save,.file-confirm-unique) {
+            background: var(--accent);
+            color: var(--accentText);
         }
-
-        .file-confirm-actions .file-confirm-delete, .file-confirm-actions .file-confirm-overwrite {
-            border-color: #a64a4a;
-            background: #903b3b;
-            color: #fff;
+        .file-confirm-actions button:not(.file-confirm-cancel):hover { filter: brightness(1.12); }
+        body .monaco-menu-container > .monaco-scrollable-element,
+        body .monaco-menu .monaco-action-bar.vertical, body .monaco-editor .suggest-widget,
+        body .monaco-editor .monaco-hover, body .monaco-editor .find-widget,
+        body .monaco-editor .quick-input-widget, body .monaco-quick-input-widget {
+            border-radius: 15px;
+            overflow: hidden;
         }
-
-        .file-confirm-actions .file-confirm-delete:hover, .file-confirm-actions .file-confirm-overwrite:hover {
-            background: #a34444;
-        }
-
-        .file-confirm-actions .file-confirm-save, .file-confirm-actions .file-confirm-unique {
-            border-color: #d6d6d6;
-            background: #d6d6d6;
-            color: #202020;
-        }
-
-        .file-confirm-actions .file-confirm-save:hover, .file-confirm-actions .file-confirm-unique:hover {
-            background: #ededed;
-        }
+        body .monaco-menu .monaco-action-bar.vertical .action-menu-item,
+        body .monaco-editor .suggest-widget .monaco-list-row { border-radius: 14px; }
+        body .monaco-menu .monaco-action-bar.vertical .action-menu-item:not(.separator) { padding: 3px 8px; }
+        body .monaco-menu .monaco-action-bar.vertical .action-label { font-size: 12px; }
 
         .notification-message {
             color: inherit;
@@ -878,7 +659,7 @@ content=r"""
 
         .main-background, .settings-background, .hub-background {
             position: absolute;
-            inset: 30px 0 0;
+            inset: var(--header) 12px 0;
             contain: layout;
         }
 
@@ -897,115 +678,168 @@ content=r"""
 
         .settings-background {
             display: flex;
-            background-color: #242424;
+            background-color: var(--surface, #242424);
             -webkit-font-smoothing: antialiased;
             -moz-osx-font-smoothing: grayscale; 
         }
         
         .settings-page {
-            width: 100%;
-            max-width: 760px;
-            height: 100%;
-            margin: 0 auto;
             box-sizing: border-box;
-            padding: 20px 24px 28px;
-            overflow-x: hidden;
-            overflow-y: auto;
+            display: grid;
+            grid-template-columns: 184px minmax(0,1fr);
+            grid-template-rows: minmax(0,1fr);
+            gap: 20px;
+            width: 100%;
+            max-width: 1120px;
+            margin: 0 auto;
+            padding: 20px;
         }
-
-        .settings-page-header {
+        .settings-rail { display: flex; flex-direction: column; gap: 20px; }
+        .settings-rail .page-title { margin: 8px 12px; }
+        .settings-rail nav { display: grid; gap: 5px; }
+        .settings-rail nav button, .theme-tools button {
             display: flex;
             align-items: center;
+            justify-content: flex-start;
+            gap: 9px;
+            background: transparent;
+            color: var(--text);
+            border: 0;
+            padding: 11px 14px;
+            border-radius: 22px;
+            cursor: pointer;
+            font: 600 13px Inter, system-ui, sans-serif;
+        }
+        .settings-rail svg { width: 17px; height: 17px; }
+        .settings-rail nav button:hover, .theme-tools button:hover { background: var(--hover); }
+        .settings-rail nav button[aria-pressed=true] { background: var(--active); }
+        .settings-rail #resetEditorSettings[hidden] { display: none; }
+        .settings-rail #resetEditorSettings { margin-top: auto; justify-content: center; }
+        .settings-page small {
+            font-size: 10px;
+            font-weight: 600;
+            padding: 3px 8px;
+            border-radius: 14px;
+            background: var(--accent);
+            color: var(--accentText);
+        }
+        .settings-rail small { margin-left: auto; }
+        .settings-page .settings-section { overflow: auto; padding: 10px 20px; }
+        .settings-page .settings-section-title { font-size: 16px; margin: 10px 0; }
+        .settings-page .setting-option { padding: clamp(10px, calc(5vh - 12px), 18px) 0; }
+        .settings-page .settings-description { font-size: 12px; }
+        #themePanel:not([hidden]) { display: flex; flex-direction: column; gap: 10px; }
+        .theme-tools, .theme-preview, .hub-toolbar { display: flex; align-items: center; gap: 8px; }
+        #themePanel .settings-section-title { margin-right: auto; }
+        .theme-tools button { font-size: 12px; padding: 8px 12px; background: var(--button); }
+        .theme-tools button:disabled { opacity: .5; cursor: default; }
+        /* Keep a recovery action legible even with matching foreground and background. */
+        #themeUndo:focus-visible, #themeUndo:hover { color: #242424; background: #e2e2e2; }
+        #themeSave, .theme-preview strong { background: var(--accent); color: var(--accentText); }
+        #themeSave:hover:not(:disabled) { filter: brightness(1.1); }
+        .theme-preview {
+            background: var(--editor);
+            padding: 12px 16px;
+            color: var(--code);
+            border-radius: 14px;
+            font: 13px/1.65 monospace;
             justify-content: space-between;
-            margin-bottom: 20px;
         }
-
-        .settings-page-title {
-            margin: 0;
-            color: #eeeeee;
-            font-size: 17px;
-            font-weight: 600;
+        .theme-preview strong { border-radius: 18px; font: 600 12px system-ui; padding: 7px 14px; }
+        .theme-preview span { color: var(--numbers); margin-right: 10px; }
+        .theme-preview b { color: var(--keyword); }
+        .theme-preview i { color: var(--string); font-style: normal; }
+        .theme-preview em { color: var(--functionName); font-style: normal; }
+        .theme-preview u { color: var(--comment); text-decoration: none; }
+        #themeFields { overflow: auto; padding: 0 6px 10px 0; }
+        #themeFields::-webkit-scrollbar-thumb { background: var(--muted); }
+        #themeFields h4 { margin: 10px 0; font-size: 13px; }
+        .swatches { display: grid; grid-template-columns: repeat(auto-fit,minmax(216px,1fr)); gap: 6px; }
+        .swatch {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            border-radius: 16px;
+            background: var(--surface);
+            padding: 6px 10px;
+            font-size: 12px;
         }
-
-        .settings-section {
-            margin-bottom: 20px;
-        }
-
-        .settings-section-title {
-            margin: 0 0 8px 2px;
-            color: #9d9d9d;
-            font-size: 11px;
-            font-weight: 600;
-            letter-spacing: 0.05em;
-            text-transform: uppercase;
-        }
-
-        .settings-card {
+        .swatch input[type=color] {
+            cursor: pointer;
+            width: 24px;
+            height: 24px;
+            border: 1px solid var(--line);
+            padding: 0;
+            border-radius: 50%;
             overflow: hidden;
-            border: 1px solid #383838;
-            border-radius: 8px;
-            background-color: #2b2b2b;
+            background: transparent;
         }
-
+        .swatch input::-webkit-color-swatch-wrapper { padding: 0; }
+        .swatch input::-webkit-color-swatch { border: none; border-radius: 50%; }
+        .swatch input[type=text] {
+            border: none;
+            margin-left: auto;
+            background: transparent;
+            color: var(--muted);
+            font: 12px monospace;
+            width: 7.5ch;
+        }
+        .swatch input[aria-invalid=true] { outline: 1px solid var(--error); }
+        .page-title {
+            flex: none;
+            margin: 0 8px 0 2px;
+            font-size: 19px;
+            letter-spacing: -.5px;
+            font-weight: 600;
+        }
+        .settings-section {
+            padding: 6px 16px;
+            border-radius: 16px;
+            background: var(--card, #2b2b2b);
+        }
+        .settings-section-title, .settings-option-button-1, .hub-query {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .settings-section-title { margin: 10px 0 6px; font-size: 14px; font-weight: 600; }
+        .settings-section-title svg, .hub-query svg, .settings-option-button-1 svg {
+            width: 16px;
+            height: 16px;
+            flex: none;
+        }
         .setting-option {
             display: flex;
             align-items: center;
             justify-content: space-between;
-            gap: 20px;
-            padding: 13px 15px;
-            border-bottom: 1px solid #353535;
+            gap: 8px;
+            padding: 12px 0;
         }
-
-        .setting-option:last-child {
-            border-bottom: 0;
-        }
-
-        .setting-option-info {
-            display: flex;
-            flex-direction: column;
-            gap: 4px;
-            min-width: 0;
-        }
-
-        .settings-title {
-            color: #e4e4e4;
-            font-size: 13px;
-            font-weight: 500;
-            line-height: 1.3;
-        }
-
-        .settings-description {
-            color: #969696;
-            font-size: 11px;
-            font-weight: 400;
-            line-height: 1.4;
-        }
-
-        .settings-option-button-1 {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            flex: none;
-            height: 28px;
-            padding: 0 12px;
-            border: 1px solid #4c4c4c;
-            border-radius: 5px;
-            background-color: #383838;
-            color: #e2e2e2;
-            font-family: inherit;
-            font-size: 11px;
-            font-weight: 500;
+        .setting-option + .setting-option { border-top: 1px solid var(--line, #383838); }
+        .settings-option-info { display: grid; gap: 3px; }
+        .settings-title { font-size: 13px; font-weight: 600; }
+        .settings-description { font-size: 11px; color: var(--muted, #b6b6b6); line-height: 1.4; }
+        .settings-option-button-1, .hub-action-btn, .hub-card-btn, .hub-page-btn, .ui-dropdown-trigger {
+            border: none;
+            border-radius: 20px;
+            padding: 0 14px;
+            background: var(--button, #383838);
+            color: var(--text, #e2e2e2);
+            font: 600 12px Inter, system-ui, sans-serif;
+            height: 34px;
             cursor: pointer;
-            transition: background-color 0.12s ease, border-color 0.12s ease;
+            transition: background-color .16s ease, color .16s ease;
         }
-
-        .settings-option-button-1:hover {
-            background-color: #454545;
-            border-color: #626262;
+        .settings-option-button-1:hover, .ui-dropdown-trigger:hover, .hub-action-btn:hover:not(:disabled), .hub-page-btn:hover:not(:disabled):not(.active) {
+            background: var(--hover, #454545);
         }
-
-        .settings-option-button-1:active {
-            background-color: #313131;
+        .settings-page :focus-visible, .hub-background button:focus-visible {
+            outline: 2px solid var(--text, #e2e2e2);
+            outline-offset: 1px;
+        }
+        @media (max-height: 505px) {
+            .settings-page { padding: 14px; gap: 12px; }
+            .setting-option { padding: 8px 0; }
         }
 
         .settings-option-button-2 {
@@ -1014,9 +848,9 @@ content=r"""
             width: 34px;
             height: 20px;
             padding: 0;
-            border: 1px solid #595959;
+            border: 1px solid var(--line, #595959);
             border-radius: 999px;
-            background-color: #3d3d3d;
+            background-color: var(--active, #3d3d3d);
             cursor: pointer;
             transition: background-color 0.15s ease, border-color 0.15s ease;
         }
@@ -1029,28 +863,17 @@ content=r"""
             width: 14px;
             height: 14px;
             border-radius: 50%;
-            background-color: #bdbdbd;
+            background-color: var(--muted, #bdbdbd);
             transition: transform 0.15s ease, background-color 0.15s ease;
         }
 
         .settings-option-button-2:hover {
-            border-color: #727272;
+            border-color: var(--line, #727272);
         }
 
-        .settings-option-button-2.on {
-            background-color: #3f9162;
-            border-color: #50a974;
-        }
-
-        .settings-option-button-2.on:hover {
-            background-color: #48a16d;
-            border-color: #5db886;
-        }
-
-        .settings-option-button-2.on::after {
-            background-color: #ffffff;
-            transform: translateX(14px);
-        }
+        .settings-option-button-2.on { background: var(--accent); border-color: var(--accent); }
+        .settings-option-button-2.on:hover { filter: brightness(1.12); }
+        .settings-option-button-2.on::after { background: var(--accentText, #242424); transform: translateX(14px); }
 
         .settings-option-slider {
             display: flex;
@@ -1062,10 +885,10 @@ content=r"""
         .settings-option-button-3 {
             -webkit-appearance: none;
             appearance: none;
-            width: 120px;
+            width: clamp(88px, 12vw, 140px);
             height: 4px;
             border-radius: 4px;
-            background: #464646;
+            background: var(--line);
             outline: none;
             cursor: pointer;
         }
@@ -1076,18 +899,20 @@ content=r"""
             width: 12px;
             height: 12px;
             border-radius: 50%;
-            background: #d2d2d2;
+            background: var(--accent, #d2d2d2);
             cursor: pointer;
             transition: background-color 0.12s ease;
         }
 
         .settings-option-button-3::-webkit-slider-thumb:hover {
-            background: #ffffff;
+            filter: brightness(1.12);
         }
 
         .slider-value {
-            min-width: 30px;
-            color: #d8d8d8;
+            background: var(--button, #383838);
+            padding: 5px 8px;
+            border-radius: 14px;
+            color: var(--text, #e2e2e2);
             font-size: 11px;
             font-weight: 500;
             font-variant-numeric: tabular-nums;
@@ -1100,16 +925,30 @@ content=r"""
             gap: 10px;
             box-sizing: border-box;
             padding: 14px 16px 12px;
-            background-color: #242424;
+            background-color: var(--surface, #242424);
         }
 
-        .hub-toolbar {
-            display: flex;
-            align-items: center;
-            flex: none;
-            flex-wrap: wrap;
-            gap: 8px;
+        .hub-toolbar { flex: none; }
+        .hub-query {
+            flex: 1;
+            min-width: 0;
+            height: 34px;
+            padding: 0 14px;
+            color: var(--muted, #b6b6b6);
+            border-radius: 20px;
+            background: var(--button, #303030);
         }
+        .hub-query:focus-within { outline: 1px solid var(--muted, #b6b6b6); }
+        .hub-search {
+            flex: 1;
+            min-width: 0;
+            background: transparent;
+            color: var(--text, #e2e2e2);
+            border: none;
+            outline: none;
+            font: 12px Inter, system-ui, sans-serif;
+        }
+        .hub-search::placeholder { color: var(--muted, #b6b6b6); }
 
         .ui-dropdown {
             position: relative;
@@ -1125,37 +964,8 @@ content=r"""
             width: auto;
         }
 
-        .ui-dropdown-trigger {
-            display: flex;
-            align-items: center;
-            justify-content: flex-start;
-            gap: 5px;
-            width: auto;
-            height: 31px;
-            padding: 0 10px;
-            box-sizing: border-box;
-            border: 1px solid #3d3d3d;
-            border-radius: 6px;
-            background-color: #2b2b2b;
-            color: #e6e6e6;
-            font-family: inherit;
-            font-size: 12px;
-            font-weight: 500;
-            cursor: pointer;
-            outline: none;
-            transition: background-color 0.12s ease, border-color 0.12s ease;
-        }
-
-        .ui-dropdown-trigger:hover {
-            background-color: #323232;
-            border-color: #525252;
-        }
-
-        .ui-dropdown.open .ui-dropdown-trigger,
-        .ui-dropdown-trigger:focus-visible {
-            background-color: #323232;
-            border-color: #6a6a6a;
-        }
+        .ui-dropdown-trigger { display: flex; align-items: center; gap: 10px; }
+        .ui-dropdown.open .ui-dropdown-trigger { background: var(--active, #454545); }
 
         .ui-dropdown-label {
             overflow: hidden;
@@ -1168,14 +978,14 @@ content=r"""
             width: 12px;
             height: 13px;
             flex: none;
-            color: #b5b5b5;
+            color: var(--muted);
             transform: rotate(0deg);
             transform-origin: center;
             transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1), color 0.12s ease;
         }
 
         .ui-dropdown.open .ui-dropdown-chevron {
-            color: #ffffff;
+            color: var(--text);
             transform: rotate(90deg);
         }
 
@@ -1192,9 +1002,9 @@ content=r"""
             padding: 4px;
             box-sizing: border-box;
             overflow-y: auto;
-            border: 1px solid #434343;
-            border-radius: 7px;
-            background-color: #2b2b2b;
+            border: 1px solid var(--line, #434343);
+            border-radius: 14px;
+            background-color: var(--popup, #2b2b2b);
             box-shadow: 0 4px 12px rgba(0, 0, 0, 0.24);
             opacity: 0;
             visibility: hidden;
@@ -1224,9 +1034,9 @@ content=r"""
             width: 100%;
             padding: 7px 10px;
             border: 0;
-            border-radius: 4px;
+            border-radius: 12px;
             background: transparent;
-            color: #cfcfcf;
+            color: var(--text, #cfcfcf);
             font-family: inherit;
             font-size: 12px;
             text-align: left;
@@ -1236,68 +1046,18 @@ content=r"""
         }
 
         .ui-dropdown-option.selected {
-            background-color: #404040;
-            color: #ffffff;
+            background-color: var(--active);
+            color: var(--text);
             font-weight: 500;
         }
 
         .ui-dropdown-option:hover,
         .ui-dropdown-option.highlighted {
-            background-color: #383838;
-            color: #ffffff;
+            background-color: var(--hover, #383838);
+            color: var(--text);
         }
 
-        .hub-search {
-            flex: 1;
-            min-width: 140px;
-            height: 31px;
-            padding: 0 11px;
-            box-sizing: border-box;
-            border: 1px solid #3d3d3d;
-            border-radius: 6px;
-            background-color: #2b2b2b;
-            color: #e8e8e8;
-            font-family: inherit;
-            font-size: 12px;
-            outline: none;
-        }
-
-        .hub-search::placeholder {
-            color: #7d7d7d;
-        }
-
-        .hub-search:focus {
-            border-color: #5c5c5c;
-        }
-
-        .hub-action-btn {
-            height: 31px;
-            flex: none;
-            padding: 0 12px;
-            border: 1px solid #474747;
-            border-radius: 6px;
-            background-color: #383838;
-            color: #e6e6e6;
-            font-family: inherit;
-            font-size: 12px;
-            font-weight: 500;
-            cursor: pointer;
-            transition: background-color 0.12s ease, border-color 0.12s ease;
-        }
-
-        .hub-action-btn:hover:not(:disabled) {
-            background-color: #464646;
-            border-color: #5e5e5e;
-        }
-
-        .hub-action-btn:disabled {
-            opacity: 0.55;
-            cursor: default;
-        }
-
-        .hub-action-btn[hidden] {
-            display: none;
-        }
+        .hub-background button:disabled { opacity: .5; cursor: default; }
 
         .hub-grid.loading {
             opacity: 0.55;
@@ -1308,7 +1068,7 @@ content=r"""
             transition: opacity 0.12s ease;
             display: grid;
             grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
-            grid-auto-rows: 296px;
+            grid-auto-rows: clamp(252px, calc(100vh - 180px), 300px);
             align-content: start;
             flex: 1;
             min-height: 0;
@@ -1325,8 +1085,8 @@ content=r"""
             align-items: center;
             justify-content: center;
             gap: 10px;
-            padding: 42px 20px;
-            color: #8f8f8f;
+            padding: 0 20px;
+            color: var(--muted, #b6b6b6);
             font-size: 12px;
             text-align: center;
         }
@@ -1334,26 +1094,20 @@ content=r"""
         .hub-card {
             display: flex;
             flex-direction: column;
-            height: 100%;
             min-width: 0;
-            overflow: hidden;
-            border: 1px solid #383838;
-            border-radius: 8px;
-            background-color: #2b2b2b;
-            transition: border-color 0.12s ease;
+            padding: 7px;
+            border-radius: 16px;
+            background: var(--card, #303030);
+            transition: background-color .16s ease;
         }
-
-        .hub-card:hover {
-            border-color: #4d4d4d;
-        }
-
+        .hub-card:hover { background: var(--hover, #353535); }
         .hub-card-media {
             position: relative;
-            width: 100%;
-            height: 124px;
-            flex: none;
+            flex: 1;
+            min-height: 0;
             overflow: hidden;
-            background-color: #232323;
+            border-radius: 11px;
+            background: var(--surface, #242424);
         }
 
         .hub-card-media img {
@@ -1371,7 +1125,7 @@ content=r"""
             display: flex;
             align-items: center;
             justify-content: center;
-            color: #525252;
+            color: var(--muted, #969696);
         }
 
         .hub-card-fallback svg {
@@ -1381,11 +1135,10 @@ content=r"""
 
         .hub-card-body {
             display: flex;
-            flex: 1;
-            min-height: 0;
             flex-direction: column;
-            gap: 6px;
-            padding: 10px 12px 11px;
+            height: 144px;
+            padding: 10px 5px 5px;
+            gap: 7px;
         }
 
         .hub-card-title {
@@ -1393,8 +1146,8 @@ content=r"""
             height: 32px;
             flex: none;
             overflow: hidden;
-            color: #eaeaea;
-            font-size: 12px;
+            color: var(--text, #eaeaea);
+            font-size: 13px;
             font-weight: 600;
             line-height: 16px;
             overflow-wrap: anywhere;
@@ -1412,13 +1165,13 @@ content=r"""
         }
 
         .hub-tag {
-            flex: none;
-            max-width: 46%;
+            min-width: 0;
+            max-width: 50%;
             padding: 2px 6px;
             overflow: hidden;
-            border-radius: 4px;
-            background-color: #363636;
-            color: #bdbdbd;
+            border-radius: 12px;
+            background-color: var(--active, #454545);
+            color: var(--muted, #bdbdbd);
             font-size: 10px;
             line-height: 1.3;
             text-overflow: ellipsis;
@@ -1432,15 +1185,15 @@ content=r"""
 
         .hub-card-desc {
             display: -webkit-box;
-            height: 48px;
+            height: 32px;
             flex: none;
             overflow: hidden;
-            color: #9d9d9d;
+            color: var(--muted, #b6b6b6);
             font-size: 11px;
             line-height: 16px;
             overflow-wrap: anywhere;
             -webkit-box-orient: vertical;
-            -webkit-line-clamp: 3;
+            -webkit-line-clamp: 2;
         }
 
         .hub-card-actions {
@@ -1451,40 +1204,10 @@ content=r"""
             padding-top: 0;
         }
 
-        .hub-card-btn {
-            flex: 1;
-            height: 28px;
-            border: 1px solid #4a4a4a;
-            border-radius: 5px;
-            background-color: #383838;
-            color: #e2e2e2;
-            font-family: inherit;
-            font-size: 11px;
-            font-weight: 500;
-            cursor: pointer;
-            transition: background-color 0.12s ease, border-color 0.12s ease;
-        }
-
-        .hub-card-btn:hover:not(:disabled) {
-            background-color: #474747;
-            border-color: #626262;
-        }
-
-        .hub-card-btn.primary {
-            background-color: #464646;
-            border-color: #5f5f5f;
-            color: #ffffff;
-        }
-
-        .hub-card-btn.primary:hover:not(:disabled) {
-            background-color: #545454;
-            border-color: #7a7a7a;
-        }
-
-        .hub-card-btn:disabled {
-            opacity: 0.55;
-            cursor: default;
-        }
+        .hub-card-btn { flex: 1; height: 30px; padding: 0 6px; background: var(--button); }
+        .hub-card-btn:hover:not(:disabled) { background: var(--hover, #545454); }
+        .hub-card-btn.primary, .hub-page-btn.active { background: var(--accent, #e2e2e2); color: var(--accentText, #242424); }
+        .hub-card-btn.primary:hover:not(:disabled) { filter: brightness(1.12); }
 
         .hub-pagination {
             display: flex;
@@ -1505,38 +1228,8 @@ content=r"""
             gap: 4px;
         }
 
-        .hub-page-btn {
-            height: 28px;
-            min-width: 28px;
-            padding: 0 8px;
-            border: 1px solid #3d3d3d;
-            border-radius: 5px;
-            background-color: #2b2b2b;
-            color: #cfcfcf;
-            font-family: inherit;
-            font-size: 11px;
-            font-weight: 500;
-            cursor: pointer;
-            transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
-        }
-
-        .hub-page-btn:hover:not(:disabled):not(.active) {
-            background-color: #383838;
-            border-color: #565656;
-        }
-
-        .hub-page-btn.active {
-            background-color: #404040;
-            border-color: #6a6a6a;
-            color: #ffffff;
-            font-weight: 600;
-        }
-
-        .hub-page-btn:disabled {
-            opacity: 0.45;
-            cursor: default;
-        }
-
+        .hub-page-btn { min-width: 28px; height: 28px; padding: 0 8px; background: transparent; }
+        .hub-page-nav { padding: 0 14px; background: var(--button, #383838); }
         .hub-page-ellipsis {
             padding: 0 2px;
             color: #7c7c7c;
@@ -1567,15 +1260,178 @@ content=r"""
         #top-handle { width: 100%; top: 0; left: 50%; transform: translateX(-50%); cursor: n-resize; }
         #bottom-handle { width: 100%; bottom: 0; left: 50%; transform: translateX(-50%); cursor: s-resize; }
         
-        .seperator {
-            background-color: rgb(138, 138, 138);
-            width: 5px;
+        .settings-background, .hub-background {
+            bottom: 12px;
+            border-radius: 16px;
+            overflow: hidden;
+        }
+        #themePanel { padding: 10px 16px 14px; }
+        #themePanel .theme-tools h3 { margin: 0 auto 0 0; }
+        #themePanel [hidden] { display: none; }
+        .theme-tabs, .image-actions, .theme-footer, .library-row {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .theme-tabs, .theme-footer, .theme-tools, .theme-preview { flex: none; }
+        #themePanel :is(.theme-tabs,.image-actions,.theme-footer,.library-row) button,
+        #presetList button, #themeName {
+            min-width: 0;
+            border: 0;
+            padding: 8px 12px;
+            border-radius: 20px;
+            color: var(--text);
+            background: var(--button);
+            font: 600 12px Inter, system-ui, sans-serif;
+            cursor: pointer;
+        }
+        #themePanel .theme-tabs button { background: transparent; padding: 7px 10px; }
+        #themePanel .theme-tabs button[aria-pressed=true] { background: var(--active); }
+        #themePanel :is(.theme-tabs,.image-actions,.theme-footer,.library-row,#presetList) button:hover:not(:disabled) {
+            background: var(--hover);
+        }
+        #themePanel button:disabled { opacity: .5; cursor: default; }
+        #themeImport { margin-left: auto; }
+        #themePanel .theme-tabs :is(#themeImport,#themeExport) { background: var(--surface); }
+        #themePanel .theme-tabs :is(#themeImport,#themeExport):hover { background: var(--hover); }
+        #themeName { flex: 1; cursor: text; background: var(--surface); padding-left: 15px; }
+        #themeName::placeholder { color: var(--muted); }
+        #themePanel .theme-footer #themeCopy { padding-inline: 19px; }
+        .theme-scroll { flex: 1; overflow: auto; min-height: 0; padding: 0 5px 0 2px; }
+        .theme-scroll::-webkit-scrollbar-thumb { background: var(--muted); }
+        .theme-scroll h4 { font-size: 12px; margin: 6px 0 9px; }
+        #savedList, #themeImage { font-size: 12px; color: var(--muted); }
+        #presetList { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; margin-bottom: 14px; }
+        #presetList button, #themePanel .library-row button:first-child {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            background: var(--surface);
+            height: 42px;
+        }
+        #themePanel button[data-selected=true] {
+            box-shadow: inset 0 0 0 1px var(--accent);
+        }
+        #themePanel button[data-selected=true]::after {
+            content: '✓';
+            color: var(--accent);
+            margin-left: auto;
+        }
+        .preset-dots { display: flex; padding-left: 4px; }
+        .preset-dots i { width: 14px; height: 14px; border-radius: 50%; border: 1px solid var(--surface); margin-left: -4px; }
+        .library-row { margin: 4px 0; }
+        .library-row button:first-child { flex: 1; overflow-wrap: anywhere; text-align: left; }
+        .image-actions { gap: 12px; margin: 12px 0; }
+        #imageDim { accent-color: var(--accent); flex: 1; }
+        #dimValue { width: 5ch; }
+        #themePanel .theme-preview { padding: 7px 13px; }
+        .theme-preview, .editor-container { position: relative; isolation: isolate; }
+        .with-wallpaper .editor-container::before, .with-wallpaper .theme-preview::before {
+            content: "";
+            position: absolute;
+            inset: 0;
+            z-index: -1;
+            background: var(--wallpaper) center / cover no-repeat;
+            opacity: var(--image-opacity);
+            border-radius: inherit;
+            pointer-events: none;
+        }
+        .with-wallpaper .editor-container :is(.monaco-editor,.monaco-editor-background,.margin) {
+            background-color: transparent !important;
+        }
+        @media (max-height: 490px) {
+            #themePanel:not([hidden]) { gap: 6px; }
+            #presetList button { height: 36px; }
+        }
+        .startup {
+            position: fixed;
+            inset: 0;
+            z-index: 100;
+            display: grid;
+            place-content: center;
+            justify-items: center;
+            gap: 16px;
+            background: var(--shell, #303030);
+            font: 700 21px Inter, system-ui, sans-serif;
+            letter-spacing: -.7px;
+            user-select: none;
+            transition: opacity .22s ease;
+        }
+        .startup svg {
+            width: 49px;
+            height: 56px;
+            color: var(--accent, #e2e2e2);
+            animation: unfold .52s cubic-bezier(.2,.85,.28,1) both;
+        }
+        .startup-track {
+            width: 132px;
             height: 5px;
-            border-radius: 50%;
+            margin-top: 5px;
+            border-radius: 12px;
+            background: var(--active, #454545);
+            overflow: hidden;
+        }
+        .startup-track::after {
+            display: block;
+            content: "";
+            width: 40%;
+            height: 100%;
+            border-radius: inherit;
+            background: var(--accent, #e2e2e2);
+            animation: sweep .85s ease-in-out infinite alternate;
+        }
+        @keyframes unfold {
+            from { opacity: 0; transform: translateY(9px) scale(.78) rotate(-10deg); }
+            to { opacity: 1; transform: none; }
+        }
+        @keyframes sweep {
+            from { transform: translateX(0); }
+            to { transform: translateX(150%); }
+        }
+        .starting .window-controls { position: relative; z-index: 101; }
+        .starting .top-island, .starting .main-background { visibility: hidden; }
+        .startup.leaving { opacity: 0; pointer-events: none; }
+        @media (prefers-reduced-motion: reduce) {
+            .startup { transition: none; }
+            .startup svg, .startup-track::after { animation: none; }
+            .startup-track::after { width: 100%; }
         }
     </style>
+    <script>
+        const initialColors = /*saved-theme*/{};
+        for (const key of ['shell', 'text', 'accent', 'active', 'surface', 'muted']) {
+            if (initialColors[key]) document.documentElement.style.setProperty('--' + key, initialColors[key]);
+        }
+    </script>
 </head>
-<body>
+<body class="starting">
+    <div class="startup" role="status" aria-label="Loading BetterIncognito">
+        <svg viewBox="0 0 21 24" aria-hidden="true"><use href="#brandMark"/></svg>
+        BetterIncognito
+        <div class="startup-track" aria-hidden="true"></div>
+    </div>
+    <script>
+        // Install the fallback before the external editor loader can block or fail.
+        const finishStartup = (() => {
+            const splash = document.querySelector('.startup');
+            const motion = matchMedia('(prefers-reduced-motion: reduce)');
+            const started = performance.now();
+            let finishing = false;
+            function finish() {
+                if (finishing) return;
+                finishing = true;
+                clearTimeout(deadline);
+                const delay = motion.matches ? 0 : Math.max(0, 650 - (performance.now() - started));
+                setTimeout(() => {
+                    document.body.classList.remove('starting');
+                    splash.classList.add('leaving');
+                    setTimeout(() => splash.remove(), motion.matches ? 0 : 240);
+                }, delay);
+            }
+            const deadline = setTimeout(finish, 6000);
+            return finish;
+        })();
+    </script>
     <div id="top-left-handle" class="handle"></div>
     <div id="top-right-handle" class="handle"></div>
     <div id="bottom-left-handle" class="handle"></div>
@@ -1587,61 +1443,72 @@ content=r"""
     <div class="drag">
         <div class="left-drag-bar">
             
-            <h2>BETTER INCOGNITO</h2>
-            <div class="seperator"></div>
-            <span> v3</span>
+            <svg width="21" height="24" viewBox="0 0 21 24" aria-hidden="true">
+                <g id="brandMark">
+                    <path fill="#969696" d="M2 1h10a6 6 0 0 1 0 12H2z"/>
+                    <path fill="currentColor" d="M2 1l14 10a6.5 6.5 0 0 1-4 12H2l13-10L2 4z"/>
+                    <path fill="var(--muted, #b6b6b6)" d="M2 5l10 7-10 8z"/>
+                </g>
+            </svg>
+            <h2>BetterIncognito</h2>
+            <span id="version_app">v3</span>
         </div>
         <div class="top-island">
             <div class="top-navigation">
-            <div class="icon-container" title="Editor" aria-label="Editor"><svg draggable="false" id="editor" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m8 6-6 6 6 6"/><path d="m16 6 6 6-6 6"/></svg></div>
-            <div class="icon-container" title="Cloud Scripts" aria-label="Cloud Scripts"><svg draggable="false" id="cloudHub" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg></div>
-            <div class="icon-container" title="Settings" aria-label="Settings"><svg draggable="false" id="settings" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></div>
+            <button type="button" class="icon-container capsule" aria-label="Editor"><svg draggable="false" id="editor" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m8 6-6 6 6 6"/><path d="m16 6 6 6-6 6"/></svg><span><span>Editor</span></span></button>
+            <button type="button" class="icon-container capsule" aria-label="Cloud Scripts"><svg draggable="false" id="cloudHub" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg><span><span>Cloud Scripts</span></span></button>
+            <button type="button" class="icon-container capsule" aria-label="Settings"><svg draggable="false" id="settings" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg><span><span>Settings</span></span></button>
             </div>
         </div>
-        <div class="buttons">
-            <div id="minimize"><svg draggable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/></svg></div>
-            <div id="close"><svg draggable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"/></svg></div>
+        <div class="window-controls">
+            <button type="button" class="window-button" id="minimize" aria-label="Minimize" title="Minimize"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/></svg></button>
+            <button type="button" class="window-button" id="close" aria-label="Close" title="Close"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M6 18 18 6"/></svg></button>
         </div>
     </div>
     <div class="settings-background view-inactive" inert aria-hidden="true">
         <div class="settings-page">
-            <div class="settings-page-header">
-                <h2 class="settings-page-title">Settings</h2>
-                <button type="button" id="resetEditorSettings" class="settings-option-button-1">Reset to defaults</button>
+            <div class="settings-rail">
+                <h2 class="page-title">Settings</h2>
+                <nav aria-label="Settings sections">
+                    <button type="button" aria-controls="windowPanel" aria-pressed="true">Window</button>
+                    <button type="button" aria-controls="editorPanel" aria-pressed="false">Editor</button>
+                    <button type="button" aria-controls="themePanel" aria-pressed="false">Themes <small>Beta</small></button>
+                </nav>
+                <button type="button" id="resetEditorSettings" class="settings-option-button-1"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4v6h6M4 10a8 8 0 1 1 1 7"/></svg>Reset preferences</button>
             </div>
-            <section class="settings-section">
-                <h3 class="settings-section-title">Window</h3>
+            <section id="windowPanel" class="settings-section">
+                <h3 class="settings-section-title"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h18v16H3zM3 9h18M6 6.5h.1M9 6.5h.1"/></svg>Window</h3>
                 <div class="settings-card">
                     <div class="setting-option">
                         <div class="settings-option-info">
-                            <span class="settings-title">Top Most</span>
-                            <span class="settings-description">Keep the BetterIncognito V3 window above other applications.</span>
+                            <span class="settings-title">Always on top</span>
+                            <span class="settings-description">Keep this window above other apps.</span>
                         </div>
-                        <button type="button" class="settings-option-button-2" data-action="topMost" aria-label="Top Most"></button>
+                        <button type="button" class="settings-option-button-2" data-action="topMost" aria-label="Always on top"></button>
                     </div>
                     <div class="setting-option">
                         <div class="settings-option-info">
-                            <span class="settings-title">Lock Window Size</span>
-                            <span class="settings-description">Prevent resizing the window from its edges and corners.</span>
+                            <span class="settings-title">Lock window size</span>
+                            <span class="settings-description">Prevent resizing from the edges.</span>
                         </div>
                         <button type="button" class="settings-option-button-2" data-action="lockSize" aria-label="Lock Window Size"></button>
                     </div>
                     <div class="setting-option">
                         <div class="settings-option-info">
-                            <span class="settings-title">Reduce Animations</span>
-                            <span class="settings-description">Minimize interface transition and entrance animations.</span>
+                            <span class="settings-title">Reduce animations</span>
+                            <span class="settings-description">Limit motion in the interface.</span>
                         </div>
                         <button type="button" class="settings-option-button-2" data-action="reduceAnimations" aria-label="Reduce Animations"></button>
                     </div>
                 </div>
             </section>
-            <section class="settings-section">
-                <h3 class="settings-section-title">Editor</h3>
+            <section id="editorPanel" class="settings-section" hidden>
+                <h3 class="settings-section-title"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6l-6 6 6 6M16 6l6 6-6 6M14 4l-4 16"/></svg>Editor</h3>
                 <div class="settings-card">
                     <div class="setting-option">
                         <div class="settings-option-info">
-                            <span class="settings-title">Font Size</span>
-                            <span class="settings-description">Adjust the editor font size between 10px and 28px.</span>
+                            <span class="settings-title">Font size</span>
+                            <span class="settings-description">10 to 28 pixels</span>
                         </div>
                         <div class="settings-option-slider">
                             <input type="range" id="fontSizeSlider" class="settings-option-button-3" min="10" max="28" step="1" value="14" aria-label="Font Size">
@@ -1650,40 +1517,88 @@ content=r"""
                     </div>
                     <div class="setting-option">
                         <div class="settings-option-info">
-                            <span class="settings-title">Auto-Completion</span>
-                            <span class="settings-description">Show inline code suggestions as you type.</span>
+                            <span class="settings-title">Auto-completion</span>
+                            <span class="settings-description">Suggest code as you type.</span>
                         </div>
                         <button type="button" class="settings-option-button-2" data-setting="luaSuggestions" aria-label="Auto-Completion"></button>
                     </div>
                     <div class="setting-option">
                         <div class="settings-option-info">
                             <span class="settings-title">Minimap</span>
-                            <span class="settings-description">Show the code overview minimap on the right side.</span>
+                            <span class="settings-description">Show a preview beside your code.</span>
                         </div>
                         <button type="button" class="settings-option-button-2" data-setting="minimap" aria-label="Minimap"></button>
                     </div>
                     <div class="setting-option">
                         <div class="settings-option-info">
-                            <span class="settings-title">Smooth Cursor</span>
-                            <span class="settings-description">Animate cursor movement between positions.</span>
+                            <span class="settings-title">Smooth cursor</span>
+                            <span class="settings-description">Animate cursor movement.</span>
                         </div>
                         <button type="button" class="settings-option-button-2" data-setting="smoothCursor" aria-label="Smooth Cursor"></button>
                     </div>
                     <div class="setting-option">
                         <div class="settings-option-info">
-                            <span class="settings-title">Smooth Scroll</span>
-                            <span class="settings-description">Animate scrolling instead of scrolling instantly.</span>
+                            <span class="settings-title">Smooth scrolling</span>
+                            <span class="settings-description">Ease between scroll positions.</span>
                         </div>
-                        <button type="button" class="settings-option-button-2" data-setting="smoothScroll" aria-label="Smooth Scroll"></button>
+                        <button type="button" class="settings-option-button-2" data-setting="smoothScroll" aria-label="Smooth scrolling"></button>
                     </div>
                 </div>
+            </section>
+            <section class="settings-section" id="themePanel" hidden>
+                <div class="theme-tools">
+                    <h3 class="settings-section-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 22a10 10 0 1 1 10-10c0 7-10 0-8 6q2 4-2 4Z"/><circle cx="7" cy="10" r="1"/><circle cx="12" cy="7" r="1"/><circle cx="17" cy="10" r="1"/></svg>Themes <small>Beta</small></h3>
+                    <button id="themeUndo">Revert</button>
+                    <button id="themeSave">Apply</button>
+                </div>
+                <nav class="theme-tabs" aria-label="Theme tools">
+                    <button aria-controls="themeLibrary" aria-pressed="true">Library</button>
+                    <button aria-controls="themeFields" aria-pressed="false">Colors</button>
+                    <button aria-controls="themeImage" aria-pressed="false">Image</button>
+                    <button id="themeImport">Import JSON</button>
+                    <button id="themeExport">Export JSON</button>
+                </nav>
+                <div class="theme-preview" aria-label="Theme preview">
+                    <div><span>1</span> <b>local</b> name = <i>"Hello"</i><br><span>2</span> <em>print</em>(name) <u>-- Preview</u></div>
+                    <strong>Button</strong>
+                </div>
+                <div id="themeLibrary" class="theme-scroll">
+                    <h4>Presets</h4>
+                    <div id="presetList"></div>
+                    <h4>My themes</h4>
+                    <div id="savedList"></div>
+                </div>
+                <div id="themeFields" aria-label="Theme colors" hidden></div>
+                <div id="themeImage" class="theme-scroll" hidden>
+                    <div class="image-actions">
+                        <button id="chooseImage">Choose image</button>
+                        <button id="removeImage">Remove</button>
+                        <span>PNG, JPEG or WebP · up to 10 MB</span>
+                    </div>
+                    <label class="image-actions">Dimming
+                        <input type="range" id="imageDim" min="0" max="100" value="70">
+                        <output id="dimValue" for="imageDim">70%</output>
+                    </label>
+                    <p>Images are stored locally and included in exported JSON.</p>
+                </div>
+                <div class="theme-footer">
+                    <input type="text" id="themeName" placeholder="Theme name" maxlength="40" aria-label="Theme name">
+                    <button id="themeCopy">Save as</button>
+                </div>
+                <input id="imageFile" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+                <input id="themeFile" type="file" accept=".json,application/json" hidden>
+
             </section>
         </div>
     </div>
 
     <div class="hub-background view-inactive" inert aria-hidden="true">
         <div class="hub-toolbar">
-            <input type="text" id="hubSearch" class="hub-search" placeholder="Search scripts or games..." maxlength="80" aria-label="Search cloud scripts">
+            <h2 class="page-title">Cloud Scripts</h2>
+            <label class="hub-query">
+                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6"/></svg>
+                <input type="text" id="hubSearch" class="hub-search" placeholder="Search scripts or games..." maxlength="80" aria-label="Search cloud scripts">
+            </label>
             <div id="hubProviderDropdown" class="ui-dropdown"></div>
             <div id="hubSortDropdown" class="ui-dropdown align-right"></div>
         </div>
@@ -1696,7 +1611,7 @@ content=r"""
     </div>
 
     <div class="main-background" aria-hidden="false">
-        <div class="left-container loadingFade">
+        <div class="left-container" id="explorer" hidden>
             <div class="left-container-handle"></div>
             <div class="bottom-left-container">
                 <div class="folder-section">
@@ -1706,7 +1621,7 @@ content=r"""
                         <svg class="folder-arrow collapse-icon rotated" draggable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
                     </div>
                     <div class="files-container-wrapper">
-                        <div class="files-container scripts-files loadingFade"></div>
+                        <div class="files-container scripts-files"></div>
                     </div>
                 </div>
                 <div class="folder-section">
@@ -1716,35 +1631,29 @@ content=r"""
                         <svg class="folder-arrow collapse-icon rotated" draggable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
                     </div>
                     <div class="files-container-wrapper">
-                        <div class="files-container workspace-files loadingFade"></div>
+                        <div class="files-container workspace-files"></div>
                     </div>
                 </div>
             </div>
         </div>
         <div class="main-container">
-            <div class="actions">
-                <div class="action-buttons">
-                    <div id="execute" class="loadingFade"><svg draggable="false" viewBox="0 0 640 640" fill="currentColor"><path d="M187.2 100.9C174.8 94.1 159.8 94.4 147.6 101.6C135.4 108.8 128 121.9 128 136L128 504C128 518.1 135.5 531.2 147.6 538.4C159.7 545.6 174.8 545.9 187.2 539.1L523.2 355.1C536 348.1 544 334.6 544 320C544 305.4 536 291.9 523.2 284.9L187.2 100.9z"/></svg><span>Execute</span></div>
-                    <div id="clear" class="loadingFade"><svg draggable="false" viewBox="0 0 640 640" fill="currentColor"><path d="M210.5 480L333.5 480L398.8 414.7L225.3 241.2L98.6 367.9L210.6 479.9zM256 544L210.5 544C193.5 544 177.2 537.3 165.2 525.3L49 409C38.1 398.1 32 383.4 32 368C32 352.6 38.1 337.9 49 327L295 81C305.9 70.1 320.6 64 336 64C351.4 64 366.1 70.1 377 81L559 263C569.9 273.9 576 288.6 576 304C576 319.4 569.9 334.1 559 345L424 480L544 480C561.7 480 576 494.3 576 512C576 529.7 561.7 544 544 544L256 544z"/></svg><span>Clear</span></div>
-                    <div id="console" class="loadingFade"><svg draggable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m4 17 6-6-6-6"/><path d="M12 19h8"/></svg><span>Console</span></div>
-                </div>
-                <div class="status-holder">
-                    <div id="attach"  class="loadingFade"><svg draggable="false" viewBox="0 0 640 640" fill="currentColor"><path d="M288.6 76.8C344.8 20.6 436 20.6 492.2 76.8C548.4 133 548.4 224.2 492.2 280.4L328.2 444.4C293.8 478.8 238.1 478.8 203.7 444.4C169.3 410 169.3 354.3 203.7 319.9L356.5 167.3C369 154.8 389.3 154.8 401.8 167.3C414.3 179.8 414.3 200.1 401.8 212.6L249 365.3C239.6 374.7 239.6 389.9 249 399.2C258.4 408.5 273.6 408.6 282.9 399.2L446.9 235.2C478.1 204 478.1 153.3 446.9 122.1C415.7 90.9 365 90.9 333.8 122.1L169.8 286.1C116.7 339.2 116.7 425.3 169.8 478.4C222.9 531.5 309 531.5 362.1 478.4L492.3 348.3C504.8 335.8 525.1 335.8 537.6 348.3C550.1 360.8 550.1 381.1 537.6 393.6L407.4 523.6C329.3 601.7 202.7 601.7 124.6 523.6C46.5 445.5 46.5 318.9 124.6 240.8L288.6 76.8z"/></svg></div>
-                    <div class="holder loadingFade">
-                        <span id="statusText" class="status-label">Status</span>
-                        <div class="status loadingFade"></div>
-                    </div>
-                </div>
-            </div>
-
-            <div class="tabs-wrapper loadingFade">
+            <div class="tabs-wrapper">
+                <button type="button" class="capsule" id="filesToggle" aria-label="Files" aria-controls="explorer" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 7V5a1 1 0 0 1 1-1h5l3 3h8a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7Z"/></svg><span><span>Files</span></span></button>
                 <div class="tabs-gradient-wrapper">
                     <div class="tabs-container"></div>
                 </div>
-                <svg draggable="false" id="newTab" class="loadingFade" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
+                <button type="button" class="capsule" id="newTab" aria-label="New tab"><svg draggable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg><span><span>New tab</span></span></button>
+                <button type="button" class="capsule" id="execute" aria-label="Execute"><svg draggable="false" viewBox="0 0 640 640" fill="currentColor"><path d="M187.2 100.9C174.8 94.1 159.8 94.4 147.6 101.6C135.4 108.8 128 121.9 128 136L128 504C128 518.1 135.5 531.2 147.6 538.4C159.7 545.6 174.8 545.9 187.2 539.1L523.2 355.1C536 348.1 544 334.6 544 320C544 305.4 536 291.9 523.2 284.9L187.2 100.9z"/></svg><span><span>Execute</span></span></button>
             </div>
-            <div class="editor-container loadingFade">
-
+            <div class="editor-container"></div>
+            <div class="actions">
+                <div class="holder" role="status">
+                    <div class="status"></div>
+                    <span id="statusText" class="status-label">Status</span>
+                </div>
+                <button type="button" class="capsule" id="clear" aria-label="Clear"><svg draggable="false" viewBox="0 0 640 640" fill="currentColor"><path d="M210.5 480L333.5 480L398.8 414.7L225.3 241.2L98.6 367.9L210.6 479.9zM256 544L210.5 544C193.5 544 177.2 537.3 165.2 525.3L49 409C38.1 398.1 32 383.4 32 368C32 352.6 38.1 337.9 49 327L295 81C305.9 70.1 320.6 64 336 64C351.4 64 366.1 70.1 377 81L559 263C569.9 273.9 576 288.6 576 304C576 319.4 569.9 334.1 559 345L424 480L544 480C561.7 480 576 494.3 576 512C576 529.7 561.7 544 544 544L256 544z"/></svg><span><span>Clear</span></span></button>
+                <button type="button" class="capsule" id="console" aria-label="Console"><svg draggable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m4 17 6-6-6-6"/><path d="M12 19h8"/></svg><span><span>Console</span></span></button>
+                <button type="button" class="capsule" id="attach" aria-label="Attach"><svg draggable="false" viewBox="0 0 640 640" fill="currentColor"><path d="M288.6 76.8C344.8 20.6 436 20.6 492.2 76.8C548.4 133 548.4 224.2 492.2 280.4L328.2 444.4C293.8 478.8 238.1 478.8 203.7 444.4C169.3 410 169.3 354.3 203.7 319.9L356.5 167.3C369 154.8 389.3 154.8 401.8 167.3C414.3 179.8 414.3 200.1 401.8 212.6L249 365.3C239.6 374.7 239.6 389.9 249 399.2C258.4 408.5 273.6 408.6 282.9 399.2L446.9 235.2C478.1 204 478.1 153.3 446.9 122.1C415.7 90.9 365 90.9 333.8 122.1L169.8 286.1C116.7 339.2 116.7 425.3 169.8 478.4C222.9 531.5 309 531.5 362.1 478.4L492.3 348.3C504.8 335.8 525.1 335.8 537.6 348.3C550.1 360.8 550.1 381.1 537.6 393.6L407.4 523.6C329.3 601.7 202.7 601.7 124.6 523.6C46.5 445.5 46.5 318.9 124.6 240.8L288.6 76.8z"/></svg><span><span>Attach</span></span></button>
             </div>
         </div>
     </div>
@@ -1768,11 +1677,7 @@ content=r"""
             "newTab": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAFoAAABaCAYAAAA4qEECAAAACXBIWXMAAAsTAAALEwEAmpwYAAAB1klEQVR4nO3byUoDQRRA0ezirP/g9HkOIILDQvDrVNw4G8FPMIIuw5U2DQ5E7YaOlXp9D2STTV5f3qIDVZ2OJEmSpPCAaWAq9RwhAUvAMfDIhwfgCFhMPV8IwPq3wN8VwddSz5k1YA7o8bc7YDb1vNkCdqluJ/W82QLOa4Q+Sz1vtoDXGqFfUs+bLWpKPW+2MLShQ8GNNnQouNGGDgU32tCh4EYbOhTcaEOHghtt6FBwow0dCm60oUPBjTZ0KLjRhg6Ftm50cb4N2C5OBQHPtE+/fPatsZ31K05sAtepn3SCXAEr4zjVaeTRp1ibO58NHI74EQ0dNBm6OOyt0XpNRe4Cgx9+RLy36Ro6l9DlVle53tBWvUYil6EPUj/NBNtr+vWueG/UV7fAQmOhy9grxv7iAlhuNPKn2DPAJnBa/h1tmz5wAmwULTpRUFPqebOFoQ0dCm60oUPBjTZ0KLjRhg4FN9rQoeBGGzoU3GhDh4IbbehQcKMNHQputKFDwY02dCi40f8Wul+j9dM/jRUPw4s5VZ2knjdbDG+AVbWRet7cr9tdVYh8GeosXArAKnDzS+TrsZ3qbBtgHtgvbx4Mys99+d186vlCYnh5qZk7I5IkSZI6k+wNJgs9CuOiKBgAAAAASUVORK5CYII="
         }
 
-        async function handleLoadingFade() {
-            document.querySelectorAll('.loadingFade').forEach(element => {
-                element.classList.remove('loadingFade');
-            });
-
+        function loadIcons() {
             document.querySelectorAll('img').forEach(img => {
                 if (img.id && imgIds[img.id] && img.src !== imgIds[img.id]) {
                     img.src = imgIds[img.id];
@@ -1781,7 +1686,7 @@ content=r"""
         
         }
 
-        handleLoadingFade()
+        loadIcons()
 
         
         const versionLabel = document.querySelector('#version_app')
@@ -1797,7 +1702,7 @@ content=r"""
 
         function setStatus(kind) {
             if (statusDiv) statusDiv.className = 'status' + (kind ? ' ' + kind : '');
-            if (statusText) statusText.textContent = 'Status';
+            if (statusText) statusText.textContent = kind === 'on' ? 'Attached' : kind === 'busy' ? 'Connecting…' : 'Disconnected';
         }
 
         function refreshStatus() {
@@ -1865,7 +1770,6 @@ content=r"""
         let resolveEditorReady;
         const editorReady = new Promise(resolve => { resolveEditorReady = resolve; });
         let injectionState = false;
-        let currentWidth = 300;
         let resizeState = false;
         let tabsDirty = false;
         let tabsRevision = 0;
@@ -1879,13 +1783,473 @@ content=r"""
         let sidebarResizeFrame = null;
         let sidebarResizeX = 0;
         let sidebarLeft = 0;
-        let sidebarMode = '';
         let reduceMotion = false;
+
+        // Only known color roles reach CSS or Monaco. Store overrides so future defaults still apply.
+        const themeGroups = {
+            Interface: {
+                shell: ['Window', '#303030'], surface: ['Background', '#242424'],
+                card: ['Cards', '#2b2b2b'], sidebar: ['File panel', '#282828'],
+                text: ['Text', '#e2e2e2'], muted: ['Secondary text', '#b6b6b6'],
+                popup: ['Menus & popups', '#303030'], line: ['Borders', '#454545']
+            },
+            Controls: {
+                button: ['Buttons', '#383838'], hover: ['Hover', '#454545'],
+                accent: ['Primary button', '#e2e2e2'], accentText: ['Button text', '#242424'],
+                active: ['Active tabs', '#454545'], selection: ['Selection', '#264f78']
+            },
+            Editor: {
+                editor: ['Editor background', '#242424'], code: ['Code text', '#b0c4de'],
+                numbers: ['Line numbers', '#858585'], cursor: ['Cursor', '#aeafad'],
+                currentLine: ['Current line', '#292929'], console: ['Console', '#242424']
+            },
+            Syntax: {
+                keyword: ['Keywords', '#c586c0'], string: ['Strings', '#ce9178'],
+                comment: ['Comments', '#608b4e'], number: ['Numbers', '#b5cea8'],
+                functionName: ['Functions', '#dcdcaa'], global: ['Globals', '#569cd6'],
+                types: ['Types', '#4ec9b0'], parameter: ['Parameters', '#9cdcfe'],
+                constants: ['Constants', '#4fc1ff'], operators: ['Operators', '#b0c4de']
+            },
+            Alerts: {
+                success: ['Success', '#7dffa8'], warning: ['Warning', '#ffc251'], error: ['Error', '#ff7777']
+            }
+        };
+        const editorColors = {
+            'editor.background':'editor', 'editor.foreground':'code', 'editor.lineHighlightBackground':'currentLine',
+            'editor.selectionBackground':'selection', 'editorCursor.foreground':'cursor',
+            'editorLineNumber.foreground':'numbers', 'editorLineNumber.activeForeground':'text',
+            'editorWidget.background':'popup', 'editorWidget.border':'line', 'editorWidget.foreground':'text',
+            'editorSuggestWidget.background':'popup', 'editorSuggestWidget.border':'line',
+            'editorSuggestWidget.foreground':'text', 'editorSuggestWidget.selectedBackground':'active',
+            'editorHoverWidget.background':'popup', 'editorHoverWidget.foreground':'text',
+            'menu.background':'popup', 'menu.foreground':'text', 'menu.selectionBackground':'hover',
+            'menu.selectionForeground':'text', 'menu.separatorBackground':'line', 'menu.border':'line',
+            'input.background':'surface', 'input.foreground':'text', 'focusBorder':'muted'
+        };
+        const syntaxColors = {
+            C586C0:'keyword', CE9178:'string', '608B4E':'comment', B5CEA8:'number', DCDCAA:'functionName',
+            '569CD6':'global', '4EC9B0':'types', '9CDCFE':'parameter', '4FC1FF':'constants', B0C4DE:'operators'
+        };
+        const palette = {};
+        const defaults = {};
+        const colorFields = new Map();
+        const themeFields = document.getElementById('themeFields');
+        const themeSave = document.getElementById('themeSave');
+        const themeUndo = document.getElementById('themeUndo');
+        let updateEditorTheme = () => {};
+        let themeFrame = 0;
+        function scheduleEditorTheme() {
+            if (themeFrame) return;
+            themeFrame = requestAnimationFrame(() => {
+                themeFrame = 0;
+                updateEditorTheme();
+            });
+        }
+        let appliedTheme = {name: 'Dark', colors: initialColors, image: '', dim: 70};
+        let imageData = '';
+        let dimming = 70;
+        let libraryNames = [];
+        let loadingLibrary = true;
+        let selectedCopy = null;
+        let savingColors = false;
+        const validColor = value => /^#[0-9a-f]{6}$/i.test(value);
+
+        document.querySelectorAll('.settings-rail nav button').forEach(button => {
+            const panel = document.getElementById(button.getAttribute('aria-controls'));
+            button.prepend(panel.querySelector('h3 svg').cloneNode(true));
+            button.addEventListener('click', () => {
+                document.querySelectorAll('.settings-rail nav button').forEach(item =>
+                    item.setAttribute('aria-pressed', String(item === button)));
+                document.querySelectorAll('.settings-section').forEach(item => item.hidden = item !== panel);
+                resetEditorSettingsButton.hidden = panel.id === 'themePanel';
+            });
+        });
+
+        const themeName = document.getElementById('themeName');
+        const themeCopy = document.getElementById('themeCopy');
+        const themeExport = document.getElementById('themeExport');
+        const imageDim = document.getElementById('imageDim');
+        const removeImage = document.getElementById('removeImage');
+        const themeFile = document.getElementById('themeFile');
+        const imageFile = document.getElementById('imageFile');
+        const themePanel = document.getElementById('themePanel');
+
+        function updateThemeActions() {
+            const changed = imageData !== appliedTheme.image || dimming !== appliedTheme.dim ||
+                Object.keys(palette).some(key => palette[key] !== (appliedTheme.colors[key] || defaults[key]));
+            const busy = savingColors || loadingLibrary;
+            const invalid = !!themeFields.querySelector('[aria-invalid=true]');
+            themeUndo.disabled = busy || (!changed && themeName.value === appliedTheme.name);
+            themeSave.disabled = busy || invalid || !changed;
+            themeCopy.disabled = busy || invalid || !themeName.value.trim();
+            themeExport.disabled = busy || invalid;
+            imageDim.disabled = removeImage.disabled = !imageData;
+            const matches = colors => Object.keys(palette).every(key =>
+                palette[key] === (colors[key] || defaults[key]).toLowerCase());
+            const selected = selectedCopy && selectedCopy.image === imageData &&
+                selectedCopy.dim === dimming && matches(selectedCopy.colors);
+            for (const item of themePanel.querySelectorAll('[data-preset], [data-copy]')) {
+                const isCurrent = item.dataset.preset
+                    ? !selected && !imageData && matches(presets[item.dataset.preset])
+                    : !!selected && item.dataset.copy === selectedCopy.name;
+                item.dataset.selected = String(isCurrent);
+                item.setAttribute('aria-pressed', String(isCurrent));
+            }
+        }
+
+        function isLight(hex) {
+            const [r, g, b] = hex.slice(1).match(/../g).map(channel => parseInt(channel, 16));
+            return (r * 299 + g * 587 + b * 114) >= 150000;
+        }
+        function setColor(key, value) {
+            if (key === 'shell') document.documentElement.style.setProperty('--scheme', isLight(value) ? 'light' : 'dark');
+            palette[key] = value;
+            document.documentElement.style.setProperty('--' + key, value);
+        }
+
+        function applyColors(colors) {
+            for (const [key, {picker, hex}] of colorFields) {
+                const value = validColor(colors[key]) ? colors[key].toLowerCase() : defaults[key];
+                setColor(key, value);
+                picker.value = hex.value = value;
+                hex.removeAttribute('aria-invalid');
+            }
+            updateEditorTheme();
+            updateThemeActions();
+        }
+
+        for (const [group, entries] of Object.entries(themeGroups)) {
+            const heading = document.createElement('h4');
+            heading.textContent = group;
+            const grid = document.createElement('div');
+            grid.className = 'swatches';
+            themeFields.append(heading, grid);
+            for (const [key, [label, fallback]] of Object.entries(entries)) {
+                defaults[key] = fallback;
+                const field = document.createElement('div');
+                field.className = 'swatch';
+                const picker = document.createElement('input');
+                picker.type = 'color';
+                picker.setAttribute('aria-label', label);
+                const hex = document.createElement('input');
+                hex.type = 'text';
+                hex.maxLength = 7;
+                hex.spellcheck = false;
+                hex.setAttribute('aria-label', label + ' hex');
+                hex.title = 'Six-digit hex color, e.g. #303030';
+                colorFields.set(key, { picker, hex });
+                function preview(value) {
+                    if (!validColor(value)) {
+                        hex.setAttribute('aria-invalid', 'true');
+                    } else {
+                        hex.removeAttribute('aria-invalid');
+                        picker.value = value;
+                        setColor(key, value.toLowerCase());
+                        if (Object.values(editorColors).includes(key) || Object.values(syntaxColors).includes(key)) {
+                            scheduleEditorTheme();
+                        }
+                    }
+                    updateThemeActions();
+                }
+                picker.addEventListener('input', () => preview(hex.value = picker.value));
+                hex.addEventListener('input', () => preview(hex.value));
+                hex.addEventListener('blur', () => {
+                    hex.value = palette[key];
+                    hex.removeAttribute('aria-invalid');
+                    updateThemeActions();
+                });
+                field.append(picker, label, hex);
+                grid.appendChild(field);
+            }
+        }
+        function makePreset(colors) {
+            return {
+                sidebar: colors.surface, popup: colors.card, line: colors.button, console: colors.editor,
+                currentLine: colors.shell, selection: colors.active, cursor: colors.accent,
+                numbers: colors.muted, code: colors.text, comment: colors.muted,
+                functionName: colors.accent, operators: colors.text, ...colors
+            };
+        }
+        const presets = {
+            Dark: {},
+            Christmas: makePreset({
+                shell:'#12372e', surface:'#0c281f', card:'#1b4237', editor:'#0b211c',
+                text:'#fff9ec', muted:'#c6dccf', button:'#31574b', active:'#9b263f', hover:'#426859',
+                accent:'#ffda81', accentText:'#361b10', keyword:'#ff8894', string:'#96e7ae',
+                number:'#ffd49b', global:'#8cdce1', types:'#a3efc1', parameter:'#ffcacc',
+                constants:'#ffe3a1', comment:'#93bca6', success:'#88edaa', warning:'#ffcf6a', error:'#ff9297'
+            }),
+            Light: makePreset({
+                shell:'#eef0f4', surface:'#ffffff', card:'#f3f5f8', editor:'#ffffff',
+                text:'#202531', muted:'#535e70', button:'#dfe4ec', active:'#cdd9ed', hover:'#d8dfeb',
+                accent:'#274fa8', accentText:'#ffffff', keyword:'#87349b', string:'#9c4218',
+                number:'#006852', global:'#1453a3', types:'#076659', parameter:'#305b87',
+                constants:'#1057a2', comment:'#526d56', success:'#116a42', warning:'#854900', error:'#b3273d'
+            }),
+            Halloween: makePreset({
+                shell:'#281e32', surface:'#17121e', card:'#34253f', editor:'#120f17',
+                text:'#fff1dc', muted:'#d4bfdc', button:'#493653', active:'#633b80', hover:'#573f67',
+                accent:'#ff9a38', accentText:'#241307', keyword:'#cf99ff', string:'#b4ed78',
+                number:'#ffcf68', global:'#ffab59', types:'#95dfbc', parameter:'#efcaff',
+                constants:'#ff9676', comment:'#a493b5', success:'#b4ed78', warning:'#ffcd60', error:'#ff8484'
+            }),
+            Easter: makePreset({
+                shell:'#eee6fb', surface:'#fffdf6', card:'#faf6ff', editor:'#fffef9',
+                text:'#392e4b', muted:'#635376', button:'#e6daf7', active:'#bce9d5', hover:'#ffe5a8',
+                accent:'#7341a1', accentText:'#ffffff', keyword:'#a03269', string:'#237053',
+                number:'#86501a', global:'#455aa4', types:'#156861', parameter:'#714091',
+                constants:'#944827', comment:'#586858', success:'#176945', warning:'#874c00', error:'#ad264b'
+            }),
+            Terminal: makePreset({
+                shell:'#0d160f', surface:'#070c08', card:'#142119', editor:'#050906',
+                text:'#d5fada', muted:'#98cba3', button:'#203c28', active:'#255634', hover:'#294931',
+                accent:'#77fb87', accentText:'#06120a', keyword:'#7dff93', string:'#d2f79a',
+                number:'#e4e990', global:'#67e2ab', types:'#90e8bf', parameter:'#bcf7ca',
+                constants:'#d3ffa0', comment:'#81ae89', success:'#71ff82', warning:'#f2d370', error:'#ff9283'
+            })
+        };
+
+        function pickThemePage(id) {
+            for (const button of themePanel.querySelectorAll('.theme-tabs [aria-controls]')) {
+                const target = button.getAttribute('aria-controls');
+                button.setAttribute('aria-pressed', String(target === id));
+                document.getElementById(target).hidden = target !== id;
+            }
+            themePanel.querySelector('.theme-preview').hidden = id === 'themeLibrary';
+        }
+        for (const tab of themePanel.querySelectorAll('.theme-tabs [aria-controls]')) {
+            tab.addEventListener('click', () => pickThemePage(tab.getAttribute('aria-controls')));
+        }
+        pickThemePage('themeLibrary');
+
+        function displayImage(image, dim) {
+            imageData = image;
+            dimming = dim;
+            imageDim.value = dim;
+            document.getElementById('dimValue').value = dim + '%';
+            const root = document.documentElement;
+            root.classList.toggle('with-wallpaper', !!image);
+            if (image) root.style.setProperty('--wallpaper', 'url("' + image + '")');
+            else root.style.removeProperty('--wallpaper');
+            root.style.setProperty('--image-opacity', String(1 - dim / 100));
+        }
+        function previewEntry(entry, fromLibrary = false) {
+            selectedCopy = fromLibrary ? entry : null;
+            themeName.value = entry.name;
+            displayImage(entry.image || '', entry.dim ?? 70);
+            applyColors(entry.colors);
+        }
+        function currentEntry() {
+            return { version: 1, name: themeName.value.trim() || 'My theme',
+                colors: {...palette}, image: imageData, dim: dimming };
+        }
+        function presetButton(name, colors) {
+            const button = document.createElement('button');
+            const dots = document.createElement('span');
+            dots.className = 'preset-dots';
+            for (const key of ['shell','active','accent']) {
+                const dot = document.createElement('i');
+                dot.style.background = colors[key] || defaults[key];
+                dots.appendChild(dot);
+            }
+            button.dataset.preset = name;
+            button.append(dots, name);
+            button.addEventListener('click', () => previewEntry({name, colors}));
+            return button;
+        }
+        for (const [name, colors] of Object.entries(presets)) {
+            document.getElementById('presetList').appendChild(presetButton(name, colors));
+        }
+
+        async function themeTask(action, message) {
+            if (savingColors || loadingLibrary) return;
+            savingColors = true;
+            themePanel.inert = true;
+            updateThemeActions();
+            try {
+                await action();
+            } catch (error) {
+                console.error('Theme action failed', error);
+                notify('error', message);
+            } finally {
+                savingColors = false;
+                themePanel.inert = false;
+                updateThemeActions();
+            }
+        }
+        function drawLibrary() {
+            const list = document.getElementById('savedList');
+            list.textContent = libraryNames.length ? '' : 'Name your theme below and choose Save as to keep a copy.';
+            for (const name of libraryNames) {
+                const row = document.createElement('div');
+                row.className = 'library-row';
+                const load = document.createElement('button');
+                load.textContent = name;
+                load.dataset.copy = name;
+                load.addEventListener('click', () => themeTask(async () => {
+                    previewEntry(await window.pywebview.api.GetTheme(name), true);
+                }, 'Could not open this theme.'));
+                const remove = document.createElement('button');
+                remove.textContent = 'Delete';
+                remove.setAttribute('aria-label', 'Delete ' + name);
+                remove.addEventListener('click', async () => {
+                    const choice = await showFileConfirmation('Delete “' + name + '”?',
+                        'This removes the saved copy. Your applied theme will stay in place.',
+                        [{value:'cancel',label:'Cancel'}, {value:'delete',label:'Delete'}]);
+                    if (choice !== 'delete') return;
+                    themeTask(async () => {
+                        await window.pywebview.api.DeleteTheme(name);
+                        if (selectedCopy?.name === name) selectedCopy = null;
+                        libraryNames = libraryNames.filter(item => item !== name);
+                        drawLibrary();
+                    }, 'Could not delete the saved theme.');
+                });
+                row.append(load, remove);
+                list.appendChild(row);
+            }
+        }
+        themeName.addEventListener('input', updateThemeActions);
+        themeUndo.addEventListener('click', () => previewEntry(appliedTheme));
+        themeSave.addEventListener('click', () => themeTask(async () => {
+            const entry = currentEntry();
+            await window.pywebview.api.SaveTheme(entry);
+            appliedTheme = entry;
+            themeName.value = entry.name;
+            notify('success', 'Theme applied.');
+        }, 'Could not apply the theme. Your preview is still available.'));
+        themeCopy.addEventListener('click', () => themeTask(async () => {
+            const entry = currentEntry();
+            const result = await window.pywebview.api.SaveTheme(entry, true);
+            if (result === 'exists') {
+                const choice = await showFileConfirmation('Replace “' + entry.name + '”?',
+                    'The previous colors and background in this saved copy will be replaced.',
+                    [{value:'cancel',label:'Cancel'}, {value:'overwrite',label:'Replace'}]);
+                if (choice !== 'overwrite') return;
+                await window.pywebview.api.SaveTheme(entry, true, true);
+            }
+            selectedCopy = entry;
+            libraryNames = (await window.pywebview.api.GetTheme()).names;
+            drawLibrary();
+            notify('success', 'Saved to My themes. Choose Apply to use this theme on startup.');
+        }, 'Could not save this copy. Check the theme name and try again.'));
+        themeExport.addEventListener('click', () => themeTask(async () => {
+            const result = await window.pywebview.api.ExportTheme(currentEntry());
+            if (result === 'exists') notify('warning', 'That file already exists. Choose a new filename.');
+            if (result === 'saved') notify('success', 'Theme exported.');
+        }, 'Could not export the theme. Try another folder.'));
+
+        async function checkImage(url) {
+            const image = new Image();
+            image.src = url;
+            await image.decode();
+            if (!image.naturalWidth || image.naturalWidth * image.naturalHeight > 40000000) throw Error('Image dimensions');
+            return image;
+        }
+        async function readBackground(file) {
+            if (file.size > 10 * 1024 * 1024 || !['image/png','image/jpeg','image/webp'].includes(file.type)) {
+                throw Error('Image format or size');
+            }
+            const url = URL.createObjectURL(file);
+            try {
+                const image = await checkImage(url);
+                const canvas = document.createElement('canvas');
+                const scale = Math.min(1, 1920 / image.naturalWidth, 1080 / image.naturalHeight);
+                canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+                canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+                canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
+                const data = canvas.toDataURL('image/webp', .88);
+                return data.length <= 4194304 ? data : canvas.toDataURL('image/jpeg', .82);
+            } finally {
+                URL.revokeObjectURL(url);
+            }
+        }
+        async function importEntry(file) {
+            if (file.size > 5 * 1024 * 1024) throw Error('File too large');
+            const data = JSON.parse(await file.text());
+            if (!data || typeof data !== 'object' || Array.isArray(data)) throw Error('Invalid theme');
+            const entry = 'colors' in data ? data : {colors:data};
+            const name = entry.name ?? file.name.replace(/\.json$/i, '').slice(0, 40);
+            if (typeof name !== 'string' || !name.trim() || name.length > 40 || (entry.version ?? 1) !== 1 ||
+                !entry.colors || typeof entry.colors !== 'object' || Array.isArray(entry.colors)) throw Error('Invalid theme fields');
+            for (const [key, value] of Object.entries(entry.colors)) {
+                if (!colorFields.has(key) || typeof value !== 'string' || !validColor(value)) throw Error('Invalid theme color');
+            }
+            const dim = entry.dim ?? 70;
+            const image = entry.image ?? '';
+            if (!Number.isInteger(dim) || dim < 0 || dim > 100 || typeof image !== 'string') throw Error('Invalid background');
+            if (image) {
+                if (image.length > 4194304 || !/^data:image\/(png|jpeg|webp);base64,[a-zA-Z0-9+/]+={0,2}$/.test(image)) {
+                    throw Error('Expected embedded image');
+                }
+                const bytes = atob(image.slice(image.indexOf(',') + 1, image.indexOf(',') + 17));
+                const format = image.slice(11, image.indexOf(';'));
+                const signatures = {png:'\x89PNG\r\n\x1a\n', jpeg:'\xff\xd8\xff', webp:'RIFF'};
+                if (!bytes.startsWith(signatures[format]) || (format === 'webp' && bytes.slice(8) !== 'WEBP')) {
+                    throw Error('Image format mismatch');
+                }
+                await checkImage(image);
+            }
+            return {name:name.trim(), colors:entry.colors, image, dim};
+        }
+        document.getElementById('themeImport').addEventListener('click', () => themeFile.click());
+        themeFile.addEventListener('change', () => {
+            const file = themeFile.files[0];
+            themeFile.value = '';
+            if (file) themeTask(async () => {
+                previewEntry(await importEntry(file));
+                pickThemePage('themeLibrary');
+                notify('success', 'Imported for preview. Choose Save as to keep a copy.');
+            }, 'Choose a valid theme JSON file under 5 MB.');
+        });
+        document.getElementById('chooseImage').addEventListener('click', () => imageFile.click());
+        imageFile.addEventListener('change', () => {
+            const file = imageFile.files[0];
+            imageFile.value = '';
+            if (file) themeTask(async () => {
+                displayImage(await readBackground(file), dimming);
+                updateEditorTheme();
+            }, 'Choose a PNG, JPEG or WebP image up to 10 MB and 40 megapixels.');
+        });
+        imageDim.addEventListener('input', () => {
+            dimming = Number(imageDim.value);
+            document.getElementById('dimValue').value = dimming + '%';
+            document.documentElement.style.setProperty('--image-opacity', String(1 - dimming / 100));
+            updateThemeActions();
+        });
+        removeImage.addEventListener('click', () => {
+            displayImage('', 70);
+            updateEditorTheme();
+            updateThemeActions();
+        });
+
+        previewEntry(appliedTheme);
+        drawLibrary();
+        themePanel.inert = true;
+        window.addEventListener('pywebviewready', async () => {
+            try {
+                const library = await window.pywebview.api.GetTheme();
+                appliedTheme = library.active;
+                // Only migrate the former built-in palette, leaving library copies untouched.
+                if (appliedTheme.name === 'Capsule' && !appliedTheme.image &&
+                    Object.keys(defaults).every(key => (appliedTheme.colors[key] ?? defaults[key]) === defaults[key])) {
+                    appliedTheme.name = 'Dark';
+                }
+                libraryNames = library.names;
+                previewEntry(appliedTheme);
+                drawLibrary();
+            } catch (error) {
+                notify('error', 'Could not load saved themes.');
+            } finally {
+                loadingLibrary = false;
+                themePanel.inert = false;
+                updateThemeActions();
+            }
+        });
 
         require.config({ paths: { 'vs': 'https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.33.0/min/vs' }});
 
         require(['vs/editor/editor.main'], function() {
-            monaco.editor.defineTheme('pysploit', {
+            const baseTheme = {
                 base: 'vs-dark',
                 inherit: true,
                 rules: [
@@ -1934,9 +2298,25 @@ content=r"""
                     { "token": "", "foreground": "B0C4DE" }
                 ],
                 colors: {
-                    'editor.background': '#292929',
+                    'editor.background': '#242424',
+                    'editor.lineHighlightBackground': '#292929',
                 }
-            });
+            };
+            updateEditorTheme = () => {
+                const colors = {...baseTheme.colors};
+                for (const [key, name] of Object.entries(editorColors)) colors[key] = palette[name];
+                if (imageData) {
+                    colors['minimap.background'] = palette.editor;
+                    colors['editorGutter.background'] = '#00000000';
+                    colors['editor.lineHighlightBackground'] = palette.currentLine + '88';
+                }
+                const rules = baseTheme.rules.map(rule => {
+                    const name = rule.token === "" ? "code" : syntaxColors[rule.foreground];
+                    return name ? {...rule, foreground: palette[name].slice(1)} : rule;
+                });
+                monaco.editor.defineTheme('pysploit', {...baseTheme, base: isLight(palette.editor) ? 'vs' : 'vs-dark', colors, rules});
+            };
+            updateEditorTheme();
             monaco.languages.register({
                 id: 'lua',
                 extensions: ['.lua'],
@@ -2491,6 +2871,7 @@ content=r"""
                 sharedEditor = monaco.editor.create(editorContainer, {
                     model: null,
                     theme: 'pysploit',
+                    useShadowDOM: false,
                     smoothScrolling: true,
                     cursorBlinking: "smooth",
                     cursorSmoothCaretAnimation: true,
@@ -2778,6 +3159,7 @@ content=r"""
                 description.id = 'file-confirm-description';
                 description.className = 'file-confirm-description';
                 description.textContent = descriptionText;
+                body.appendChild(menuIcon(choices.some(choice => choice.value === "delete") ? "Delete" : "Save"));
                 body.appendChild(title);
                 body.appendChild(description);
                 const actions = document.createElement('div');
@@ -3122,6 +3504,34 @@ content=r"""
             if (restoreFocus && origin && origin.isConnected) origin.focus({ preventScroll: true });
         }
 
+        const menuPaths = {
+            Save: 'M4 3h12l5 5v13H4zM8 3v6h8V3M8 21v-8h9v8',
+            'Save All': 'M8 3h10l3 3v11H8zM3 7v14h14M12 17v-6h5v6',
+            Rename: 'M4 16 16 4l4 4L8 20H4zM14 6l4 4M13 20h8',
+            Duplicate: 'M8 8h13v13H8zM4 16H3V3h13v1',
+            Delete: 'M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7',
+            'Close Tab': 'M6 6l12 12M6 18 18 6',
+            'Close Other Tabs': 'M3 5h18v14H3zM9 5v14M13 10l4 4m0-4-4 4',
+            'New Tab': 'M3 4h18v16H3zM8 12h8M12 8v8',
+            Open: 'M3 4h7l3 3h7v3M3 4v16h16l3-9H6l-3 9',
+            success: 'M4 12l5 5L20 6',
+            warning: 'M12 3 2 21h20zM12 10v4m0 3v.1',
+            error: 'M6 6l12 12M6 18 18 6',
+            info: 'M12 7v.1M10 11h2v6m-2 0h4'
+        };
+        function menuIcon(label) {
+            const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+            const path = document.createElementNS(svg.namespaceURI, 'path');
+            for (const [key, value] of Object.entries({viewBox:'0 0 24 24', fill:'none', stroke:'currentColor',
+                'stroke-width':1.8, 'stroke-linejoin':'round', 'stroke-linecap':'round', 'aria-hidden':true})) {
+                svg.setAttribute(key, value);
+            }
+            path.setAttribute('d', menuPaths[label] || (label.startsWith('New') ?
+                'M5 3h10l4 4v14H5zM9 13h6m-3-3v6' : menuPaths.Open));
+            svg.appendChild(path);
+            return svg;
+        }
+
         function showFileContextMenu(event, items) {
             event.preventDefault();
             event.stopPropagation();
@@ -3143,7 +3553,7 @@ content=r"""
                     button.disabled = item.disabled === true;
                     const label = document.createElement('span');
                     label.textContent = item.label;
-                    button.appendChild(label);
+                    button.append(menuIcon(item.label), label);
                     if (item.shortcut) {
                         const shortcut = document.createElement('span');
                         shortcut.className = 'context-shortcut';
@@ -3425,6 +3835,7 @@ content=r"""
         function setActiveNavigation(activeDiv) {
             topIsland.forEach(div => {
                 div.classList.toggle('active', div === activeDiv);
+                div.setAttribute('aria-pressed', String(div === activeDiv));
             });
         }
 
@@ -3452,16 +3863,7 @@ content=r"""
         setActiveNavigation(firstIcon);
 
         topIsland.forEach((div, index) => {
-            div.tabIndex = 0;
-            div.addEventListener('click', function() {
-                setNavigationView(index);
-            });
-            div.addEventListener('keydown', function(event) {
-                if (event.key === 'Enter' || event.key === ' ') {
-                    event.preventDefault();
-                    setNavigationView(index);
-                }
-            });
+            div.addEventListener('click', () => setNavigationView(index));
         });
 
         const customDropdownInstances = new Set();
@@ -4086,7 +4488,7 @@ content=r"""
 
         window.addEventListener('pywebviewready', function () {
             pywebview.api.FetchAppVersion().then((version) => {
-                versionLabel.innerHTML = `v${version}`
+                versionLabel.textContent = `v${version}`
             })
 
             pywebview.api.WatchFiles().catch(error => {
@@ -4155,7 +4557,7 @@ content=r"""
                 }
             }).catch(error => {
                 console.log('Error loading tabs:', error);
-            });
+            }).finally(finishStartup);
             
         });
 
@@ -4319,7 +4721,10 @@ content=r"""
                 notification.setAttribute('aria-atomic', 'true');
                 const messageElement = document.createElement('div');
                 messageElement.className = 'notification-message';
-                notification.appendChild(messageElement);
+                const symbol = document.createElement('span');
+                symbol.className = 'notice-symbol';
+                symbol.setAttribute('aria-hidden', 'true');
+                notification.append(symbol, messageElement);
                 document.body.appendChild(notification);
                 activeNotification = notification;
             }
@@ -4327,6 +4732,8 @@ content=r"""
             if (messageElement.textContent !== text) messageElement.textContent = text;
             Object.keys(notificationKinds).forEach(value => notification.classList.remove(value));
             notification.classList.add(kind);
+            notification.querySelector('.notice-symbol').replaceChildren(menuIcon(kind));
+            notification.setAttribute('aria-label', kind);
             if (entering) {
                 notification.classList.remove('hide');
                 notification.classList.add('show');
@@ -4464,7 +4871,7 @@ content=r"""
                     if (valueLabel) valueLabel.textContent = `${editorSettingDefaults.fontSize}px`;
                     if (sharedEditor) sharedEditor.updateOptions({ fontSize: editorSettingDefaults.fontSize });
                 }
-                notify('info', 'Settings reset to defaults.');
+                notify('info', 'Window and editor preferences reset.');
             });
         }
 
@@ -4545,43 +4952,20 @@ content=r"""
             });
         });
 
-        function setSidebarMode(mode) {
-            if (sidebarMode === mode) return;
-            sidebarMode = mode;
-            const show = mode === 'full';
-            leftContainer.style.overflow = show ? 'visible' : 'hidden';
-            folderHeaders.forEach(header => {
-                header.style.display = show ? 'flex' : 'none';
-            });
-            document.querySelectorAll('.files-container-wrapper').forEach(wrapper => {
-                wrapper.style.display = show ? '' : 'none';
-            });
-        }
+        const filesToggle = document.getElementById('filesToggle');
+        filesToggle.addEventListener('click', () => {
+            leftContainer.hidden = !leftContainer.hidden;
+            filesToggle.setAttribute('aria-expanded', String(!leftContainer.hidden));
+            layoutActiveEditor();
+        });
 
         function applySidebarResize() {
             sidebarResizeFrame = null;
-            const previousWidth = currentWidth;
-            const newWidth = sidebarResizeX - sidebarLeft;
-            if (newWidth > 270) {
-                leftContainer.style.width = newWidth + 'px';
-                currentWidth = newWidth;
-                setSidebarMode('full');
-            } else if (newWidth > 130) {
-                leftContainer.style.width = '270px';
-                currentWidth = 270;
-                setSidebarMode('full');
-            } else {
-                leftContainer.style.width = '94px';
-                currentWidth = 94;
-                setSidebarMode('collapsed');
-            }
-            if (currentWidth !== previousWidth) {
-                layoutActiveEditor();
-            }
+            const width = Math.max(170, Math.min(sidebarResizeX - sidebarLeft, mainBackground.clientWidth * .4));
+            leftContainer.style.width = width + 'px';
         }
 
         function initResize(e) {
-            currentWidth = parseInt(leftContainer.style.width, 10) || leftContainer.offsetWidth;
             sidebarLeft = leftContainer.getBoundingClientRect().left;
             sidebarResizeX = e.clientX;
             window.addEventListener('mousemove', startResizing, false);

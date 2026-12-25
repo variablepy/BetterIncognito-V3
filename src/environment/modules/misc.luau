@@ -416,3 +416,94 @@ end)
 bi.addfunc("dumpstring", function(target)
 	return bi.getfunc("getscriptbytecode")(target)
 end)
+
+
+bi.addfunc("decompile", function(script)
+	local bytecode = bi.getfunc("getscriptbytecode")(script)
+	if type(bytecode) ~= "string" or bytecode == "" then
+		return nil
+	end
+	local encoded = bi.getfunc("base64encode")(bytecode)
+	local body = bi.rawgame:GetService("HttpService"):JSONEncode({ script = encoded })
+	local ok, response = pcall(function()
+		return bi.rawgame:HttpPost("https://api.lua.expert/v1/decompile", body, "application/json")
+	end)
+	if ok and type(response) == "string" and response ~= "" then
+		return response
+	end
+	return nil
+end)
+
+local MessageBox = {}
+MessageBox.Icons = {
+	Error = 1,
+	Question = 2,
+	Warning = 3,
+	Information = 4,
+}
+
+local function new(options)
+	options = type(options) == "table" and options or {}
+	local box = {
+		Title = options.Title,
+		Text = options.Text,
+		Buttons = options.Buttons or { "OK" },
+		Duration = options.Duration,
+		Callback = options.Callback,
+		Yield = options.Yield ~= false,
+		_choice = nil,
+		_listeners = {},
+	}
+	function box:OnChoice(callback)
+		table.insert(self._listeners, callback)
+	end
+	function box:_trigger(choice)
+		if self._choice ~= nil then
+			return
+		end
+		self._choice = choice
+		if type(self.Callback) == "function" then
+			pcall(self.Callback, choice)
+		end
+		for _, listener in ipairs(self._listeners) do
+			pcall(listener, choice)
+		end
+	end
+	function box:Close(choice)
+		self:_trigger(choice or "Closed")
+	end
+	function box:Show()
+		self._choice = nil
+		if self.Duration and self.Duration > 0 then
+			task.delay(self.Duration, function()
+				self:_trigger("TimedOut")
+			end)
+		end
+		if self.Yield then
+			while self._choice == nil do
+				task.wait()
+			end
+			return self._choice
+		end
+		return nil
+	end
+	return box
+end
+
+MessageBox.new = new
+
+bi.addfunc("MessageBox", MessageBox)
+
+bi.addfunc("messagebox", function(text, caption, kind)
+	print(tostring(text))
+	return nil
+end)
+
+
+bi.addfunc("getclipboard", function()
+	local body, problem = bridgecall("getclipboard", "{}")
+	if body == nil then
+		error(problem, 2)
+	end
+	return body
+end)

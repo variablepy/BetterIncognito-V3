@@ -177,3 +177,11 @@ bi.addfunc("loadfile", function(path)
 	end
 	return chunk
 end)
+
+bi.addfunc("dofile", function(path)
+	local chunk, problem = bi.getfunc("loadfile")(path)
+	if type(chunk) ~= "function" then
+		error(problem or ("dofile could not load " .. tostring(path)), 2)
+	end
+	return chunk()
+end)

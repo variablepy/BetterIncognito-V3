@@ -642,6 +642,35 @@ def regexreplace(pattern, text, replacement):
         raise denied("regex: " + str(problem))
 
 
+def getclipboard():
+    user32 = ctypes.windll.user32
+    kernel32 = ctypes.windll.kernel32
+    opened = False
+    for attempt in range(10):
+        if user32.OpenClipboard(None):
+            opened = True
+            break
+        time.sleep(0.05)
+    if not opened:
+        return ""
+    try:
+        handle = user32.GetClipboardData(13)
+        if not handle:
+            return ""
+        locked = kernel32.GlobalLock(handle)
+        if not locked:
+            return ""
+        try:
+            size = kernel32.GlobalSize(handle)
+            raw = ctypes.string_at(locked, size)
+            text = raw.split(b"\x00", 1)[0].decode("utf-16-le", "replace")
+            return text
+        finally:
+            kernel32.GlobalUnlock(handle)
+    finally:
+        user32.CloseClipboard()
+
+
 def setclipboard(text):
     if not isinstance(text, str) or not text:
         raise denied("setclipboard: expected a string")
@@ -770,6 +799,7 @@ routes = {
     "getcustomasset": lambda body: vault.getcustomasset(body.get("path", "")),
     "request": lambda body: json.dumps(sendrequest(body)[0]),
     "setclipboard": lambda body: setclipboard(body.get("text", "")),
+    "getclipboard": lambda body: getclipboard(),
     "crypt_random": lambda body: cryptrandom(body.get("size", 0)),
     "gethwid": lambda body: gethwid(),
     "regex_escape": lambda body: regexescape(body.get("text", "")),

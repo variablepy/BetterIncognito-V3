@@ -2932,6 +2932,112 @@ content=r"""
             #presetList button { height: 36px; }
         }
         .seperator { display: none; }
+        /* New UI settings. Keep navigation and content moving independently. */
+        @keyframes settingsEnter {
+            from { opacity: 0; transform: translateY(8px); }
+            to { opacity: 1; transform: none; }
+        }
+        @keyframes settingsReveal {
+            from { opacity: .35; transform: translateX(10px); }
+            to { opacity: 1; transform: none; }
+        }
+        @keyframes presetSelected {
+            from { opacity: 0; transform: scale(.55); }
+            to { opacity: 1; transform: scale(1); }
+        }
+        @media (prefers-reduced-motion: no-preference) {
+            .settings-background:not(.view-inactive, .reduce-motion) .settings-page {
+                animation: settingsEnter 220ms cubic-bezier(.2,.75,.25,1);
+            }
+            .settings-background:not(.reduce-motion) .settings-section:not([hidden]),
+            .settings-background:not(.reduce-motion) #themePanel > :is(.theme-scroll, #themeFields, .theme-preview):not([hidden]) {
+                animation: settingsReveal 190ms cubic-bezier(.2,.75,.25,1);
+            }
+            .settings-background:not(.reduce-motion) .settings-rail nav {
+                position: relative;
+                isolation: isolate;
+                grid-auto-rows: 1fr;
+            }
+            .settings-background:not(.reduce-motion) .settings-rail nav::before {
+                content: "";
+                position: absolute;
+                inset: 0;
+                height: calc((100% - 15px) / 4);
+                border-radius: 22px;
+                background: var(--active);
+                pointer-events: none;
+                z-index: -1;
+                transition: transform 240ms cubic-bezier(.2,.8,.2,1);
+            }
+            .settings-rail nav:has([aria-controls="editorPanel"][aria-pressed=true])::before {
+                transform: translateY(calc(100% + 5px));
+            }
+            .settings-rail nav:has([aria-controls="themePanel"][aria-pressed=true])::before {
+                transform: translateY(calc(300% + 15px));
+            }
+            .settings-background:not(.reduce-motion) .settings-rail nav button[aria-pressed=true] {
+                background: transparent;
+            }
+            .settings-background:not(.reduce-motion) :is(.settings-rail, #themePanel) button {
+                transition: transform 140ms ease, background-color 160ms ease, box-shadow 160ms ease;
+            }
+            .settings-background:not(.reduce-motion) #presetList button:hover {
+                transform: translateY(-2px);
+            }
+            .settings-background:not(.reduce-motion) :is(.settings-rail, #themePanel) button:active:not(:disabled) {
+                transform: scale(.97);
+            }
+            .settings-background:not(.reduce-motion) #themePanel button[data-selected=true]::after {
+                animation: presetSelected 180ms ease-out;
+            }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .settings-page *, .settings-page *::after { transition: none !important; }
+        }
+
+        .settings-rail nav:has([aria-controls="effectsPanel"][aria-pressed=true])::before {
+            transform: translateY(calc(200% + 10px));
+        }
+        .season-picker { display: flex; gap: 5px; margin: 12px 0; }
+        .season-picker button {
+            flex: 1;
+            border: none;
+            border-radius: 20px;
+            padding: 8px;
+            color: var(--text);
+            background: var(--button);
+            font: 600 12px Inter, system-ui, sans-serif;
+            cursor: pointer;
+        }
+        .season-picker button:hover { background: var(--hover); }
+        .season-picker button[aria-pressed=true] { background: var(--accent); color: var(--accentText); }
+        #seasonPreview {
+            position: relative;
+            height: clamp(70px, 17vh, 160px);
+            border-radius: 14px;
+            overflow: hidden;
+        }
+        .season-control {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-size: 13px;
+            font-weight: 600;
+            padding: 9px 0;
+        }
+        .season-control input { width: 45%; margin-left: auto; accent-color: var(--accent); }
+        .season-control output { width: 52px; color: var(--muted); font-size: 12px; text-align: right; }
+        .season-layer {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+        .editor-container > .season-layer { z-index: -1; opacity: .52; }
+        .editor-container.has-season :is(.monaco-editor, .monaco-editor-background, .margin) {
+            background-color: transparent !important;
+        }
         .action-buttons, .status-holder { display: contents; }
         .holder { order: -1; }
         #attach { order: 1; }
@@ -3093,6 +3199,7 @@ content=r"""
                         layoutPicker.hidden = false;
                     }
                     document.body.classList.remove('starting');
+                    document.dispatchEvent(new Event('startupfinished'));
                     splash.classList.add('leaving');
                     setTimeout(() => splash.remove(), motion.matches ? 0 : 240);
                 }, delay);
@@ -3142,6 +3249,7 @@ content=r"""
                 <nav aria-label="Settings sections">
                     <button type="button" aria-controls="windowPanel" aria-pressed="true">Window</button>
                     <button type="button" aria-controls="editorPanel" aria-pressed="false">Editor</button>
+                    <button type="button" aria-controls="effectsPanel" aria-pressed="false">Effects</button>
                     <button type="button" aria-controls="themePanel" aria-pressed="false">Themes <small>Beta</small></button>
                 </nav>
                 <button type="button" class="settings-option-button-1 layout-switch" id="switchLayout">Use Old UI</button>
@@ -3215,6 +3323,30 @@ content=r"""
                         <button type="button" class="settings-option-button-2" data-setting="smoothScroll" aria-label="Smooth scrolling"></button>
                     </div>
                 </div>
+            </section>
+            <section class="settings-section" id="effectsPanel" hidden>
+                <h3 class="settings-section-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M10 4l2.5 7 6.5 2-6.5 2.5L10 22l-2.5-6.5L1 13l6.5-2zM19 2v6m-3-3h6"/></svg>Seasonal effects</h3>
+                <div class="season-picker" aria-label="Preview a season">
+                    <button type="button">Christmas</button>
+                    <button type="button">Halloween</button>
+                    <button type="button">Easter</button>
+                </div>
+                <div id="seasonPreview" aria-hidden="true"></div>
+                <div class="setting-option">
+                    <div class="settings-option-info">
+                        <span class="settings-title" id="seasonLabel"></span>
+                        <span class="settings-description" id="seasonDescription"></span>
+                    </div>
+                    <button type="button" class="settings-option-button-2" id="seasonEnabled" aria-labelledby="seasonLabel"></button>
+                </div>
+                <label class="season-control">Speed
+                    <input type="range" id="seasonSpeed" min="25" max="200" step="5">
+                    <output for="seasonSpeed"></output>
+                </label>
+                <label class="season-control">Density
+                    <input type="range" id="seasonDensity" min="5" max="100" step="5">
+                    <output for="seasonDensity"></output>
+                </label>
             </section>
             <section class="settings-section" id="themePanel" hidden>
                 <div class="theme-tools">
@@ -3409,7 +3541,7 @@ content=r"""
         const resizeHandle = document.querySelector('.left-container-handle');
         const topIsland = document.querySelectorAll('.top-navigation > .icon-container')
 
-        const settingsType2Buttons = document.querySelectorAll('.settings-option-button-2');
+        const settingsType2Buttons = document.querySelectorAll('.settings-option-button-2:not(#seasonEnabled)');
         const fontSizeSlider = document.getElementById('fontSizeSlider');
         const resetEditorSettingsButton = document.getElementById('resetEditorSettings');
         const editorSettingDefaults = { luaSuggestions: true, minimap: true, smoothCursor: true, smoothScroll: true, fontSize: 14 };
@@ -3537,6 +3669,8 @@ content=r"""
                     item.setAttribute('aria-pressed', String(item === button)));
                 document.querySelectorAll('.settings-section').forEach(item => item.hidden = item !== panel);
                 resetEditorSettingsButton.hidden = panel.id === 'themePanel';
+                if (panel === effectsPanel) selectSeason(editorSeason || previewSeason);
+                else refreshSeason();
             });
         });
 
@@ -3684,6 +3818,181 @@ content=r"""
             })
         };
 
+        const seasons = {Christmas: 'Snow', Halloween: 'Bats', Easter: 'Petals'};
+        const seasonPrefs = /*season-settings*/{};
+        const effectsPanel = document.getElementById('effectsPanel');
+        const seasonPreview = document.getElementById('seasonPreview');
+        const seasonEnabled = document.getElementById('seasonEnabled');
+        const seasonSpeed = document.getElementById('seasonSpeed');
+        const seasonDensity = document.getElementById('seasonDensity');
+        const motionPreference = matchMedia('(prefers-reduced-motion: reduce)');
+        let editorSeason = null;
+        let previewSeason = 'Christmas';
+        let seasonSave = Promise.resolve();
+
+        function saveSeasonSettings() {
+            const data = JSON.parse(JSON.stringify(seasonPrefs));
+            seasonSave = seasonSave.then(() => window.pywebview.api.SaveSeasonSettings(data))
+                .catch(() => notify('error', 'Could not save seasonal effects.'));
+        }
+
+        // One canvas moves between the editor and the settings preview.
+        const seasonLayer = document.createElement('canvas');
+        seasonLayer.className = 'season-layer';
+        seasonLayer.setAttribute('aria-hidden','true');
+        const brush = seasonLayer.getContext('2d');
+        let seasonFrame = 0;
+        let lastDraw = 0;
+        let seasonTime = 0;
+        let runningSeason = null;
+        const particles = Array.from({length: 180}, () => ({
+            x: Math.random(), y: Math.random(), depth: Math.random(),
+            phase: Math.random() * Math.PI * 2
+        }));
+
+        function drawParticle(kind, t, phase) {
+            if (kind === 'Christmas') {
+                brush.fillStyle = '#fffdf3';
+                brush.beginPath();
+                brush.arc(0, 0, 2.1, 0, Math.PI * 2);
+                brush.fill();
+                if (phase > 4.5) {
+                    brush.strokeStyle = '#fffdf3';
+                    brush.lineWidth = 1;
+                    brush.beginPath();
+                    for (let i = 0; i < 3; i++) {
+                        brush.moveTo(-5, 0);
+                        brush.lineTo(5, 0);
+                        brush.rotate(Math.PI / 3);
+                    }
+                    brush.stroke();
+                }
+            } else if (kind === 'Halloween') {
+                const lift = Math.sin(t * 9 + phase) * 7;
+                brush.fillStyle = phase > 3 ? '#b88ad6' : '#f49a49';
+                brush.beginPath();
+                brush.moveTo(0, 5);
+                for (const side of [-1, 1]) {
+                    brush.moveTo(0, 5);
+                    brush.quadraticCurveTo(4 * side, -1, 8 * side, 3);
+                    brush.quadraticCurveTo(10 * side, -2, 15 * side, lift - 5);
+                    brush.quadraticCurveTo(9 * side, lift - 7, 3 * side, -2);
+                    brush.lineTo(2 * side, -6);
+                    brush.lineTo(0, -3);
+                    brush.closePath();
+                }
+                brush.fill();
+            } else {
+                brush.rotate(phase + t * .85);
+                brush.scale(.65 + .35 * Math.sin(t * 2 + phase), 1);
+                brush.fillStyle = ['#df6899', '#a57ad6', '#ecac4f'][Math.floor(phase) % 3];
+                brush.beginPath();
+                brush.moveTo(0, 8);
+                brush.bezierCurveTo(-10, 1, -4, -11, 0, -5);
+                brush.bezierCurveTo(4, -11, 10, 1, 0, 8);
+                brush.fill();
+            }
+        }
+
+        function drawSeason(now) {
+            seasonFrame = requestAnimationFrame(drawSeason);
+            if (now - lastDraw < 32) return;
+            const prefs = seasonPrefs[runningSeason];
+            seasonTime += Math.min(now - lastDraw, 100) * prefs.speed / 100000;
+            lastDraw = now;
+            const w = seasonLayer.clientWidth, h = seasonLayer.clientHeight;
+            const ratio = Math.min(devicePixelRatio, 1.5);
+            const width = Math.round(w * ratio), height = Math.round(h * ratio);
+            if (seasonLayer.width !== width || seasonLayer.height !== height) {
+                seasonLayer.width = width;
+                seasonLayer.height = height;
+                brush.setTransform(ratio, 0, 0, ratio, 0, 0);
+            }
+            brush.clearRect(0, 0, w, h);
+            const bats = runningSeason === 'Halloween';
+            const area = Math.max(90000, w * h);
+            const spacing = bats ? 14000 : runningSeason === 'Easter' ? 5000 : 2200;
+            const count = Math.min(particles.length, Math.ceil(area * prefs.density / (100 * spacing)));
+            for (let i = 0; i < count; i++) {
+                const p = particles[i];
+                const t = seasonTime * (.55 + p.depth * .75);
+                const drift = Math.sin(t * 1.1 + p.phase) * 19;
+                const x = bats ? (p.x * (w + 56) + t * 72) % (w + 56) - 28 : p.x * w + drift;
+                const y = bats ? 15 + p.y * (h - 30) + drift * .7 : (p.y * (h + 32) + t * 30) % (h + 32) - 16;
+                const size = .5 + p.depth * .7;
+                brush.save();
+                brush.translate(x, y);
+                brush.scale(size, size);
+                brush.globalAlpha = .42 + p.depth * .52;
+                drawParticle(runningSeason, t, p.phase);
+                brush.restore();
+            }
+        }
+
+        function refreshSeason() {
+            const preview = activeNavigationView === 2 && !effectsPanel.hidden;
+            const kind = preview ? previewSeason : activeNavigationView === 0 ? editorSeason : null;
+            const paused = reduceMotion || motionPreference.matches;
+            const allowed = kind && !originalUI && !document.hidden && layoutPicker.hidden &&
+                !document.body.classList.contains('starting') && !paused && seasonPrefs[kind].enabled;
+            if (preview) {
+                document.getElementById('seasonDescription').textContent = paused
+                    ? 'Paused while reduced motion is on.'
+                    : 'Appears behind your code with the ' + previewSeason + ' theme.';
+            }
+            cancelAnimationFrame(seasonFrame);
+            editorContainer.classList.toggle('has-season', !!allowed && !preview);
+            runningSeason = allowed ? kind : null;
+            if (!allowed) {
+                seasonLayer.remove();
+                return;
+            }
+            (preview ? seasonPreview : editorContainer).prepend(seasonLayer);
+            lastDraw = 0;
+            seasonFrame = requestAnimationFrame(drawSeason);
+        }
+
+        function selectSeason(name) {
+            previewSeason = name;
+            const prefs = seasonPrefs[name];
+            for (const button of effectsPanel.querySelectorAll('.season-picker button')) {
+                button.setAttribute('aria-pressed', String(button.textContent === name));
+            }
+            document.getElementById('seasonLabel').textContent = seasons[name];
+            seasonPreview.style.backgroundColor = presets[name].editor;
+            setToggleVisual(seasonEnabled, prefs.enabled);
+            for (const [slider, key] of [[seasonSpeed,'speed'], [seasonDensity,'density']]) {
+                slider.value = prefs[key];
+                slider.nextElementSibling.value = prefs[key] + '%';
+                slider.disabled = !prefs.enabled;
+            }
+            refreshSeason();
+        }
+        function resetSeasonSettings() {
+            for (const name of Object.keys(seasons)) {
+                seasonPrefs[name] = {enabled:true, speed:100, density:45};
+            }
+        }
+        if (!seasonPrefs.Christmas) resetSeasonSettings();
+        effectsPanel.querySelectorAll('.season-picker button').forEach(button =>
+            button.addEventListener('click', () => selectSeason(button.textContent)));
+        seasonEnabled.addEventListener('click', () => {
+            const prefs = seasonPrefs[previewSeason];
+            prefs.enabled = !prefs.enabled;
+            selectSeason(previewSeason);
+            saveSeasonSettings();
+        });
+        for (const [slider, key] of [[seasonSpeed,'speed'], [seasonDensity,'density']]) {
+            slider.addEventListener('input', () => {
+                seasonPrefs[previewSeason][key] = Number(slider.value);
+                slider.nextElementSibling.value = slider.value + '%';
+            });
+            slider.addEventListener('change', saveSeasonSettings);
+        }
+        document.addEventListener('visibilitychange', refreshSeason);
+        motionPreference.addEventListener('change', refreshSeason);
+        document.addEventListener('startupfinished', refreshSeason);
+
         function pickThemePage(id) {
             for (const button of themePanel.querySelectorAll('.theme-tabs [aria-controls]')) {
                 const target = button.getAttribute('aria-controls');
@@ -3710,6 +4019,9 @@ content=r"""
         }
         function previewEntry(entry, fromLibrary = false) {
             selectedCopy = fromLibrary ? entry : null;
+            editorSeason = Object.keys(seasons).find(name => name === entry.name ||
+                Object.entries(presets[name]).every(([key, color]) => entry.colors[key] === color)) || null;
+            refreshSeason();
             themeName.value = entry.name;
             displayImage(entry.image || '', entry.dim ?? 70);
             applyColors(entry.colors);
@@ -5523,6 +5835,7 @@ content=r"""
             const views = [mainBackground, hubBackground, settingsBackground];
             if (index < 0 || index >= views.length || index === activeNavigationView) return;
             activeNavigationView = index;
+            refreshSeason();
             setActiveNavigation(topIsland[index]);
             customDropdownInstances.forEach(instance => instance.close(false));
             views.forEach((view, i) => {
@@ -6435,6 +6748,8 @@ content=r"""
 
         function setAnimDuration(speed) {
             reduceMotion = speed !== 'restore';
+            settingsBackground.classList.toggle('reduce-motion', reduceMotion);
+            refreshSeason();
             const skipUrls = [
                 'https://fonts.googleapis.com/css',
                 'https://cdnjs.cloudflare.com'
@@ -6542,6 +6857,11 @@ content=r"""
                     setToggleVisual(button, settingKey ? editorSettingDefaults[settingKey] : false);
                     if (settingKey) applyEditorSetting(settingKey, editorSettingDefaults[settingKey]);
                 });
+                if (!originalUI) {
+                    resetSeasonSettings();
+                    selectSeason(previewSeason);
+                    saveSeasonSettings();
+                }
                 pywebview.api.topMost('disable');
                 toggleWindowResize(false);
                 setAnimDuration('restore');
@@ -6648,6 +6968,8 @@ content=r"""
             document.getElementById('windowPanel').hidden = false;
             document.getElementById('editorPanel').hidden = !original;
             themePanel.hidden = true;
+            effectsPanel.hidden = true;
+            refreshSeason();
             resetEditorSettingsButton.hidden = false;
             document.querySelectorAll('.settings-rail nav button').forEach((button, i) =>
                 button.setAttribute('aria-pressed', String(i === 0)));
@@ -6668,6 +6990,7 @@ content=r"""
                 await window.pywebview.api.SetOriginalUI(original);
                 displayLayout(original);
                 layoutPicker.hidden = true;
+                refreshSeason();
                 document.body.classList.remove('choosing');
                 mainBackground.inert = false;
                 sharedEditor?.focus();

@@ -1,0 +1,119 @@
+name: Discord Commit Notifications
+
+on:
+  push:
+
+permissions:
+  contents: read
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Send Discord notifications
+        env:
+          DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
+          REPOSITORY: ${{ github.repository }}
+          BRANCH: ${{ github.ref_name }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.event.after }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import subprocess
+          import time
+          import urllib.error
+          import urllib.request
+
+          webhook = os.environ.get("DISCORD_WEBHOOK", "").strip()
+          if not webhook:
+              print("DISCORD_WEBHOOK secret is not set; skipping")
+              raise SystemExit(0)
+
+          repository = os.environ.get("REPOSITORY", "")
+          branch = os.environ.get("BRANCH", "main")
+          before = os.environ.get("BEFORE", "")
+          after = os.environ.get("AFTER", "")
+
+
+          def git(*args):
+              return subprocess.check_output(
+                  ["git"] + list(args), stderr=subprocess.DEVNULL, timeout=20
+              ).decode("utf-8", "replace").strip()
+
+
+          if not after:
+              after = git("rev-parse", "HEAD")
+
+          commits = []
+          if before and not set(before) <= {"0"}:
+              try:
+                  commits = git("rev-list", "--reverse", before + ".." + after).splitlines()
+              except Exception:
+                  commits = []
+          if not commits:
+              commits = [after]
+
+          is_linux = repository.lower().endswith("-linux")
+          label = "BetterIncognito V3 (Linux)" if is_linux else "BetterIncognito V3 (Windows)"
+          color = 0x3B82F6 if is_linux else 0x22C55E
+          base_url = "https://github.com/" + repository
+
+          for sha in commits:
+              author = git("log", "-1", "--format=%an", sha) or "unknown"
+              full_message = git("log", "-1", "--format=%B", sha)
+              lines = full_message.splitlines()
+              subject = lines[0] if lines else "Commit"
+              body_lines = [
+                  line
+                  for line in lines[1:]
+                  if not line.strip().lower().startswith("co-authored-by:")
+              ]
+              body = "\n".join(body_lines).strip()
+              stat = git("show", "--shortstat", "--format=", sha) or "No file changes"
+              description = "**" + subject[:300] + "**"
+              if body:
+                  description += "\n" + body[:600]
+              description = description[:3800]
+              embed = {
+                  "title": "New commit pushed to " + label,
+                  "description": description,
+                  "color": color,
+                  "url": base_url + "/commit/" + sha,
+                  "fields": [
+                      {"name": "Repository", "value": label, "inline": True},
+                      {"name": "Branch", "value": branch or "main", "inline": True},
+                      {"name": "Commit", "value": "`" + sha[:7] + "`", "inline": True},
+                      {"name": "Author", "value": author[:1020], "inline": True},
+                      {"name": "Changes", "value": stat[:1020], "inline": False},
+                  ],
+                  "footer": {"text": "BetterIncognito Git Notifier"},
+              }
+              payload = json.dumps(
+                  {"username": "BetterIncognito Git", "embeds": [embed]}
+              ).encode("utf-8")
+              request = urllib.request.Request(
+                  webhook,
+                  data=payload,
+                  headers={
+                      "Content-Type": "application/json",
+                      "User-Agent": "BetterIncognito-GitHub-Action",
+                  },
+                  method="POST",
+              )
+              try:
+                  with urllib.request.urlopen(request, timeout=10) as response:
+                      response.read()
+                  print("Notified Discord for " + sha[:7] + ": " + subject)
+              except Exception as error:
+                  print("Discord webhook failed for " + sha[:7] + ": " + str(error))
+                  raise SystemExit(1)
+              time.sleep(0.75)
+          PY

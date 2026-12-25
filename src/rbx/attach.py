@@ -3,7 +3,7 @@ import time
 from .instance import instance
 from .mem import memory
 
-homename = "LuaApp"
+homename = "LuaApp" # this is weird, sometimes its LuaApp when you're inside a game but i dont think there's a better solution? gameloaded?
 
 processname = "RobloxPlayerBeta.exe"
 
@@ -74,16 +74,16 @@ class attachment:
     def refresh(self):
         self.datamodel = instance(self.mem, self.offs)
         if not self.mem.valid():
-            return self.fail("roblox is not attached")
+            return self.fail("A rare error has been caught")
         realaddress = self.resolvedatamodel()
         if not realaddress:
-            return self.fail("datamodel pointer is null; is roblox loading")
+            return self.fail("DataModel is invalid")
         candidate = instance(self.mem, self.offs, realaddress)
         title = candidate.name()
         if not title:
-            return self.fail("failed to read the datamodel name")
+            return self.fail("Failed to get DataModel name!")
         if title == homename:
-            return self.fail("roblox is on the home screen; join a game")
+            return self.fail("Currently in home screen, join a game!")
         self.datamodel = candidate
         self.error = ""
         return True
@@ -96,9 +96,9 @@ class attachment:
             if self.refresh():
                 players = self.datamodel.findchild("Players")
                 if not players:
-                    self.fail("players service is missing; join a game")
+                    self.fail("Players service is invalid")
                 elif not players.childcount():
-                    self.fail("local player is not ready; join a game")
+                    self.fail("LocalPlayer is invalid, join a game")
                 else:
                     return True
             time.sleep(0.1)

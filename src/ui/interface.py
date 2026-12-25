@@ -932,6 +932,61 @@ class BetterIncognitoInterfaceAPI:
                 pass
         self.ConsoleWindowHidden = True
 
+    def ConsoleCreate(self):
+        if getattr(BetterIncognitoInterface, 'console_window', None) is None:
+            self.ConsoleWindow()
+        else:
+            try:
+                BetterIncognitoInterface.console_window.show()
+            except Exception:
+                pass
+        self.ConsoleWindowHidden = False
+
+    def ConsoleDestroy(self):
+        console = getattr(BetterIncognitoInterface, 'console_window', None)
+        if console is not None:
+            try:
+                console.hide()
+            except Exception:
+                pass
+        self.ConsoleWindowHidden = True
+
+    def ConsoleShow(self):
+        self.ConsoleCreate()
+
+    def ConsoleHidden(self):
+        console = getattr(BetterIncognitoInterface, 'console_window', None)
+        return console is None or self.ConsoleWindowHidden
+
+    def ConsolePrint(self, text, kind="output"):
+        self.ConsoleCreate()
+        type_name = {
+            "output": "Enum.MessageType.MessageOutput",
+            "info": "Enum.MessageType.MessageOutput",
+            "warning": "Enum.MessageType.MessageWarning",
+            "error": "Enum.MessageType.MessageError",
+        }.get(str(kind).lower(), "Enum.MessageType.MessageOutput")
+        self.messageHandler({"args": [str(text), type_name]})
+
+    def ConsoleSetTitle(self, title):
+        console = getattr(BetterIncognitoInterface, 'console_window', None)
+        if console is not None:
+            try:
+                console.set_title(str(title))
+            except Exception:
+                try:
+                    console.evaluate_js(f"document.querySelector('.top-bar strong').textContent = {json.dumps(str(title))};")
+                except Exception:
+                    pass
+
+    def ConsoleClear(self):
+        console = getattr(BetterIncognitoInterface, 'console_window', None)
+        if console is not None and self._console_ready:
+            try:
+                console.evaluate_js("document.querySelector('.output').innerHTML = '';")
+            except Exception:
+                pass
+
     def messageHandler(self, data):
         if not getattr(BetterIncognitoInterface, 'console_window', None):
             return
@@ -1037,9 +1092,11 @@ class BetterIncognitoInterface:
     main_window = None
     console_window = None
     interface_api: BetterIncognitoInterfaceAPI = None
+    instance = None
 
     def __init__(self):
         self.interface_api = BetterIncognitoInterfaceAPI()
+        BetterIncognitoInterface.instance = self
         self.main_window = webview.create_window(
             'BetterIncognito V3',
             html=self.interface_api._layout_html(html_ui).replace("/*saved-theme*/{}", json.dumps(self.interface_api._theme["colors"])),

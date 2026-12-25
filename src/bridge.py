@@ -616,6 +616,85 @@ def setclipboard(text):
         user32.CloseClipboard()
     return "ok"
 
+
+def _console_instance():
+    try:
+        from src.ui.interface import BetterIncognitoInterface
+    except Exception:
+        return None
+    return getattr(BetterIncognitoInterface, "instance", None)
+
+
+def rconsolecreate():
+    instance = _console_instance()
+    if instance is not None:
+        try:
+            instance.interface_api.ConsoleCreate()
+        except Exception:
+            pass
+    return "ok"
+
+
+def rconsoledestroy():
+    instance = _console_instance()
+    if instance is not None:
+        try:
+            instance.interface_api.ConsoleDestroy()
+        except Exception:
+            pass
+    return "ok"
+
+
+def rconsoleshow():
+    instance = _console_instance()
+    if instance is not None:
+        try:
+            instance.interface_api.ConsoleShow()
+        except Exception:
+            pass
+    return "ok"
+
+
+def rconsolehidden():
+    instance = _console_instance()
+    if instance is None:
+        return True
+    try:
+        return bool(instance.interface_api.ConsoleHidden())
+    except Exception:
+        return True
+
+
+def rconsoleprint(text, kind="output"):
+    instance = _console_instance()
+    if instance is not None:
+        try:
+            instance.interface_api.ConsolePrint(str(text), kind)
+        except Exception:
+            pass
+    return "ok"
+
+
+def rconsolesettitle(title):
+    instance = _console_instance()
+    if instance is not None:
+        try:
+            instance.interface_api.ConsoleSetTitle(str(title))
+        except Exception:
+            pass
+    return "ok"
+
+
+def rconsoleclear():
+    instance = _console_instance()
+    if instance is not None:
+        try:
+            instance.interface_api.ConsoleClear()
+        except Exception:
+            pass
+    return "ok"
+
+
 routes = {
     "readfile": lambda body: vault.readfile(body.get("path", "")).decode("utf-8", "replace"),
     "writefile": lambda body: "ok" if vault.writefile(body.get("path", ""), body.get("data", "")) else "fail",
@@ -630,6 +709,16 @@ routes = {
     "request": lambda body: json.dumps(sendrequest(body)[0]),
     "setclipboard": lambda body: setclipboard(body.get("text", "")),
     "crypt_random": lambda body: cryptrandom(body.get("size", 0)),
+    "rconsolecreate": lambda body: rconsolecreate(),
+    "rconsoledestroy": lambda body: rconsoledestroy(),
+    "rconsoleshow": lambda body: rconsoleshow(),
+    "rconsolehidden": lambda body: "true" if rconsolehidden() else "false",
+    "rconsoleprint": lambda body: rconsoleprint(body.get("text", "")),
+    "rconsoleinfo": lambda body: rconsoleprint(body.get("text", ""), "info"),
+    "rconsolewarn": lambda body: rconsoleprint(body.get("text", ""), "warning"),
+    "rconsoleerr": lambda body: rconsoleprint(body.get("text", ""), "error"),
+    "rconsolesettitle": lambda body: rconsolesettitle(body.get("title", "")),
+    "rconsoleclear": lambda body: rconsoleclear(),
 }
 
 class handler(BaseHTTPRequestHandler):

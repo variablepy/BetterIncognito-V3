@@ -1,4 +1,4 @@
-MIT License
+MIT License with Mandatory Attribution Addendum
 
 Copyright (c) 2026 faded
 
@@ -11,6 +11,18 @@ furnished to do so, subject to the following conditions:
 
 The above copyright notice and this permission notice shall be included in all
 copies or substantial portions of the Software.
+
+MANDATORY CREDITS REQUIREMENT
+
+Any person who uses, runs, copies, modifies, distributes, or otherwise makes
+use of this Software or any derivative work MUST provide clear and visible
+credit to the original project and its author, faded, while using it.
+
+This credit must appear in the software's user interface, documentation, README,
+or another prominent location appropriate to the use, and must identify the
+original project and author in a form that is readily visible to users.
+Removing, hiding, or failing to provide this credit is a violation of this
+License and terminates the user's right to use the Software.
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,

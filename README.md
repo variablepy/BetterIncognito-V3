@@ -12,11 +12,9 @@ This is the official and latest source code of **BetterIncognito**.
 
 ## Learning and Usage
 This repository is a resource for learning and understanding. We hope that by making this code available, we can support the community in using and improving their own software safely and effectively.
-This project Init script which loads the environment was removed which mean you have to code your own.
 
 ## License
-Please ensure you **[read and follow the license](/LICENSE.md)** associated with this project. The license outlines the permissible uses and restrictions for this code. Adhering to these terms is crucial for legal use and further development of the software.
-
+Please ensure you **[read and follow the license](/LICENSE)** associated with this project. The license outlines the permissible uses and restrictions for this code, including the **mandatory requirement to provide visible credit to the original project and author while using this software**. Adhering to these terms is crucial for legal use and further development of the software.
 
 ## Credits
 Thanks To these people who inspired me to make another generation of skids happy

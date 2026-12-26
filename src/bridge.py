@@ -1732,7 +1732,7 @@ class handler(BaseHTTPRequestHandler):
                 if runner is None:
                     self.send(503, "the bridge has no memory access")
                     return
-                text, failed = runner.scriptbytecode(request.get("path", ""))
+                text, failed = runner.scriptbytecode(request)
                 if failed:
                     self.send(404, "the script bytecode is not readable")
                     return
@@ -1828,10 +1828,10 @@ class bridge:
             return 0
         return getattr(node, "addr", 0) or 0
 
-    def scriptbytecode(self, name):
+    def scriptbytecode(self, payload):
         if self.service is None:
             return ("", True)
-        return self.service.scriptbytecode({"path": name})
+        return self.service.scriptbytecode(payload)
 
     def fill(self, name, source, chunkname=None):
         if self.mem is None or not self.mem.valid():

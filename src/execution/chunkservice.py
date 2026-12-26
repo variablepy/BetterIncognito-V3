@@ -3,6 +3,7 @@ import threading
 import time
 
 from . import chunkpool
+from ..rbx.instance import instance
 from ..update.offsets import getoffsets
 
 requestslot = "request"
@@ -188,19 +189,35 @@ class service:
     def scriptbytecode(self, payload):
         import base64
 
-        name = payload.get("path", "") if isinstance(payload, dict) else payload
         if not isinstance(name, str) or not name:
-            return ("", True)
+            name = payload.get("path", "")
+            token = payload.get("token", "")
+        else:
+            name = payload
+            token = ""
 
-        node = self.root
-        for piece in name.split("."):
-            if piece == "game" and node is self.root:
-                continue
-            if not node or not node.addr:
-                return ("", True)
-            node = node.findchild(piece)
-            if not node or not node.addr:
-                return ("", True)
+        node = None
+        if isinstance(token, str) and token:
+            host = self.root.findchild("CoreGui").findchild("bihost")
+            holder = host.findchild(token) if host else None
+            if holder and holder.addr and holder.classname() == "ObjectValue":
+                offs = self.offs or getoffsets()
+                target = self.mem.readptr(holder.addr + offs.get("ObjectValue.Value"))
+                if target and 0x10000 < target < 0x7FFFFFFFFFFF:
+                    node = instance(self.mem, self.offs, target)
+        elif isinstance(name, str) and name:
+            node = self.root
+            for piece in name.split("."):
+                if piece == "game" and node is self.root:
+                    continue
+                if not node or not node.addr:
+                    return ("", True)
+                node = node.findchild(piece)
+                if not node or not node.addr:
+                    return ("", True)
+
+        if not node or not node.addr:
+            return ("", True)
 
         kind = node.classname()
         if kind not in ("LocalScript", "ModuleScript", "Script", "CoreScript"):

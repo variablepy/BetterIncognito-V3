@@ -72,6 +72,9 @@ OFFSETS = {
         "Value": 0xA0,
         "StringLength": 0x10,
     },
+    "ObjectValue": {
+        "Value": 0xA0,
+    },
 }
 
 

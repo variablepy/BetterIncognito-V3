@@ -361,10 +361,47 @@ bi.addfunc("getscriptbytecode", function(target)
 	local okname, full = pcall(function()
 		return target:GetFullName()
 	end)
-	if not okname or type(full) ~= "string" or full == "" then
-		return nil
+	local body = nil
+	if okname and type(full) == "string" and full ~= "" then
+		body = bi.bridge("getscriptbytecode", { path = full })
 	end
-	local body = bi.bridge("getscriptbytecode", { path = full })
+	if body == nil or body == "" then
+		local okhost, service = pcall(function()
+			return bi.rawgame:GetService("CoreGui")
+		end)
+		if okhost and service ~= nil then
+			local host = service:FindFirstChild("bihost")
+			if host == nil then
+				local okmade, made = pcall(function()
+					local folder = Instance.new("Folder")
+					folder.Name = "bihost"
+					folder.Parent = service
+					return folder
+				end)
+				if okmade then
+					host = made
+				end
+			end
+			if host ~= nil then
+				bi.scriptrefcounter = (bi.scriptrefcounter or 0) + 1
+				local token = "bi_script_" .. tostring(bi.scriptrefcounter)
+				local okholder, holder = pcall(function()
+					local value = Instance.new("ObjectValue")
+					value.Name = token
+					value.Value = target
+					value.Parent = host
+					return value
+				end)
+				if okholder and holder ~= nil then
+					body = bi.bridge("getscriptbytecode", { token = token })
+					pcall(function()
+						holder.Value = nil
+						holder:Destroy()
+					end)
+				end
+			end
+		end
+	end
 	if body == nil or body == "" then
 		return nil
 	end
@@ -377,6 +414,18 @@ end)
 
 bi.addfunc("dumpstring", function(target)
 	return bi.getfunc("getscriptbytecode")(target)
+end)
+
+bi.addfunc("getscripthash", function(target)
+	local bytecode = bi.getfunc("getscriptbytecode")(target)
+	if type(bytecode) ~= "string" or bytecode == "" then
+		return nil
+	end
+	local cryptlib = bi.getfunc("crypt")
+	if type(cryptlib) ~= "table" or type(cryptlib.hash) ~= "function" then
+		return nil
+	end
+	return cryptlib.hash(bytecode, "sha384")
 end)
 
 

@@ -1603,7 +1603,7 @@ content=r"""
     </style>
     <style id="capsuleStyles">
         body, html {
-            --header: 58px;
+            --header: 40px;
             height: 100%;
             margin: 0;
             background-color: var(--shell, #303030);
@@ -1650,8 +1650,9 @@ content=r"""
             width: 218px;
             height: 100%;
             max-width: 40%;
-            margin-right: 10px;
-            border-radius: 16px;
+            margin-right: 0;
+            border-right: 1px solid var(--line, #343434);
+            border-radius: 0;
             flex: none;
             overflow: hidden;
         }
@@ -1799,11 +1800,13 @@ content=r"""
             display: flex;
             align-items: center;
             flex: none;
-            padding: 10px 12px 6px;
+            box-sizing: border-box;
+            padding: 3px 10px;
             gap: 6px;
-            height: 34px;
+            height: 36px;
             background: var(--editor, #242424);
-            border-radius: 16px 16px 0 0;
+            border-radius: 0;
+            border-bottom: 1px solid color-mix(in srgb, var(--text, #e2e2e2) 6%, transparent);
         }
 
         .tabs-gradient-wrapper {
@@ -1837,7 +1840,7 @@ content=r"""
             display: flex;
             align-items: center;
             gap: 7px;
-            height: 30px;
+            height: 28px;
             min-width: 0;
             max-width: 190px;
             padding: 0 7px 0 10px;
@@ -1845,7 +1848,7 @@ content=r"""
             flex: none;
             background-color: transparent;
             border: 1px solid transparent;
-            border-radius: 10px;
+            border-radius: 4px;
             color: var(--muted, #b6b6b6);
             font-size: 12px;
             font-weight: 500;
@@ -1861,8 +1864,8 @@ content=r"""
         }
 
         .tab.active {
-            background-color: var(--active, #454545);
-            border-color: transparent;
+            background-color: color-mix(in srgb, var(--text, #e2e2e2) 8%, var(--editor, #242424));
+            border-color: color-mix(in srgb, var(--text, #e2e2e2) 5%, transparent);
             color: var(--text, #f2f2f2);
             box-shadow: none;
         }
@@ -1944,7 +1947,7 @@ content=r"""
             min-height: 0;
             overflow: hidden;
             background: var(--editor, #242424);
-            border-radius: 0 0 16px 16px;
+            border-radius: 0;
         }
 
         .drag, .left-drag-bar, .top-navigation, .actions, .holder {
@@ -1957,31 +1960,35 @@ content=r"""
             position: absolute;
             inset: 0 0 auto;
             height: var(--header);
-            padding: 0 12px 0 18px;
+            box-sizing: border-box;
+            padding: 0 8px 0 12px;
             justify-content: space-between;
             touch-action: none;
+            background: var(--editor, #242424);
+            border-bottom: 1px solid color-mix(in srgb, var(--text, #e2e2e2) 6%, transparent);
         }
 
         .left-drag-bar { gap: 8px; }
-        .left-drag-bar h2 { font-size: 15px; letter-spacing: -.45px; margin: 0; }
+        .left-drag-bar h2 { font-size: 13px; font-weight: 600; letter-spacing: -.3px; margin: 0; }
+        .left-drag-bar > svg { width: 19px; height: 22px; opacity: .85; }
         #version_app { color: var(--muted, #b6b6b6); font-size: 11px; }
         .top-island { position: absolute; left: 50%; transform: translateX(-50%); }
-        .top-navigation { background: var(--surface, #242424); padding: 4px; border-radius: 24px; gap: 3px; }
+        .top-navigation { background: transparent; padding: 0; border-radius: 0; gap: 2px; }
         .window-controls {
             display: flex;
             align-items: center;
             gap: 3px;
-            padding: 3px;
+            padding: 0;
             flex: none;
-            border-radius: 22px;
-            background: var(--surface, #242424);
+            border-radius: 0;
+            background: transparent;
         }
         .window-button {
             display: grid;
             place-items: center;
             width: 32px;
             height: 30px;
-            border-radius: 18px;
+            border-radius: 3px;
             padding: 0;
             border: none;
             color: var(--text, #e2e2e2);
@@ -2002,13 +2009,13 @@ content=r"""
             align-items: center;
             justify-content: center;
             flex: none;
-            height: 32px;
+            height: 28px;
             padding: 0 11px;
             color: var(--text, #e2e2e2);
             font: 600 12px Inter, system-ui, sans-serif;
             background: transparent;
             border: none;
-            border-radius: 18px;
+            border-radius: 3px;
             cursor: pointer;
             transition: background-color .16s ease, color .16s ease;
         }
@@ -2017,6 +2024,11 @@ content=r"""
         .capsule svg { width: 17px; height: 17px; flex: none; }
         .capsule:hover { background: var(--hover, #383838); }
         .capsule.active, .capsule[aria-expanded="true"] { background: var(--active, #454545); }
+        .top-navigation .capsule { color: var(--muted, #b6b6b6); padding-inline: 10px; }
+        .top-navigation .capsule.active {
+            background: color-mix(in srgb, var(--text, #e2e2e2) 7%, transparent);
+            color: var(--text, #e2e2e2);
+        }
         .capsule:focus-visible {
             outline: 2px solid var(--text, #e2e2e2);
             outline-offset: 1px;
@@ -2041,14 +2053,27 @@ content=r"""
             .capsule, .capsule > span { transition: none; }
         }
 
-        #execute { background: var(--accent, #e2e2e2); color: var(--accentText, #242424); padding: 0 13px; }
-        #execute:hover { filter: brightness(1.12); }
-        .actions { flex: none; height: 50px; gap: 4px; padding: 0 4px 0 10px; }
-        .holder { margin-right: auto; gap: 9px; font-size: 12px; font-weight: 500; }
+        #execute { background: transparent; color: var(--text, #e2e2e2); padding: 0 10px; }
+        #execute:hover { background: var(--hover, #383838); }
+        .actions {
+            flex: none;
+            height: 28px;
+            gap: 2px;
+            padding: 0 6px 0 12px;
+            background: var(--editor, #242424);
+            border-top: 1px solid color-mix(in srgb, var(--text, #e2e2e2) 6%, transparent);
+            color: var(--muted, #b6b6b6);
+        }
+        .holder { margin-right: auto; gap: 7px; font-size: 11px; font-weight: 500; }
+        .actions .capsule { height: 24px; padding-inline: 8px; color: var(--muted, #b6b6b6); }
+        .actions .capsule:hover { color: var(--text, #e2e2e2); }
+        .actions .capsule svg { width: 16px; height: 16px; }
+        .actions .capsule > span { display: none; }
+        .tabs-wrapper > .capsule { height: 28px; }
 
         .status {
-            width: 9px;
-            height: 9px;
+            width: 7px;
+            height: 7px;
             flex: none;
             background-color: var(--error, #ff4545);
             border-radius: 50%;
@@ -2254,7 +2279,7 @@ content=r"""
 
         .main-background, .settings-background, .hub-background {
             position: absolute;
-            inset: var(--header) 12px 0;
+            inset: var(--header) 0 0;
             contain: layout;
         }
 
@@ -3139,6 +3164,188 @@ content=r"""
             from { transform: translateX(0); }
             to { transform: translateX(150%); }
         }
+    </style>
+    <style id="secondaryViewStyles">
+        .left-container {
+            box-sizing: border-box;
+            width: 208px;
+            background: var(--editor, #242424);
+            border-right-color: color-mix(in srgb, var(--text, #e2e2e2) 7%, transparent);
+        }
+        .bottom-left-container { margin-top: 4px; padding: 0 6px 10px; }
+        .folder-section + .folder-section {
+            padding-top: 8px;
+            border-top-color: color-mix(in srgb, var(--text, #e2e2e2) 6%, transparent);
+        }
+        .folder-header { height: 30px; letter-spacing: .035em; border-radius: 3px; }
+        .files-container-wrapper { max-height: none; overflow-y: hidden; }
+        .file { padding: 5px 7px 5px 12px; border-radius: 3px; }
+        .file-wrapper { border-radius: 3px; }
+        #filesToggle {
+            width: 30px;
+            padding: 0;
+            margin-right: 2px;
+            color: var(--muted, #b6b6b6);
+            border: 1px solid transparent;
+        }
+        #filesToggle > span { display: none; }
+        #filesToggle svg { width: 16px; height: 16px; }
+        #filesToggle[aria-expanded="true"] {
+            background: color-mix(in srgb, var(--text, #e2e2e2) 7%, transparent);
+            border-color: color-mix(in srgb, var(--text, #e2e2e2) 7%, transparent);
+            color: var(--text, #e2e2e2);
+        }
+        /* Match the editor's compact, flat chrome in the secondary views. */
+        .settings-background, .hub-background {
+            bottom: 0;
+            border-radius: 0;
+            background: var(--editor, #242424);
+        }
+        .settings-page {
+            max-width: none;
+            grid-template-columns: 164px minmax(0, 1fr);
+            gap: 0;
+            padding: 0;
+        }
+        .settings-rail {
+            min-height: 0;
+            overflow-y: auto;
+            box-sizing: border-box;
+            padding: 16px 10px 12px;
+            gap: 12px;
+            border-right: 1px solid color-mix(in srgb, var(--text, #e2e2e2) 6%, transparent);
+        }
+        .settings-rail .page-title { margin: 0 8px 8px; font-size: 16px; }
+        .settings-rail nav { gap: 3px; }
+        .settings-background .settings-rail nav::before { display: none; }
+        .settings-rail nav button {
+            min-height: 32px;
+            padding: 7px 9px;
+            border-radius: 4px;
+            font-size: 12px;
+            color: var(--muted, #b6b6b6);
+        }
+        .settings-background .settings-page .settings-rail nav button[aria-pressed=true] {
+            background: color-mix(in srgb, var(--text, #e2e2e2) 8%, transparent);
+            color: var(--text, #e2e2e2);
+        }
+        .settings-page .settings-section {
+            min-width: 0;
+            min-height: 0;
+            padding: 16px 22px;
+            border-radius: 0;
+            background: transparent;
+        }
+        .settings-page .settings-section-title { margin: 0 0 12px; font-size: 14px; }
+        .settings-page .setting-option { padding: 12px 0; gap: 16px; }
+        .setting-option + .setting-option {
+            border-color: color-mix(in srgb, var(--text, #e2e2e2) 6%, transparent);
+        }
+        .settings-page small { padding: 2px 5px; border-radius: 3px; font-size: 9px; }
+        .settings-option-button-1, .hub-action-btn, .hub-card-btn,
+        .hub-page-btn, .ui-dropdown-trigger {
+            height: 30px;
+            border-radius: 4px;
+            padding-inline: 10px;
+            font-weight: 500;
+        }
+        .settings-rail .settings-option-button-1 {
+            flex: none;
+            margin-inline: 0;
+            width: 100%;
+            box-sizing: border-box;
+            background: color-mix(in srgb, var(--text, #e2e2e2) 5%, transparent);
+            border: 0;
+            border-radius: 4px;
+            justify-content: center;
+            padding: 0 8px;
+            height: 30px;
+            min-height: 30px;
+            gap: 6px;
+            white-space: nowrap;
+            font-size: 11px;
+            font-weight: 500;
+            color: var(--text, #e2e2e2);
+        }
+        .settings-rail .settings-option-button-1:hover {
+            background: color-mix(in srgb, var(--text, #e2e2e2) 10%, transparent);
+        }
+        .settings-rail .layout-switch { margin-top: auto; }
+        .settings-rail #resetEditorSettings { margin-top: -6px; justify-content: center; }
+        .slider-value, .theme-preview, .theme-preview strong, .swatch { border-radius: 4px; }
+        #themePanel { padding: 16px 22px; }
+        #themePanel :is(.theme-tabs,.image-actions,.theme-footer,.library-row) button,
+        #presetList button, #themeName { border-radius: 4px; padding: 6px 10px; }
+        .theme-tools button { border-radius: 4px; padding: 6px 10px; }
+
+        .hub-background { padding: 12px; gap: 10px; }
+        .hub-toolbar { gap: 8px; min-width: 0; }
+        .hub-toolbar .page-title { font-size: 16px; margin: 0 8px 0 0; }
+        .hub-query {
+            box-sizing: border-box;
+            height: 30px;
+            padding: 0 10px;
+            border-radius: 4px;
+            background: color-mix(in srgb, var(--text, #e2e2e2) 5%, transparent);
+            border: 1px solid color-mix(in srgb, var(--text, #e2e2e2) 8%, transparent);
+        }
+        .ui-dropdown-menu { border-radius: 5px; }
+        .ui-dropdown-option { border-radius: 3px; }
+        .hub-grid {
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            grid-auto-rows: 252px;
+            gap: 10px;
+            padding-right: 2px;
+        }
+        .hub-card {
+            box-sizing: border-box;
+            padding: 0;
+            overflow: hidden;
+            border-radius: 5px;
+            border: 1px solid color-mix(in srgb, var(--text, #e2e2e2) 8%, transparent);
+            background: color-mix(in srgb, var(--text, #e2e2e2) 3%, var(--editor, #242424));
+        }
+        .hub-card:hover {
+            background: color-mix(in srgb, var(--text, #e2e2e2) 5%, var(--editor, #242424));
+            border-color: color-mix(in srgb, var(--text, #e2e2e2) 16%, transparent);
+        }
+        .hub-card-media { flex: none; height: 108px; border-radius: 0; }
+        .hub-card-body {
+            flex: 1;
+            min-height: 0;
+            height: auto;
+            padding: 10px;
+            gap: 6px;
+        }
+        .hub-tag {
+            border-radius: 3px;
+            padding: 2px 4px;
+            background: color-mix(in srgb, var(--text, #e2e2e2) 6%, transparent);
+        }
+        .hub-card-btn { height: 28px; }
+        .hub-card-desc { height: 16px; -webkit-line-clamp: 1; }
+        .hub-card-btn.primary {
+            background: color-mix(in srgb, var(--text, #e2e2e2) 12%, var(--editor, #242424));
+            color: var(--text, #e2e2e2);
+        }
+        .hub-pagination {
+            min-height: 30px;
+            padding-top: 8px;
+            border-top: 1px solid color-mix(in srgb, var(--text, #e2e2e2) 6%, transparent);
+        }
+        .hub-page-btn { height: 26px; min-width: 26px; }
+        .hub-page-btn.active {
+            background: color-mix(in srgb, var(--text, #e2e2e2) 12%, transparent);
+            color: var(--text, #e2e2e2);
+        }
+        @media (max-width: 720px) {
+            .settings-page { grid-template-columns: 140px minmax(0, 1fr); }
+            .settings-page .settings-section, #themePanel { padding: 14px; }
+            .hub-toolbar { flex-wrap: wrap; }
+            .hub-toolbar .page-title { flex-basis: 100%; }
+        }
+    </style>
+    <style>
         .choosing .top-island { visibility: hidden; }
         .choosing .window-controls, .starting .window-controls { position: relative; z-index: 101; }
         .starting .top-island, .starting .main-background { visibility: hidden; }
@@ -3154,6 +3361,7 @@ content=r"""
         function selectStyles(original) {
             document.getElementById('originalStyles').media = original ? 'all' : 'not all';
             document.getElementById('capsuleStyles').media = original ? 'not all' : 'all';
+            document.getElementById('secondaryViewStyles').media = original ? 'not all' : 'all';
         }
         selectStyles(originalUI);
         const initialColors = /*saved-theme*/{};
@@ -3260,7 +3468,7 @@ content=r"""
                     <button type="button" aria-controls="themePanel" aria-pressed="false">Themes <small>Beta</small></button>
                 </nav>
                 <button type="button" class="settings-option-button-1 layout-switch" id="switchLayout">Use Old UI</button>
-                <button type="button" id="resetEditorSettings" class="settings-option-button-1"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4v6h6M4 10a8 8 0 1 1 1 7"/></svg>Reset preferences</button>
+                <button type="button" id="resetEditorSettings" class="settings-option-button-1">Reset preferences</button>
             </div>
             <section id="windowPanel" class="settings-section">
                 <h3 class="settings-section-title"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h18v16H3zM3 9h18M6 6.5h.1M9 6.5h.1"/></svg>Window</h3>
@@ -6966,12 +7174,56 @@ content=r"""
         const filesToggle = document.getElementById('filesToggle');
         const switchLayout = document.getElementById('switchLayout');
         const layoutWidths = new Map();
+        let explorerAnimation = null;
+        let explorerSavedWidth = '';
+        function settleExplorer(open) {
+            explorerAnimation?.cancel();
+            explorerAnimation = null;
+            leftContainer.style.width = explorerSavedWidth;
+            leftContainer.hidden = !open;
+            leftContainer.inert = !open;
+            leftContainer.removeAttribute('aria-hidden');
+            filesToggle.setAttribute('aria-expanded', String(open));
+            filesToggle.title = open ? 'Hide files' : 'Show files';
+            layoutActiveEditor();
+        }
+        function toggleExplorer() {
+            if (originalUI) return;
+            const open = filesToggle.getAttribute('aria-expanded') !== 'true';
+            const start = leftContainer.hidden ? 0 : leftContainer.getBoundingClientRect().width;
+            if (!explorerAnimation) explorerSavedWidth = leftContainer.style.width;
+            explorerAnimation?.cancel();
+            explorerAnimation = null;
+            leftContainer.style.width = explorerSavedWidth;
+            leftContainer.hidden = false;
+            const expandedWidth = leftContainer.getBoundingClientRect().width;
+            leftContainer.inert = !open;
+            leftContainer.setAttribute('aria-hidden', String(!open));
+            filesToggle.setAttribute('aria-expanded', String(open));
+            filesToggle.title = open ? 'Hide files' : 'Show files';
+            if (!open && leftContainer.contains(document.activeElement)) filesToggle.focus();
+            if (reduceMotion || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+                settleExplorer(open);
+                return;
+            }
+            const animation = leftContainer.animate([
+                { width: start + 'px', opacity: start === 0 ? 0 : 1 },
+                { width: (open ? expandedWidth : 0) + 'px', opacity: open ? 1 : 0 }
+            ], { duration: 220, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'both' });
+            explorerAnimation = animation;
+            animation.finished.then(() => {
+                if (explorerAnimation === animation) settleExplorer(open);
+            }).catch(() => {});
+        }
         function displayLayout(original) {
+            if (explorerAnimation) settleExplorer(filesToggle.getAttribute('aria-expanded') === 'true');
             layoutWidths.set(originalUI, leftContainer.style.width);
             originalUI = original;
             selectStyles(original);
             leftContainer.style.width = layoutWidths.get(original) || '';
             leftContainer.hidden = !original && filesToggle.getAttribute('aria-expanded') !== 'true';
+            leftContainer.inert = leftContainer.hidden;
+            filesToggle.title = leftContainer.hidden ? 'Show files' : 'Hide files';
             const toolbar = document.querySelector(original ? '.action-buttons' : '.tabs-wrapper');
             if (original) toolbar.prepend(executeButton);
             else toolbar.append(executeButton);
@@ -7024,11 +7276,7 @@ content=r"""
                 switchLayout.disabled = false;
             }
         });
-        filesToggle.addEventListener('click', () => {
-            leftContainer.hidden = !leftContainer.hidden;
-            filesToggle.setAttribute('aria-expanded', String(!leftContainer.hidden));
-            layoutActiveEditor();
-        });
+        filesToggle.addEventListener('click', toggleExplorer);
 
         function applySidebarResize() {
             sidebarResizeFrame = null;
@@ -7037,6 +7285,7 @@ content=r"""
         }
 
         function initResize(e) {
+            if (explorerAnimation) settleExplorer(true);
             sidebarLeft = leftContainer.getBoundingClientRect().left;
             sidebarResizeX = e.clientX;
             window.addEventListener('mousemove', startResizing, false);

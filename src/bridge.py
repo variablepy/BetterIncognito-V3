@@ -1390,6 +1390,19 @@ def rconsolesettitle(title):
     return "ok"
 
 
+def rconsoleinput(body):
+    instance = _console_instance()
+    if instance is None:
+        raise denied("rconsoleinput: console UI unavailable")
+    api = instance.interface_api
+    operation = body.get("operation")
+    if operation == "start":
+        return api.ConsoleInputStart()
+    if operation == "poll":
+        return json.dumps(api.ConsoleInputPoll(body.get("id", "")))
+    raise denied("rconsoleinput: invalid operation")
+
+
 def rconsoleclear():
     instance = _console_instance()
     if instance is not None:
@@ -1434,6 +1447,7 @@ routes = {
     "rconsoleerr": lambda body: rconsoleprint(body.get("text", ""), "error"),
     "rconsolesettitle": lambda body: rconsolesettitle(body.get("title", "")),
     "rconsoleclear": lambda body: rconsoleclear(),
+    "rconsoleinput": rconsoleinput,
     "queue_on_teleport": lambda body: queue_teleport(body.get("script", "")),
     "clear_teleport_queue": lambda body: clear_teleport_queue(),
     "gc_instances_init": lambda body: gc_instances_init(body),

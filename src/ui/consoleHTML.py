@@ -287,6 +287,11 @@ content=r"""
             .search-icon { display: none; }
         }
     </style>
+    <style>
+        body { display: flex; flex-direction: column; height: 100vh; }
+        .top-bar { flex-shrink: 0; }
+        .output { flex: 1; min-height: 0; height: auto; }
+    </style>
 </head>
 <body>
     <div class="top-bar pywebview-drag-region">
@@ -305,8 +310,46 @@ content=r"""
     </div>
     <div class="output">
     </div>
+    <form id="console-input-form" hidden style="padding: 8px; flex-shrink: 0;">
+        <input id="console-input" type="text" aria-label="Console input" placeholder="Enter input and press Enter" autocomplete="off" style="box-sizing: border-box; width: 100%; padding: 8px; color: var(--text, #eee); background: var(--console, #242424); border: 1px solid var(--muted, #777);">
+    </form>
 </body>
 <script>
+    const inputForm = document.getElementById('console-input-form');
+    const inputField = document.getElementById('console-input');
+    let inputRequest = null;
+    let checkingInput = false;
+    setInterval(async () => {
+        if (checkingInput || !window.pywebview || !window.pywebview.api) return;
+        checkingInput = true;
+        try {
+            const id = await window.pywebview.api.ConsoleInputPending();
+            inputForm.hidden = !id;
+            if (id !== inputRequest) {
+                inputRequest = id;
+                inputField.value = '';
+                if (id) inputField.focus();
+            }
+        } catch (error) {
+            inputForm.hidden = true;
+        } finally {
+            checkingInput = false;
+        }
+    }, 100);
+    inputForm.addEventListener('submit', async event => {
+        event.preventDefault();
+        if (!inputRequest || inputField.disabled) return;
+        inputField.disabled = true;
+        try {
+            if (await window.pywebview.api.ConsoleInputSubmit(inputRequest, inputField.value)) {
+                inputForm.hidden = true;
+                inputRequest = null;
+            }
+        } finally {
+            inputField.disabled = false;
+        }
+    });
+
     function setConsoleLayout(original) {
         document.getElementById('originalStyles').media = original ? 'all' : 'not all';
         document.getElementById('capsuleStyles').media = original ? 'not all' : 'all';

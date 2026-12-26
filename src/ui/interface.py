@@ -105,6 +105,8 @@ class BetterIncognitoInterfaceAPI:
             self._theme = self._theme_entry({"name": "Dark", "colors": {}})
         self._workspace_lock = threading.RLock()
         self._console_lock = threading.Lock()
+        self._console_input = None
+        self._console_input_counter = 0
         self._console_messages = deque()
         self._console_timer = None
         self._console_ready = False
@@ -951,6 +953,7 @@ class BetterIncognitoInterfaceAPI:
                 pass
 
     def CloseConsole(self):
+        self.ConsoleInputCancel()
         console = getattr(BetterIncognitoInterface, 'console_window', None)
         if console is not None:
             try:
@@ -970,6 +973,7 @@ class BetterIncognitoInterfaceAPI:
         self.ConsoleWindowHidden = False
 
     def ConsoleDestroy(self):
+        self.ConsoleInputCancel()
         console = getattr(BetterIncognitoInterface, 'console_window', None)
         if console is not None:
             try:
@@ -1009,6 +1013,56 @@ class BetterIncognitoInterfaceAPI:
                     console.evaluate_js(f"document.querySelector('.top-bar strong').textContent = {json.dumps(title_text)};")
                 except Exception:
                     pass
+
+    def ConsoleInputStart(self):
+        with self._console_lock:
+            if self._closing:
+                raise RuntimeError("rconsoleinput: console is closing")
+            if self._console_input is not None:
+                raise RuntimeError("rconsoleinput: another input request is pending")
+            self._console_input_counter += 1
+            request_id = str(self._console_input_counter)
+            self._console_input = {"id": request_id, "ready": False}
+        try:
+            self.ConsoleCreate()
+        except Exception:
+            with self._console_lock:
+                self._console_input = None
+            raise
+        return request_id
+
+    def ConsoleInputPending(self):
+        with self._console_lock:
+            request = self._console_input
+            if request is not None and not request["ready"]:
+                return request["id"]
+        return None
+
+    def ConsoleInputSubmit(self, request_id, text):
+        if not isinstance(text, str):
+            return False
+        with self._console_lock:
+            request = self._console_input
+            if request is None or request["id"] != request_id or request["ready"]:
+                return False
+            request.update(ready=True, text=text)
+        return True
+
+    def ConsoleInputCancel(self):
+        with self._console_lock:
+            request = self._console_input
+            if request is not None and not request["ready"]:
+                request.update(ready=True, error="console closed")
+
+    def ConsoleInputPoll(self, request_id):
+        with self._console_lock:
+            request = self._console_input
+            if request is None or request["id"] != request_id:
+                return {"ready": True, "error": "input request no longer exists"}
+            result = dict(request)
+            if request["ready"]:
+                self._console_input = None
+            return result
 
     def ConsoleClear(self):
         with self._console_lock:
@@ -1065,6 +1119,7 @@ class BetterIncognitoInterfaceAPI:
                 self._scheduleConsole()
 
     def stopConsole(self):
+        self.ConsoleInputCancel()
         with self._console_lock:
             self._closing = True
             if self._console_timer is not None:

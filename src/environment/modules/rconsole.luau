@@ -43,7 +43,23 @@ bi.addfunc("rconsoleclear", function()
 	bi.bridgePost("rconsoleclear")
 end)
 
+bi.addfunc("rconsoleinput", function()
+	local http = bi.rawgame:GetService("HttpService")
+	local id = bi.bridgePost("rconsoleinput", { operation = "start" })
+	while true do
+		local result = http:JSONDecode(bi.bridgePost("rconsoleinput", { operation = "poll", id = id }))
+		if result.error then
+			error("rconsoleinput: " .. result.error, 2)
+		end
+		if result.ready then
+			return result.text
+		end
+		task.wait(0.1)
+	end
+end)
+
 bi.addfunc("rconsolename", bi.getfunc("rconsolesettitle"))
+bi.addfunc("consoleinput", bi.getfunc("rconsoleinput"))
 bi.addfunc("consolecreate", bi.getfunc("rconsolecreate"))
 bi.addfunc("consoledestroy", bi.getfunc("rconsoledestroy"))
 bi.addfunc("consoleshow", bi.getfunc("rconsoleshow"))

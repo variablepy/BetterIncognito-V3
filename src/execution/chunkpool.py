@@ -2,15 +2,18 @@ import hashlib
 from collections import deque
 
 from . import bytecode
+from ..update.offsets import getoffsets
 
-containeroffset = 0x120
-containerbuffer = 0x18
-containerlength = 0x28
-containercapacity = 0x30
-containerdigest = 0x00
+_offs = getoffsets()
+containeroffset = _offs.get("ModuleScript.ByteCode", 0x120)
+containerbuffer = _offs.get("ByteCode.Buffer", 0x18)
+containerlength = _offs.get("ByteCode.Length", 0x28)
+containercapacity = _offs.get("ByteCode.Capacity", 0x30)
+containerdigest = _offs.get("ByteCode.Digest", 0x00)
 digestsize = 16
-containersize = 0x40
-modulecachefield = 0x138
+containersize = _offs.get("ByteCode.Size", 0x40)
+modulecachefield = _offs.get("ModuleScript.State", 0x138)
+moduleflagfield = _offs.get("ModuleScript.Flag", 0x130)
 capacitymask = 0x0F
 padbytes = 16
 holderpath = ("CoreGui", "bihost")
@@ -78,8 +81,8 @@ def installnode(mem, node, blob):
         mem.free(container)
         return (False, "cache reset failed")
 
-    flag137 = mem.readbytes(node.addr + 0x130, 1)
-    if flag137 and not mem.writeuint8(node.addr + 0x130, flag137[0] | 1):
+    flag137 = mem.readbytes(node.addr + moduleflagfield, 1)
+    if flag137 and not mem.writeuint8(node.addr + moduleflagfield, flag137[0] | 1):
         mem.free(buffer)
         mem.free(container)
         return (False, "flag reset failed")

@@ -1,103 +1,68 @@
-import json
-import os
-import urllib.request
+CLIENT_VERSION = "version-52ce6b53b208434f"
 
-hostbase = "https://getvexor.fyi"
-robloxrelative = ("Roblox", "Versions")
-
-
-def robloxversionsdir():
-    local = os.environ.get("LOCALAPPDATA", "")
-    if not local:
-        return ""
-    return os.path.join(local, *robloxrelative)
-
-
-def detectinstalledversion():
-    root = robloxversionsdir()
-    if not root or not os.path.isdir(root):
-        return ""
-    best = ""
-    beststamp = 0.0
-    for folder in os.listdir(root):
-        if not folder.startswith("version-"):
-            continue
-        exe = os.path.join(root, folder, "RobloxPlayerBeta.exe")
-        if not os.path.isfile(exe):
-            continue
-        stamp = os.path.getmtime(exe)
-        if stamp > beststamp:
-            beststamp = stamp
-            best = folder
-    return best
-
-
-def fetchoffsetjson(version):
-    url = hostbase + "/offsets.json"
-    if version:
-        url = hostbase + "/" + version + "/offsets.json"
-    request = urllib.request.Request(url, headers={"User-Agent": "BetterIncognito/3.0"})
-    with urllib.request.urlopen(request, timeout=30) as response:
-        return json.loads(response.read().decode("utf-8", "replace"))
-
-
-def parseoffsetjson(payload):
-    table = {}
-    if not isinstance(payload, dict):
-        return table
-    groups = payload.get("Offsets")
-    if isinstance(groups, dict):
-        for name, group in groups.items():
-            if isinstance(group, dict):
-                table[name] = dict(group)
-    table["clientversion"] = payload.get("Roblox Version", "")
-    return table
-
-
-def loadtable(version=""):
-    target = version or detectinstalledversion()
-    table = {}
-    if target:
-        try:
-            table = parseoffsetjson(fetchoffsetjson(target))
-        except Exception:
-            table = {}
-    if not table:
-        try:
-            table = parseoffsetjson(fetchoffsetjson(""))
-        except Exception:
-            table = {}
-    if not table:
-        return {}
-    table["clientversion"] = table.get("clientversion") or target
-    return table
+OFFSETS = {
+    "FakeDataModel": {
+        "Pointer": 0x940D350,
+        "RealDataModel": 0x1F8,
+    },
+    "VisualEngine": {
+        "Pointer": 0x8E87878,
+        "FakeDataModel": 0xAF0,
+    },
+    "DataModel": {
+        "Workspace": 0x168,
+        "GameLoaded": 0x5E8,
+    },
+    "Instance": {
+        "ClassDescriptor": 0x18,
+        "ClassName": 0x8,
+        "ChildrenStart": 0x70,
+        "ChildrenStride": 0x10,
+        "Name": 0x68,
+        "Parent": 0x60,
+    },
+    "ModuleScript": {
+        "ByteCode": 0x120,
+        "Flag": 0x130,
+        "MenuIsOpen": 0x135,
+        "State": 0x138,
+    },
+    "LocalScript": {
+        "ByteCode": 0x178,
+        "AltByteCode": 0x128,
+    },
+    "ByteCode": {
+        "Digest": 0x00,
+        "Buffer": 0x18,
+        "Length": 0x28,
+        "Capacity": 0x30,
+        "Size": 0x40,
+    },
+    "Input": {
+        "Trigger": 0x08,
+    },
+    "Misc": {
+        "Value": 0xA0,
+        "StringLength": 0x10,
+    },
+}
 
 
 class offsets:
     def __init__(self, table=None):
-        self.table = table if isinstance(table, dict) else loadtable()
+        self.table = table if isinstance(table, dict) else OFFSETS
 
     def get(self, path, default=0):
         slot = self.table
         for part in path.split("."):
-            if not isinstance(slot, dict):
-                return default
-            if part not in slot:
+            if not isinstance(slot, dict) or part not in slot:
                 return default
             slot = slot[part]
-        if isinstance(slot, bool):
-            return slot
-        if isinstance(slot, int):
-            return slot
-        return default
+        return slot if isinstance(slot, (bool, int)) else default
 
 
-state = {}
+_cached = offsets()
 
 
 def getoffsets():
-    cached = state.get("current")
-    if cached is None:
-        cached = offsets(loadtable())
-        state["current"] = cached
-    return cached
+    return _cached

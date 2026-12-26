@@ -1,13 +1,16 @@
 import struct
 
-maxchildren = 60000
-childstride = 16
+from ..update.offsets import getoffsets
 
-namedata = 0x68
-descriptorette = 0x18
-cldescname = 0x8
-parentfield = 0x60
-childrenfield = 0x70
+maxchildren = 60000
+
+_offs = getoffsets()
+childstride = _offs.get("Instance.ChildrenStride", 0x10)
+namedata = _offs.get("Instance.Name", 0x68)
+descriptorette = _offs.get("Instance.ClassDescriptor", 0x18)
+cldescname = _offs.get("Instance.ClassName", 0x8)
+parentfield = _offs.get("Instance.Parent", 0x60)
+childrenfield = _offs.get("Instance.ChildrenStart", 0x70)
 
 def unpackpointer(raw, offset):
     return struct.unpack_from("<Q", raw, offset)[0]

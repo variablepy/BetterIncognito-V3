@@ -260,9 +260,11 @@ class memory:
         return raw[0]
 
     def readstring(self, address):
+        from ..update.offsets import getoffsets
+
         if not address:
             return ""
-        length = self.readptr(address + 0x10)
+        length = self.readptr(address + getoffsets().get("Misc.StringLength", 0x10))
         if not length or length > stringcap:
             return ""
         body = address

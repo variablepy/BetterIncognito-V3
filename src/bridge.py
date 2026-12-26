@@ -1738,6 +1738,17 @@ class handler(BaseHTTPRequestHandler):
                     return
                 self.send(200, text)
                 return
+            if name == "scriptstate":
+                runner = self.runner()
+                if runner is None:
+                    self.send(503, "the bridge has no memory access")
+                    return
+                text, failed = runner.scriptstate(request)
+                if failed:
+                    self.send(404, text or "the script state is not readable")
+                    return
+                self.send(200, text)
+                return
             if name == "getcustomasset":
                 runner = self.runner()
                 pid = 0
@@ -1832,6 +1843,11 @@ class bridge:
         if self.service is None:
             return ("", True)
         return self.service.scriptbytecode(payload)
+
+    def scriptstate(self, payload):
+        if self.service is None:
+            return ("", True)
+        return self.service.scriptstate(payload)
 
     def fill(self, name, source, chunkname=None):
         if self.mem is None or not self.mem.valid():

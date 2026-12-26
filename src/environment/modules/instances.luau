@@ -110,6 +110,116 @@ bi.addfunc("getmodules", function(includeCore)
 	return out
 end)
 
+local function staterefholder(prefix)
+	local host = coregui:FindFirstChild("bihost")
+	if host == nil then
+		local ok, made = pcall(function()
+			local folder = Instance.new("Folder")
+			folder.Name = "bihost"
+			folder.Parent = coregui
+			return folder
+		end)
+		if ok then
+			host = made
+		end
+	end
+	if host == nil then
+		return nil
+	end
+	bi.scriptstatecounter = (bi.scriptstatecounter or 0) + 1
+	local name = prefix .. "_" .. tostring(bi.scriptstatecounter)
+	local ok, folder = pcall(function()
+		local made = Instance.new("Folder")
+		made.Name = name
+		made.Parent = host
+		return made
+	end)
+	if not ok or folder == nil then
+		return nil
+	end
+	return folder, name
+end
+
+local function collectstates(mode, includeCore, candidates)
+	if type(candidates) ~= "table" or #candidates == 0 then
+		return {}
+	end
+	local folder, name = staterefholder("bi_state")
+	if folder == nil then
+		return {}
+	end
+	for index, inst in ipairs(candidates) do
+		pcall(function()
+			local value = Instance.new("ObjectValue")
+			value.Name = tostring(index)
+			value.Value = inst
+			value.Parent = folder
+		end)
+	end
+	local body = nil
+	pcall(function()
+		body = bi.bridge("scriptstate", {
+			mode = mode,
+			folder = name,
+			include_core = includeCore == true,
+		}, 15)
+	end)
+	local out = {}
+	if type(body) == "string" and body ~= "" then
+		local ok, decoded = pcall(bi.jsonDecode, body)
+		if ok and type(decoded) == "table" and type(decoded.indices) == "table" then
+			for _, index in ipairs(decoded.indices) do
+				local inst = candidates[index]
+				if inst ~= nil then
+					out[#out + 1] = inst
+				end
+			end
+		end
+	end
+	for _, child in ipairs(folder:GetChildren()) do
+		pcall(function()
+			child.Value = nil
+			child:Destroy()
+		end)
+	end
+	pcall(function()
+		folder:Destroy()
+	end)
+	return out
+end
+
+bi.addfunc("getloadedmodules", function(includeCore)
+	local wantcore = includeCore == true
+	local candidates = bi.getfunc("getmodules")(wantcore)
+	local matched = collectstates("loaded", wantcore, candidates)
+	if wantcore then
+		return matched
+	end
+	local out = {}
+	for _, inst in ipairs(matched) do
+		if not is_core(inst) then
+			out[#out + 1] = inst
+		end
+	end
+	return out
+end)
+
+bi.addfunc("getrunningscripts", function(includeCore)
+	local wantcore = includeCore == true
+	local candidates = bi.getfunc("getscripts")(wantcore)
+	local matched = collectstates("running", wantcore, candidates)
+	if wantcore then
+		return matched
+	end
+	local out = {}
+	for _, inst in ipairs(matched) do
+		if not is_core(inst) then
+			out[#out + 1] = inst
+		end
+	end
+	return out
+end)
+
 bi.addfunc("gethui", function()
 	return hui
 end)

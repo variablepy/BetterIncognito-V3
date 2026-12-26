@@ -3,6 +3,7 @@ import threading
 import time
 
 from . import chunkpool
+from ..rbx import luastate
 from ..rbx.instance import instance
 from ..update.offsets import getoffsets
 
@@ -250,6 +251,83 @@ class service:
             return (base64.b64encode(data).decode("ascii"), False)
 
         return ("", True)
+
+    def _scriptstate_entries(self, folder_name):
+        if not isinstance(folder_name, str) or not folder_name:
+            return []
+        node = self.root
+        for piece in ("CoreGui", "bihost", folder_name):
+            if not node or not node.addr:
+                return []
+            node = node.findchild(piece)
+            if not node or not node.addr:
+                return []
+        offs = self.offs or getoffsets()
+        value_off = offs.get("ObjectValue.Value")
+        entries = []
+        for child in node.children():
+            try:
+                index = int(child.name())
+            except (TypeError, ValueError):
+                continue
+            if child.classname() != "ObjectValue":
+                continue
+            target = self.mem.readptr(child.addr + value_off)
+            if 0x10000 <= target <= 0x7FFFFFFFFFFF:
+                entries.append((index, target))
+        entries.sort(key=lambda item: item[0])
+        return entries
+
+    def scriptstate(self, payload):
+        if not isinstance(payload, dict):
+            return ("", True)
+        mode = payload.get("mode", "")
+        include_core = bool(payload.get("include_core", False))
+        entries = self._scriptstate_entries(payload.get("folder", ""))
+        offs = self.offs or getoffsets()
+        if mode == "loaded":
+            sc = luastate.find_script_context(self.root)
+            if sc is None or not sc.addr:
+                return ("the ScriptContext is unavailable", True)
+            lua_state = luastate.decrypt_lua_state(
+                self.mem, sc.addr, offs, offs.get("ScriptContext.EncryptedState")
+            )
+            if not lua_state:
+                return ("the script VM state is unavailable", True)
+            global_state = self.mem.readptr(lua_state + offs.get("LuaState.Global"))
+            if not global_state:
+                return ("the script global state is unavailable", True)
+            mainthread = self.mem.readptr(global_state + offs.get("GlobalState.MainThread"))
+            if not mainthread:
+                return ("the script main thread is unavailable", True)
+            indices = []
+            for index, target in entries:
+                node = instance(self.mem, offs, target)
+                if node.classname() != "ModuleScript":
+                    continue
+                if luastate.is_module_loaded(
+                    self.mem, target, offs, mainthread, any_vm=include_core
+                ):
+                    indices.append(index)
+            return (json.dumps({"ok": True, "indices": indices}), False)
+        if mode == "running":
+            addresses = luastate.walk_running_scripts(
+                self.mem, self.root, offs, include_core=include_core
+            )
+            lookup = {}
+            for index, target in entries:
+                lookup.setdefault(target, index)
+            indices = []
+            seen = set()
+            for address in addresses:
+                if address in seen:
+                    continue
+                seen.add(address)
+                index = lookup.get(address)
+                if index is not None:
+                    indices.append(index)
+            return (json.dumps({"ok": True, "indices": indices}), False)
+        return ("unknown scriptstate mode", True)
 
     def runoperation(self, operation, payload):
         if operation == "request":

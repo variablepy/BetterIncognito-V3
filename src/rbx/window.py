@@ -90,46 +90,41 @@ def foreground(handle):
     if user32.GetForegroundWindow() == handle:
         return True
     current = user32.GetForegroundWindow()
-    ownerthead = wt.DWORD(0)
+    ownerthread = wt.DWORD(0)
     if current:
-        user32.GetWindowThreadProcessId(current, ctypes.byref(ownerthead))
+        user32.GetWindowThreadProcessId(current, ctypes.byref(ownerthread))
     thisthread = kernel32.GetCurrentThreadId()
-    if ownerthead.value:
-        user32.AttachThreadInput(thisthread, ownerthead.value, True)
-        user32.BringWindowToTop(handle)
-        user32.SetForegroundWindow(handle)
-        user32.AttachThreadInput(thisthread, ownerthead.value, False)
+    if ownerthread.value and ownerthread.value != thisthread:
+        user32.AttachThreadInput(thisthread, ownerthread.value, True)
+        try:
+            user32.BringWindowToTop(handle)
+            user32.SetForegroundWindow(handle)
+        finally:
+            user32.AttachThreadInput(thisthread, ownerthread.value, False)
     else:
         user32.BringWindowToTop(handle)
         user32.SetForegroundWindow(handle)
     return user32.GetForegroundWindow() == handle
 
-def pressescape():
+
+def _press_scancode(scancode):
     down = inputrecord()
     down.type = inputkeyboard
     down.data.ki.wvk = 0
-    down.data.ki.wscan = escapecode
+    down.data.ki.wscan = scancode
     down.data.ki.dwflags = keyeventfscancode
     up = inputrecord()
     up.type = inputkeyboard
     up.data.ki.wvk = 0
-    up.data.ki.wscan = escapecode
+    up.data.ki.wscan = scancode
     up.data.ki.dwflags = keyeventfscancode | keyeventfkeyup
     sequence = (inputrecord * 2)(down, up)
-    result = user32.SendInput(2, sequence, ctypes.sizeof(inputrecord))
-    return result == 2
+    return user32.SendInput(2, sequence, ctypes.sizeof(inputrecord)) == 2
+
+
+def pressescape():
+    return _press_scancode(escapecode)
+
 
 def presstab():
-    down = inputrecord()
-    down.type = inputkeyboard
-    down.data.ki.wvk = 0
-    down.data.ki.wscan = tabcode
-    down.data.ki.dwflags = keyeventfscancode
-    up = inputrecord()
-    up.type = inputkeyboard
-    up.data.ki.wvk = 0
-    up.data.ki.wscan = tabcode
-    up.data.ki.dwflags = keyeventfscancode | keyeventfkeyup
-    sequence = (inputrecord * 2)(down, up)
-    result = user32.SendInput(2, sequence, ctypes.sizeof(inputrecord))
-    return result == 2
+    return _press_scancode(tabcode)

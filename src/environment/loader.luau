@@ -4,8 +4,9 @@ bi.rawgame = game
 bi.name = "BetterIncognito V3"
 bi.version = "3.0"
 bi.store = {}
-bi.pending = {}
 bi.bridgeurl = "http://127.0.0.1:BRIDGEPORT"
+
+local httpservice = bi.rawgame:GetService("HttpService")
 
 local realenv = getfenv(0)
 local gametable = rawget(realenv, "_G")
@@ -78,13 +79,22 @@ function bi.finish()
 end
 
 function bi.httpPost(path, payload, timeout)
-	local service = bi.rawgame:GetService("HttpService")
 	local running = coroutine.running()
 	local done = false
+	local yielded = false
 	local status = 0
 	local body = ""
+	local timedout = false
+	local timer = nil
+
+	local function wakeup()
+		if yielded then
+			task.spawn(running)
+		end
+	end
+
 	local dispatched, problem = pcall(function()
-		service:RequestInternal({
+		httpservice:RequestInternal({
 			Url = bi.bridgeurl .. path,
 			Method = "POST",
 			Body = payload or "",
@@ -96,19 +106,75 @@ function bi.httpPost(path, payload, timeout)
 			end
 			if not done then
 				done = true
-				task.spawn(running)
+				if timer ~= nil then
+					pcall(task.cancel, timer)
+				end
+				wakeup()
 			end
 		end)
 	end)
 	if not dispatched then
 		return nil, tostring(problem)
 	end
-	local deadline = os.clock() + (timeout or 8)
-	while not done and os.clock() < deadline do
-		coroutine.yield()
-	end
 	if not done then
+		local waitfor = timeout or 8
+		timer = task.delay(waitfor, function()
+			if not done then
+				done = true
+				timedout = true
+				wakeup()
+			end
+		end)
+		yielded = true
+		while not done do
+			coroutine.yield()
+		end
+	end
+	if timedout then
 		return nil, "the bridge did not answer in time"
 	end
+	if status == 0 then
+		return nil, "the bridge is unreachable"
+	end
 	return body, status
+end
+
+function bi.bridge(operation, data, timeout)
+	local payload = "{}"
+	if type(data) == "table" then
+		payload = httpservice:JSONEncode(data)
+	elseif data ~= nil then
+		payload = tostring(data)
+	end
+	local body, code = bi.httpPost("/fs/" .. operation, payload, timeout)
+	if body == nil then
+		return nil, code or "the bridge did not answer in time"
+	end
+	if code == 403 then
+		return nil, body ~= "" and body or "the operation was denied"
+	end
+	if code ~= 200 then
+		return nil, body ~= "" and body or ("the bridge returned " .. tostring(code))
+	end
+	return body
+end
+
+function bi.bridgePost(operation, data, timeout)
+	local body, problem = bi.bridge(operation, data, timeout)
+	if body == nil then
+		error(problem, 3)
+	end
+	return body
+end
+
+function bi.urlEncode(value)
+	return httpservice:UrlEncode(tostring(value))
+end
+
+function bi.jsonDecode(text)
+	return httpservice:JSONDecode(text)
+end
+
+function bi.jsonEncode(value)
+	return httpservice:JSONEncode(value)
 end

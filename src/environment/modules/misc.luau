@@ -18,24 +18,6 @@ bi.addfunc("getrenv", function()
 	return bi.gameenv
 end)
 
-local function encodevalue(value)
-	return bi.rawgame:GetService("HttpService"):JSONEncode(value)
-end
-
-local function bridgecall(operation, payload, timeout)
-	local body, code = bi.httpPost("/fs/" .. operation, payload, timeout)
-	if body == nil then
-		return nil, code or "the bridge did not answer in time"
-	end
-	if code == 403 then
-		return nil, body ~= "" and body or "the operation was denied"
-	end
-	if code ~= 200 then
-		return nil, body ~= "" and body or ("the bridge returned " .. tostring(code))
-	end
-	return body
-end
-
 bi.addfunc("request", function(options)
 	if type(options) ~= "table" then
 		error("invalid argument #1 to 'request' (table expected)", 2)
@@ -72,7 +54,7 @@ bi.addfunc("request", function(options)
 	if payload.headers["Fingerprint"] == nil and payload.headers["fingerprint"] == nil then
 		payload.headers["Fingerprint"] = bi.getfunc("gethwid")()
 	end
-	local body, problem = bridgecall("request", encodevalue(payload))
+	local body, problem = bi.bridge("request", payload)
 	if body == nil then
 		return {
 			Success = false,
@@ -83,9 +65,7 @@ bi.addfunc("request", function(options)
 		}
 	end
 
-	local okdecode, decoded = pcall(function()
-		return bi.rawgame:GetService("HttpService"):JSONDecode(body)
-	end)
+	local okdecode, decoded = pcall(bi.jsonDecode, body)
 	if not okdecode or type(decoded) ~= "table" then
 		return {
 			Success = false,
@@ -96,7 +76,7 @@ bi.addfunc("request", function(options)
 		}
 	end
 	if type(decoded.Body) == "string" then
-		decoded.Body = b64decode(decoded.Body)
+		decoded.Body = bi.base64decode(decoded.Body)
 	end
 	return decoded
 end)
@@ -134,7 +114,7 @@ bi.addfunc("gethwid", function()
 	if cachedhwid ~= nil then
 		return cachedhwid
 	end
-	local body, problem = bridgecall("gethwid", "{}")
+	local body, problem = bi.bridge("gethwid")
 	if body == nil then
 		error(problem, 2)
 	end
@@ -149,9 +129,10 @@ end
 http.request = function(options)
 	return bi.getfunc("request")(options)
 end
-bi.realenv.http = http
+bi.addfunc("http", http)
 
 local httpcache = {}
+local httpcachecount = 0
 
 local function httpfetch(url, nocache)
 	if type(url) ~= "string" or url == "" then
@@ -173,13 +154,11 @@ local function httpfetch(url, nocache)
 	if nocache == true then
 		payload.nocache = true
 	end
-	local body, problem = bridgecall("request", encodevalue(payload))
+	local body, problem = bi.bridge("request", payload)
 	if body == nil then
 		error("httpget failed: " .. tostring(problem), 2)
 	end
-	local okdecode, decoded = pcall(function()
-		return bi.rawgame:GetService("HttpService"):JSONDecode(body)
-	end)
+	local okdecode, decoded = pcall(bi.jsonDecode, body)
 	if not okdecode or type(decoded) ~= "table" then
 		error("httpget failed: the bridge returned unreadable data", 2)
 	end
@@ -188,12 +167,19 @@ local function httpfetch(url, nocache)
 	end
 	local text = decoded.Body
 	if type(text) == "string" then
-		text = b64decode(text)
+		text = bi.base64decode(text)
 	end
 	if type(text) ~= "string" then
 		text = ""
 	end
 	if nocache ~= true then
+		if httpcachecount >= 128 then
+			table.clear(httpcache)
+			httpcachecount = 0
+		end
+		if httpcache[url] == nil then
+			httpcachecount += 1
+		end
 		httpcache[url] = text
 	end
 	return text
@@ -204,7 +190,7 @@ bi.addfunc("http_get", httpfetch)
 
 bi.addfunc("setclipboard", function(text)
 	assert(type(text) == "string", "setclipboard: expected string")
-	local body, problem = bridgecall("setclipboard", encodevalue({ text = text }))
+	local body, problem = bi.bridge("setclipboard", { text = text })
 	if body == nil then
 		error(problem, 2)
 	end
@@ -360,35 +346,6 @@ end
 
 bi.installgameproxy = installgameproxy
 
-local base64chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
-
-local baselookup = {}
-for index = 1, #base64chars do
-	baselookup[string.sub(base64chars, index, index)] = index - 1
-end
-
-local function basedecode(text)
-	local cleaned = string.gsub(text, "=", "")
-	local out = {}
-	local index = 1
-	while index <= #cleaned do
-		local a = baselookup[string.sub(cleaned, index, index)] or 0
-		local b = baselookup[string.sub(cleaned, index + 1, index + 1)] or 0
-		local c = baselookup[string.sub(cleaned, index + 2, index + 2)] or 0
-		local d = baselookup[string.sub(cleaned, index + 3, index + 3)] or 0
-		local remaining = #cleaned - index + 1
-		table.insert(out, string.char((a * 4 + math.floor(b / 16)) % 256))
-		if remaining >= 3 then
-			table.insert(out, string.char(((b % 16) * 16 + math.floor(c / 4)) % 256))
-		end
-		if remaining >= 4 then
-			table.insert(out, string.char(((c % 4) * 64 + d) % 256))
-		end
-		index = index + 4
-	end
-	return table.concat(out)
-end
-
 bi.addfunc("getscriptbytecode", function(target)
 	if target == nil then
 		return nil
@@ -408,12 +365,12 @@ bi.addfunc("getscriptbytecode", function(target)
 	if not okname or type(full) ~= "string" or full == "" then
 		return nil
 	end
-	local body = bridgecall("getscriptbytecode", bi.rawgame:GetService("HttpService"):JSONEncode({ path = full }))
+	local body = bi.bridge("getscriptbytecode", { path = full })
 	if body == nil or body == "" then
 		return nil
 	end
-	local decoded = basedecode(body)
-	if decoded == "" then
+	local okdec, decoded = pcall(bi.base64decode, body)
+	if not okdec or decoded == "" then
 		return nil
 	end
 	return decoded
@@ -429,8 +386,8 @@ bi.addfunc("decompile", function(script)
 	if type(bytecode) ~= "string" or bytecode == "" then
 		return nil
 	end
-	local encoded = bi.getfunc("base64encode")(bytecode)
-	local body = bi.rawgame:GetService("HttpService"):JSONEncode({ script = encoded })
+	local encoded = bi.base64encode(bytecode)
+	local body = bi.jsonEncode({ script = encoded })
 	local ok, response = pcall(function()
 		return bi.getfunc("request")({
 			Url = "https://api.lua.expert/v1/decompile",
@@ -450,12 +407,11 @@ end)
 
 
 bi.addfunc("messagebox", function(text, caption, kind)
-	local payload = encodevalue({
+	local body, problem = bi.bridge("messagebox", {
 		text = tostring(text),
 		caption = tostring(caption or ""),
 		kind = tonumber(kind) or 0,
-	})
-	local body, problem = bridgecall("messagebox", payload, 86400)
+	}, 86400)
 	if body == nil then
 		error(problem, 2)
 	end
@@ -559,15 +515,14 @@ do
 		end
 
 		local function runBox()
-			local payload = encodevalue({
+			local body = bi.bridge("messagebox_custom", {
 				id = boxId,
 				title = title,
 				text = text,
 				buttons = buttons,
 				icon = icon,
 				duration_ms = durationMs,
-			})
-			local body = bridgecall("messagebox_custom", payload, 86400)
+			}, 86400)
 			deliver(type(body) == "string" and body ~= "" and body or "InternalError")
 		end
 
@@ -589,7 +544,7 @@ do
 		end
 
 		function methods:Close()
-			bridgecall("messagebox_close", encodevalue({ id = boxId }), 8)
+			bi.bridge("messagebox_close", { id = boxId }, 8)
 		end
 
 		methods.Destroy = methods.Close
@@ -614,7 +569,7 @@ end
 
 
 bi.addfunc("getclipboard", function()
-	local body, problem = bridgecall("getclipboard", "{}")
+	local body, problem = bi.bridge("getclipboard")
 	if body == nil then
 		error(problem, 2)
 	end

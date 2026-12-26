@@ -2,8 +2,10 @@ import ctypes
 import ctypes.wintypes as wt
 
 from . import syscall
+from ..update.offsets import getoffsets
 
 kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+_STRING_LENGTH_OFFSET = getoffsets().get("Misc.StringLength")
 
 th32csnapprocess = 0x00000002
 th32csnapmodule = 0x00000008
@@ -260,11 +262,9 @@ class memory:
         return raw[0]
 
     def readstring(self, address):
-        from ..update.offsets import getoffsets
-
         if not address:
             return ""
-        length = self.readptr(address + getoffsets().get("Misc.StringLength", 0x10))
+        length = self.readptr(address + _STRING_LENGTH_OFFSET)
         if not length or length > stringcap:
             return ""
         body = address

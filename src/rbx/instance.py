@@ -5,12 +5,12 @@ from ..update.offsets import getoffsets
 maxchildren = 60000
 
 _offs = getoffsets()
-childstride = _offs.get("Instance.ChildrenStride", 0x10)
-namedata = _offs.get("Instance.Name", 0x68)
-descriptorette = _offs.get("Instance.ClassDescriptor", 0x18)
-cldescname = _offs.get("Instance.ClassName", 0x8)
-parentfield = _offs.get("Instance.Parent", 0x60)
-childrenfield = _offs.get("Instance.ChildrenStart", 0x70)
+childstride = _offs.get("Instance.ChildrenStride")
+namedata = _offs.get("Instance.Name")
+descriptorette = _offs.get("Instance.ClassDescriptor")
+cldescname = _offs.get("Instance.ClassName")
+parentfield = _offs.get("Instance.Parent")
+childrenfield = _offs.get("Instance.ChildrenStart")
 
 def unpackpointer(raw, offset):
     return struct.unpack_from("<Q", raw, offset)[0]
@@ -76,8 +76,10 @@ class instance:
         container = self.childcontainer()
         if not container:
             return (0, 0, 0)
-        begin = self.mem.readptr(container)
-        end = self.mem.readptr(container + 8)
+        pair = self.mem.readbytes(container, 16)
+        if len(pair) < 16:
+            return (0, 0, 0)
+        begin, end = struct.unpack_from("<QQ", pair, 0)
         if not begin or not end or end <= begin:
             return (0, 0, 0)
         count = (end - begin) // childstride

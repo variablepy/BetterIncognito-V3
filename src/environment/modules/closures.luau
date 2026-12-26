@@ -8,6 +8,7 @@ local wrapper = nil
 local nativechecked = false
 local nativeavailable = false
 local hostfolder = nil
+local loadslots = {}
 local chunkcounter = 0
 
 local function adoptenv(chunk)
@@ -19,91 +20,52 @@ end
 
 local function nativeload()
 	if nativechecked then
-		if nativeavailable then
-			return originalload
-		end
-		return nil
+		return nativeavailable and originalload or nil
 	end
 	nativechecked = true
-	local loader = originalload
-	if type(loader) ~= "function" or loader == wrapper then
+	if type(originalload) ~= "function" or originalload == wrapper then
 		return nil
 	end
-	local ok, chunk = pcall(loader, "return 1")
+	local ok, chunk = pcall(originalload, "return 1")
 	nativeavailable = ok and type(chunk) == "function"
-	if nativeavailable then
-		return loader
-	end
-	return nil
+	return nativeavailable and originalload or nil
 end
 
-local function trynative(source, chunkname)
-	local loader = nativeload()
-	if loader == nil then
-		return nil
+local function gethost()
+	if hostfolder ~= nil and hostfolder.Parent ~= nil then
+		return hostfolder
 	end
-	local ok, chunk, message = pcall(loader, source, chunkname)
-	if ok and type(chunk) == "function" then
-		return adoptenv(chunk)
-	end
-	if ok then
-		return nil, message or "loadstring failed"
-	end
-	return nil
-end
-
-local function coregui()
 	local ok, service = pcall(function()
 		return bi.rawgame:GetService("CoreGui")
 	end)
-	if ok then
-		return service
-	end
-	return nil
-end
-
-local function host()
-	if hostfolder ~= nil then
-		return hostfolder
-	end
-	local service = coregui()
-	if service == nil then
+	if not ok or service == nil then
 		return nil
 	end
-	local ok, found = pcall(function()
-		return service:FindFirstChild("bihost")
-	end)
-	if ok and found ~= nil then
-		hostfolder = found
-		return hostfolder
+	local found = service:FindFirstChild("bihost")
+	if found == nil then
+		local okmake, made = pcall(function()
+			local folder = Instance.new("Folder")
+			folder.Name = "bihost"
+			folder.Parent = service
+			return folder
+		end)
+		if not okmake then
+			return nil
+		end
+		found = made
 	end
-	local okmake, made = pcall(function()
-		local folder = Instance.new("Folder")
-		folder.Name = "bihost"
-		folder.Parent = service
-		return folder
-	end)
-	if okmake then
-		hostfolder = made
-		return hostfolder
-	end
-	return nil
+	hostfolder = found
+	return hostfolder
 end
 
-local function mailchunk(source, chunkname)
-	local folder = host()
-	if folder == nil then
-		return nil, "the compile host is unavailable"
+local function getloadslot(folder, slotindex)
+	local cached = loadslots[slotindex]
+	if cached ~= nil and cached.Parent == folder then
+		return cached
 	end
-	chunkcounter = chunkcounter + 1
-	local slotname = "bi_load_" .. tostring(((chunkcounter - 1) % 16) + 1)
-	local piece = nil
-	local okfind, found = pcall(function()
-		return folder:FindFirstChild(slotname)
-	end)
-	if okfind and found ~= nil and found.ClassName == "ModuleScript" then
-		piece = found
-	else
+	local slotname = "bi_load_" .. tostring(slotindex)
+	local piece = folder:FindFirstChild(slotname)
+	if piece == nil or piece.ClassName ~= "ModuleScript" then
 		local okmake, made = pcall(function()
 			local module = Instance.new("ModuleScript")
 			module.Name = slotname
@@ -111,19 +73,12 @@ local function mailchunk(source, chunkname)
 			return module
 		end)
 		if not okmake then
-			return nil, "the compile host is unavailable"
+			return nil
 		end
 		piece = made
 	end
-	local body, code = bi.httpPost("/chunk?c=" .. slotname .. "&n=" .. tostring(chunkname or ""), source, 8)
-	if code == 200 then
-		local ok, chunk = pcall(require, piece)
-		if ok and type(chunk) == "function" then
-			return adoptenv(chunk)
-		end
-		return nil, tostring(chunk)
-	end
-	return nil, body or ("the compile service failed: " .. tostring(code))
+	loadslots[slotindex] = piece
+	return piece
 end
 
 bi.addfunc("loadstring", function(source, chunkname)
@@ -133,32 +88,53 @@ bi.addfunc("loadstring", function(source, chunkname)
 	if source == "" then
 		return adoptenv(function() end)
 	end
-	local chunk = trynative(source, chunkname)
-	if chunk ~= nil then
-		return chunk
+
+	local loader = nativeload()
+	if loader ~= nil then
+		local ok, chunk, message = pcall(loader, source, chunkname)
+		if ok and type(chunk) == "function" then
+			return adoptenv(chunk)
+		end
+		if ok then
+			return nil, message or "loadstring failed"
+		end
 	end
-	local fallback, problem = mailchunk(source, chunkname)
-	if type(fallback) == "function" then
-		return fallback
+
+	local folder = gethost()
+	if folder == nil then
+		return nil, "the compile host is unavailable"
 	end
-	return nil, problem or "loadstring is not available in this context"
+
+	chunkcounter += 1
+	local slotindex = ((chunkcounter - 1) % 16) + 1
+	local piece = getloadslot(folder, slotindex)
+	if piece == nil then
+		return nil, "the compile host is unavailable"
+	end
+
+	local path = "/chunk?c=" .. piece.Name .. "&n=" .. bi.urlEncode(chunkname or "")
+	local body, code = bi.httpPost(path, source, 8)
+	if code == 200 then
+		local ok, chunk = pcall(require, piece)
+		if ok and type(chunk) == "function" then
+			return adoptenv(chunk)
+		end
+		return nil, tostring(chunk)
+	end
+	return nil, body or ("the compile service failed: " .. tostring(code))
 end)
 
 wrapper = rawget(bi.store, "loadstring")
 
 local function iscclosure(fn)
 	assert(type(fn) == "function", "expected function")
-	local ok, firstline = pcall(function()
-		return debug.info(fn, "l")
-	end)
+	local ok, firstline = pcall(debug.info, fn, "l")
 	return ok and firstline == -1
 end
 
 local function islclosure(fn)
 	assert(type(fn) == "function", "expected function")
-	local ok, firstline = pcall(function()
-		return debug.info(fn, "l")
-	end)
+	local ok, firstline = pcall(debug.info, fn, "l")
 	return ok and firstline ~= -1
 end
 

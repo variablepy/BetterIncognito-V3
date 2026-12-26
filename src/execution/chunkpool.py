@@ -5,15 +5,15 @@ from . import bytecode
 from ..update.offsets import getoffsets
 
 _offs = getoffsets()
-containeroffset = _offs.get("ModuleScript.ByteCode", 0x120)
-containerbuffer = _offs.get("ByteCode.Buffer", 0x18)
-containerlength = _offs.get("ByteCode.Length", 0x28)
-containercapacity = _offs.get("ByteCode.Capacity", 0x30)
-containerdigest = _offs.get("ByteCode.Digest", 0x00)
+containeroffset = _offs.get("ModuleScript.ByteCode")
+containerbuffer = _offs.get("ByteCode.Buffer")
+containerlength = _offs.get("ByteCode.Length")
+containercapacity = _offs.get("ByteCode.Capacity")
+containerdigest = _offs.get("ByteCode.Digest")
 digestsize = 16
-containersize = _offs.get("ByteCode.Size", 0x40)
-modulecachefield = _offs.get("ModuleScript.State", 0x138)
-moduleflagfield = _offs.get("ModuleScript.Flag", 0x130)
+containersize = _offs.get("ByteCode.Size")
+modulecachefield = _offs.get("ModuleScript.State")
+moduleflagfield = _offs.get("ModuleScript.Flag")
 capacitymask = 0x0F
 padbytes = 16
 holderpath = ("CoreGui", "bihost")
@@ -90,8 +90,14 @@ def installnode(mem, node, blob):
     recent.append((container, buffer))
     while len(recent) > 64:
         oldcontainer, oldbuffer = recent.popleft()
-        mem.free(oldbuffer)
-        mem.free(oldcontainer)
+        try:
+            mem.free(oldbuffer)
+        except Exception:
+            pass
+        try:
+            mem.free(oldcontainer)
+        except Exception:
+            pass
 
     return (True, {
         "ok": True,

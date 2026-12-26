@@ -41,6 +41,9 @@ OFFSETS = {
     "Input": {
         "Trigger": 0x08,
     },
+    "ScriptContext": {
+        "RequireBypass": 0xA30,
+    },
     "Misc": {
         "Value": 0xA0,
         "StringLength": 0x10,

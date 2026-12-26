@@ -139,20 +139,19 @@ def lasterror():
     return error or "luau compilation failed"
 
 
-def verify(source):
-    bytecode = compile(source)
-    if not bytecode:
+def verify_bytecode(raw):
+    if not raw:
         return (False, error or "compile failed")
-    if bytecode[0] != 0x0E:
+    if raw[0] != 0x0E:
         return (False, "unexpected bytecode version")
     from . import opcode
 
     try:
-        regions, version, typesversion = opcode.findcoderegions(bytecode)
+        regions, version, typesversion = opcode.findcoderegions(raw)
     except ValueError as problem:
         return (False, str(problem))
     for codeoffset, sizecode in regions:
-        sequence = opcode.walk(bytecode, codeoffset, sizecode, encoded=False)
+        sequence = opcode.walk(raw, codeoffset, sizecode, encoded=False)
         if not sequence:
             return (False, "empty function")
         if sequence[-1][0] + opcode.oplength(sequence[-1][2]) * 4 != codeoffset + sizecode * 4:
@@ -160,3 +159,7 @@ def verify(source):
         if sequence[-1][2] != 22:
             return (False, "function does not end in return")
     return (True, "")
+
+
+def verify(source):
+    return verify_bytecode(compile(source))

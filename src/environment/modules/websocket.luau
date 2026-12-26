@@ -132,6 +132,7 @@ local function websocketConnect(url)
 	end
 
 	websocketConnections[id] = connection
+	ensurePollLoop()
 	return connection
 end
 
@@ -140,47 +141,56 @@ websocket.Connect = websocketConnect
 
 bi.addfunc("WebSocket", websocket)
 
-task.spawn(function()
-	while true do
-		task.wait(0.05)
-		local ids = {}
-		for id in pairs(websocketConnections) do
-			table.insert(ids, id)
-		end
-		for _, id in ipairs(ids) do
-			local connection = websocketConnections[id]
-			if connection ~= nil then
-				local body, problem = wsCall("ws_poll", id, 8)
-				if body == nil then
-					if websocketConnections[id] == connection then
-						websocketConnections[id] = nil
-						rawset(connection, "_biClosed", true)
-						connection.OnError.Fire(connection.OnError, tostring(problem))
-						connection.OnClose.Fire(connection.OnClose)
-					end
-					wsCall("ws_close", id, 8)
-				elseif #body > 0 then
-					local finished = false
-					for _, record in ipairs(decodeWsRecords(body)) do
-						if record.kind == 1 or record.kind == 2 then
-							connection.OnMessage.Fire(connection.OnMessage, record.data)
-						elseif record.kind == 3 then
-							finished = true
+local polling = false
+
+function ensurePollLoop()
+	if polling then
+		return
+	end
+	polling = true
+	task.spawn(function()
+		while next(websocketConnections) ~= nil do
+			task.wait(0.05)
+			local ids = {}
+			for id in pairs(websocketConnections) do
+				table.insert(ids, id)
+			end
+			for _, id in ipairs(ids) do
+				local connection = websocketConnections[id]
+				if connection ~= nil then
+					local body, problem = wsCall("ws_poll", id, 8)
+					if body == nil then
+						if websocketConnections[id] == connection then
+							websocketConnections[id] = nil
 							rawset(connection, "_biClosed", true)
-							connection.OnClose.Fire(connection.OnClose)
-						elseif record.kind == 4 then
-							finished = true
-							rawset(connection, "_biClosed", true)
-							connection.OnError.Fire(connection.OnError, record.data)
+							connection.OnError.Fire(connection.OnError, tostring(problem))
 							connection.OnClose.Fire(connection.OnClose)
 						end
-					end
-					if finished then
-						websocketConnections[id] = nil
 						wsCall("ws_close", id, 8)
+					elseif #body > 0 then
+						local finished = false
+						for _, record in ipairs(decodeWsRecords(body)) do
+							if record.kind == 1 or record.kind == 2 then
+								connection.OnMessage.Fire(connection.OnMessage, record.data)
+							elseif record.kind == 3 then
+								finished = true
+								rawset(connection, "_biClosed", true)
+								connection.OnClose.Fire(connection.OnClose)
+							elseif record.kind == 4 then
+								finished = true
+								rawset(connection, "_biClosed", true)
+								connection.OnError.Fire(connection.OnError, record.data)
+								connection.OnClose.Fire(connection.OnClose)
+							end
+						end
+						if finished then
+							websocketConnections[id] = nil
+							wsCall("ws_close", id, 8)
+						end
 					end
 				end
 			end
 		end
-	end
-end)
+		polling = false
+	end)
+end

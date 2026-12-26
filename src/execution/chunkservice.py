@@ -3,6 +3,7 @@ import threading
 import time
 
 from . import chunkpool
+from ..update.offsets import getoffsets
 
 requestslot = "request"
 seqslot = "seq"
@@ -50,14 +51,15 @@ class service:
         return None
 
     def readstring(self, node):
-        valuefield = self.offs.get("Misc.Value", 160)
-        lengthfield = self.offs.get("Misc.StringLength", 16)
+        offs = self.offs or getoffsets()
+        valuefield = offs.get("Misc.Value")
+        lengthfield = offs.get("Misc.StringLength")
         base = node.addr + valuefield
         pointer = self.mem.readptr(base)
         length = self.mem.readint(base + lengthfield)
         if not length or length <= 0 or length > 65536:
             return ""
-        if length <= lengthfield:
+        if length < lengthfield:
             block = self.mem.readbytes(base, length)
             return block[:length].decode("utf-8", "replace") if block else ""
         if not pointer:
@@ -66,16 +68,19 @@ class service:
         return block.decode("utf-8", "replace") if block else ""
 
     def readint(self, node):
-        return self.mem.readint(node.addr + valuefield)
+        offs = self.offs or getoffsets()
+        return self.mem.readint(node.addr + offs.get("Misc.Value"))
 
     def writeint(self, node, value):
-        return self.mem.writeint(node.addr + valuefield, value)
+        offs = self.offs or getoffsets()
+        return self.mem.writeint(node.addr + offs.get("Misc.Value"), value)
 
     def writebytes(self, node, text):
-        valuebase = node.addr + self.offs.get("Misc.Value", 160)
-        lengthfield = self.offs.get("Misc.StringLength", 16)
+        offs = self.offs or getoffsets()
+        valuebase = node.addr + offs.get("Misc.Value")
+        lengthfield = offs.get("Misc.StringLength")
         payload = text.encode("utf-8")
-        if len(payload) <= lengthfield:
+        if len(payload) < lengthfield:
             block = payload + b"\x00" * (lengthfield - len(payload))
             if not self.mem.writebytes(valuebase, block):
                 return False
@@ -201,17 +206,15 @@ class service:
         if kind not in ("LocalScript", "ModuleScript", "Script", "CoreScript"):
             return ("", True)
 
-        from ..update.offsets import getoffsets
-
         offs = self.offs or getoffsets()
         offsets = [
-            offs.get("LocalScript.ByteCode", 0x178),
-            offs.get("LocalScript.AltByteCode", 0x128),
-            offs.get("ModuleScript.ByteCode", 0x120),
+            offs.get("LocalScript.ByteCode"),
+            offs.get("LocalScript.AltByteCode"),
+            offs.get("ModuleScript.ByteCode"),
         ]
-        buf_off = offs.get("ByteCode.Buffer", 0x18)
-        len_off = offs.get("ByteCode.Length", 0x28)
-        cap_off = offs.get("ByteCode.Capacity", 0x30)
+        buf_off = offs.get("ByteCode.Buffer")
+        len_off = offs.get("ByteCode.Length")
+        cap_off = offs.get("ByteCode.Capacity")
         for offset in offsets:
             container = self.mem.readptr(node.addr + offset)
             if not container or not (0x10000 < container < 0x7FFFFFFFFFFF):

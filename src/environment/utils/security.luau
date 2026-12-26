@@ -166,6 +166,7 @@ end
 
 local blockeddomains = { "roblox.com", "roproxy.com" }
 local servicecache = setmetatable({}, { __mode = "k" })
+local _BLOCKED = newproxy(false)
 
 function bi.datamodelblocked(key)
 	return type(key) == "string" and blockedgame[string.lower(key)] == true
@@ -204,12 +205,17 @@ function bi.serviceproxy(name, real, gameproxy)
 	local blocked = blockedsets[name] or {}
 	meta._cache = {}
 	meta.__index = function(_, key)
-		if meta._cache[key] ~= nil then
-			return meta._cache[key]
+		local cached = meta._cache[key]
+		if cached ~= nil then
+			if cached == _BLOCKED then
+				return nil
+			end
+			return cached
 		end
 		local result = nil
 		if type(key) == "string" and blocked[string.lower(key)] then
-			result = nil
+			meta._cache[key] = _BLOCKED
+			return nil
 		elseif name == "RunService" and key == "IsStudio" then
 			result = function()
 				return true
@@ -229,12 +235,17 @@ function bi.serviceproxy(name, real, gameproxy)
 					local playerblocked = blockedsets["Player"] or {}
 					playermeta._cache = {}
 					playermeta.__index = function(_, playerkey)
-						if playermeta._cache[playerkey] ~= nil then
-							return playermeta._cache[playerkey]
+						local pcached = playermeta._cache[playerkey]
+						if pcached ~= nil then
+							if pcached == _BLOCKED then
+								return nil
+							end
+							return pcached
 						end
 						local playerresult = nil
 						if type(playerkey) == "string" and playerblocked[string.lower(playerkey)] then
-							playerresult = nil
+							playermeta._cache[playerkey] = _BLOCKED
+							return nil
 						else
 							local ok2, playervalue = pcall(function()
 								return value[playerkey]

@@ -1,5 +1,4 @@
 local drawingCache = {}
-local drawingObjects = {}
 
 local fonts = {
 	[0] = Enum.Font.Arial,
@@ -207,14 +206,11 @@ drawing.new = function(drawingType)
 				break
 			end
 		end
-
-		drawingObjects[self] = nil
 	end
 
 	properties.Destroy = properties.Remove
 
 	table.insert(drawingCache, {proxy = self, instance = drawingObj})
-	drawingObjects[self] = true
 
 	if drawingType == "Line" then
 		drawingObj.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -612,7 +608,7 @@ drawing.new = function(drawingType)
 
 		local TextService = bi.rawgame:GetService("TextService")
 
-		local updateText = function()
+		local updateText = function(needsBounds)
 			if removed then return end
 
 			local textStr = tostring(properties.Text)
@@ -643,13 +639,15 @@ drawing.new = function(drawingType)
 				drawingObj.TextStrokeTransparency = 1
 			end
 
-			local okBounds, bounds = pcall(function()
-				return TextService:GetTextSize(textStr, properties.Size, fontEnum, Vector2.new(100000, 100000))
-			end)
-			if okBounds and typeof(bounds) == "Vector2" then
-				properties.TextBounds = bounds
-			else
-				properties.TextBounds = drawingObj.TextBounds
+			if needsBounds then
+				local okBounds, bounds = pcall(function()
+					return TextService:GetTextSize(textStr, properties.Size, fontEnum, Vector2.new(100000, 100000))
+				end)
+				if okBounds and typeof(bounds) == "Vector2" then
+					properties.TextBounds = bounds
+				else
+					properties.TextBounds = drawingObj.TextBounds
+				end
 			end
 		end
 
@@ -657,7 +655,7 @@ drawing.new = function(drawingType)
 		mt.__newindex = function(t, k, v)
 			oldNewindex(t, k, v)
 			if k ~= "TextBounds" then
-				updateText()
+				updateText(k == "Text" or k == "Size" or k == "Font")
 			end
 		end
 
@@ -728,7 +726,6 @@ bi.addfunc("cleardrawcache", function()
 	end
 
 	drawingCache = {}
-	drawingObjects = {}
 end)
 
 bi.addfunc("getrenderproperty", function(obj, prop)

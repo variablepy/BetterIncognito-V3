@@ -1,8 +1,6 @@
 import os
 import sys
 import time
-import urllib.error
-import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -22,8 +20,6 @@ pumpwait = 0.35
 markerprefix = "bi_mrk_"
 corruptneedle = "Jest: bytecode corrupted"
 failneedle = "Requested module experienced an error"
-
-requirebypass = 0xA30
 
 listenerscript = """
 local http = bi.rawgame:GetService("HttpService")
@@ -254,20 +250,16 @@ class sploit:
         return False
 
     def completionflag(self, root):
+        value_off = getoffsets().get("Misc.Value")
         for hostname in ("CoreGui", "Workspace"):
             host = root.findchild(hostname)
             if not host or not host.addr:
                 continue
             for child in host.children():
                 if child.name() == "zzuncflag":
-                    pointer = self.mem_holder.readptr(child.addr + 160) if self.mem_holder else 0
-                    if pointer:
-                        length = self.mem_holder.readint(child.addr + 176)
-                        if length and 0 < length < 512:
-                            data = self.mem_holder.readbytes(pointer, length)
-                            if data:
-                                return data.decode("utf-8", "replace")
-                    return ""
+                    if not self.mem_holder:
+                        return ""
+                    return self.mem_holder.readstring(child.addr + value_off)
         return None
 
     def awaitcompletion(self, root, deadline=300.0):
@@ -332,20 +324,29 @@ class sploit:
         context = self.findscriptcontext(root)
         if not context or not context.addr:
             return (None, None)
-        address = context.addr + requirebypass
+        bypass_off = getoffsets().get("ScriptContext.RequireBypass")
+        address = context.addr + bypass_off
         previous = probe.readuint8(address)
         probe.writeuint8(address, value)
         return (address, previous)
 
     def fire(self, source, tag, show=True, opentab=False):
-        probe, problem = self.connect()
-        if probe is None:
-            return (False, problem)
-        self.mem_holder = probe
-        try:
+        reused_handle = False
+        if self.runner is not None and getattr(self.runner, "running", False) and self.runner.usable():
+            probe = self.runner.mem
+            root = self.runner.root
+            offs = self.runner.offs
+            reused_handle = True
+        else:
+            probe, problem = self.connect()
+            if probe is None:
+                return (False, problem)
             root, offs, problem = self.attachroot(probe)
             if root is None:
+                probe.detach()
                 return (False, problem)
+        self.mem_holder = probe
+        try:
 
             engine = carrier(probe, offs, root)
             recovered = engine.recover()
@@ -358,7 +359,7 @@ class sploit:
             raw = bytecode.compile(source, 0, 1)
             if not raw:
                 return (False, "Couldn't compile your script. Check the Lua syntax and try again.")
-            valid, reason = bytecode.verify(source)
+            valid, reason = bytecode.verify_bytecode(raw)
             if not valid:
                 return (False, "Your script produced invalid bytecode. Try simplifying it and try again.")
             blob = bytecode.buildblob(raw)
@@ -439,7 +440,8 @@ class sploit:
 
         finally:
             self.mem_holder = None
-            probe.detach()
+            if not reused_handle:
+                probe.detach()
 
     def explain(self, health):
         state = health.get("state", 0)
@@ -579,13 +581,14 @@ class sploit:
         generation = bridge.listener.get("generation", 0)
         if generation <= 0:
             return False
+        value_off = (runner.offs or getoffsets()).get("Misc.Value")
         mark = node.findchild("bigen")
         if mark is None or not mark.addr:
             return False
-        current = runner.mem.readint(mark.addr + 160)
-        if current is None or int(current) != int(generation):
+        current = runner.mem.readstring(mark.addr + value_off)
+        if not current or not current.startswith(f"{generation}-"):
             return False
-        return True
+        return bool(runner.mem.readuint8(alive.addr + value_off))
 
     def pokelistener(self, portnumber, show=False):
         from . import bridge

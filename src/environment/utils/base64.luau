@@ -1,50 +1,60 @@
-local chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+local base64Alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+local base64Values = {}
+for index = 1, #base64Alphabet do
+	base64Values[base64Alphabet:byte(index)] = index - 1
+end
 
-local function encode(data)
-	data = tostring(data or "")
-	local out = {}
-	local i = 1
-	while i <= #data do
-		local a = string.byte(data, i) or 0
-		local b = string.byte(data, i + 1) or 0
-		local c = string.byte(data, i + 2) or 0
-		local v = a * 65536 + b * 256 + c
-		table.insert(out, string.sub(chars, math.floor(v / 262144) % 64 + 1, math.floor(v / 262144) % 64 + 1))
-		table.insert(out, string.sub(chars, math.floor(v / 4096) % 64 + 1, math.floor(v / 4096) % 64 + 1))
-		table.insert(out, i + 1 <= #data and string.sub(chars, math.floor(v / 64) % 64 + 1, math.floor(v / 64) % 64 + 1) or "=")
-		table.insert(out, i + 2 <= #data and string.sub(chars, v % 64 + 1, v % 64 + 1) or "=")
-		i = i + 3
+local function base64Encode(data)
+	assert(type(data) == "string", "base64_encode: expected string")
+
+	local output = table.create(math.ceil(#data / 3))
+	for index = 1, #data, 3 do
+		local first, second, third = data:byte(index, index + 2)
+		local value = first * 65536 + (second or 0) * 256 + (third or 0)
+		local a = math.floor(value / 262144) % 64 + 1
+		local b = math.floor(value / 4096) % 64 + 1
+		local c = math.floor(value / 64) % 64 + 1
+		local d = value % 64 + 1
+		output[#output + 1] = base64Alphabet:sub(a, a) .. base64Alphabet:sub(b, b) .. (second and base64Alphabet:sub(c, c) or "=") .. (third and base64Alphabet:sub(d, d) or "=")
 	end
-	return table.concat(out)
+	return table.concat(output)
 end
 
-local lookup = {}
-for index = 1, #chars do
-	lookup[string.sub(chars, index, index)] = index - 1
-end
-
-local function decode(data)
-	data = tostring(data or "")
-	data = string.gsub(data, "=", "")
-	local out = {}
-	local i = 1
-	while i <= #data do
-		local a = lookup[string.sub(data, i, i)] or 0
-		local b = lookup[string.sub(data, i + 1, i + 1)] or 0
-		local c = lookup[string.sub(data, i + 2, i + 2)] or 0
-		local d = lookup[string.sub(data, i + 3, i + 3)] or 0
-		local v = a * 262144 + b * 4096 + c * 64 + d
-		table.insert(out, string.char((v / 65536) % 256))
-		if i + 2 <= #data then
-			table.insert(out, string.char((v / 256) % 256))
-		end
-		if i + 3 <= #data then
-			table.insert(out, string.char(v % 256))
-		end
-		i = i + 4
+local function base64Decode(data)
+	assert(type(data) == "string", "expected string")
+	data = data:gsub("%s", "")
+	assert(#data % 4 == 0, "invalid length")
+	if data == "" then
+		return ""
 	end
-	return table.concat(out)
+
+	local output = table.create(#data / 4)
+	for index = 1, #data, 4 do
+		local first, second, third, fourth = data:byte(index, index + 3)
+		local a, b = base64Values[first], base64Values[second]
+		local pad_c, pad_d = third == 61, fourth == 61
+		local c, d = base64Values[third], base64Values[fourth]
+		assert(a ~= nil and b ~= nil and (c ~= nil or pad_c) and (d ~= nil or pad_d), "invalid character")
+		assert(not pad_c or pad_d, "invalid padding")
+		assert((not pad_c and not pad_d) or index + 3 == #data, "misplaced padding")
+		assert(not pad_c or b % 16 == 0, "invalid padding bits")
+		assert(not pad_d or pad_c or c % 4 == 0, "invalid padding bits")
+
+		local value = a * 262144 + b * 4096 + (c or 0) * 64 + (d or 0)
+		local decoded = string.char(math.floor(value / 65536))
+		if not pad_c then
+			decoded ..= string.char(math.floor(value / 256) % 256)
+		end
+		if not pad_d then
+			decoded ..= string.char(value % 256)
+		end
+		output[#output + 1] = decoded
+	end
+	return table.concat(output)
 end
 
-bi.addfunc("base64encode", encode)
-bi.addfunc("base64decode", decode)
+bi.base64encode = base64Encode
+bi.base64decode = base64Decode
+
+bi.addfunc("base64encode", base64Encode)
+bi.addfunc("base64decode", base64Decode)

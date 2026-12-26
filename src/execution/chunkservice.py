@@ -189,7 +189,7 @@ class service:
     def scriptbytecode(self, payload):
         import base64
 
-        if not isinstance(name, str) or not name:
+        if isinstance(payload, dict):
             name = payload.get("path", "")
             token = payload.get("token", "")
         else:

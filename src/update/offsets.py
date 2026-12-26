@@ -44,6 +44,29 @@ OFFSETS = {
     },
     "ScriptContext": {
         "RequireBypass": 0xA30,
+        "EncryptedState": 0x438,
+        "CoreEncryptedState": 0x758,
+    },
+    "LuaState": {
+        "Global": 0x20,
+    },
+    "GlobalState": {
+        "AllGcPages": 0x1B8,
+        "AllGcPagesCage": 0x4B0,
+    },
+    "LuaPage": {
+        "ListNext": 0x8,
+        "Next": 0x18,
+        "PageSize": 0x20,
+        "BlockSize": 0x24,
+        "BusyBlocks": 0x34,
+        "Data": 0x40,
+    },
+    "Udata": {
+        "TT": 0x0,
+        "Tag": 0x3,
+        "Length": 0x4,
+        "Data": 0x10,
     },
     "Misc": {
         "Value": 0xA0,

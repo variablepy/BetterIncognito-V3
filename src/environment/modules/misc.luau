@@ -299,11 +299,10 @@ local function installgameproxy()
 	rawset(bi.gameenv, "game", proxy)
 	gameproxy = proxy
 	local rawworkspace = bi.rawgame:GetService("Workspace")
-	local workspaceproxy = bi.serviceproxy("Workspace", rawworkspace, proxy)
-	rawset(bi.realenv, "workspace", workspaceproxy)
-	rawset(bi.exported, "workspace", workspaceproxy)
-	rawset(bi.store, "workspace", workspaceproxy)
-	rawset(bi.gameenv, "workspace", workspaceproxy)
+	rawset(bi.realenv, "workspace", rawworkspace)
+	rawset(bi.exported, "workspace", rawworkspace)
+	rawset(bi.store, "workspace", rawworkspace)
+	rawset(bi.gameenv, "workspace", rawworkspace)
 
 	local function proxyservice(name)
 		local real = nil

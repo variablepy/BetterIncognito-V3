@@ -38,7 +38,6 @@ local blockedservices = {
 	},
 	Players = { "ReportAbuse", "ReportAbuseV3", "ReportChatAbuse", "ReportAvatarAbuse" },
 	Player = { "AddToBlockList", "UpdatePlayerBlocked" },
-	CoreGui = { "TakeScreenshot", "ToggleRecording" },
 	BrowserService = {
 		"OpenBrowserWindow",
 		"ExecuteJavaScript",
@@ -154,7 +153,7 @@ local blockedgame = {
 }
 
 local blockedsets = {}
-local proxiedservices = { RunService = true, Workspace = true, Stats = true, UserSettings = true, UserGameSettings = true }
+local proxiedservices = { RunService = true, Stats = true, UserSettings = true, UserGameSettings = true }
 for name, methods in pairs(blockedservices) do
 	local set = {}
 	for _, method in ipairs(methods) do

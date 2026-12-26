@@ -71,6 +71,25 @@ class attachment:
                 best = address
         return best
 
+    def placeid(self, dm_addr=None):
+        addr = dm_addr if dm_addr is not None else self.datamodel.addr
+        if not addr:
+            return 0
+        offset = self.offs.get("DataModel.PlaceId")
+        if not offset:
+            return 0
+        return self.mem.readptr(addr + offset)
+
+    def gameloaded(self, dm_addr=None):
+        addr = dm_addr if dm_addr is not None else self.datamodel.addr
+        if not addr:
+            return False
+        offset = self.offs.get("DataModel.GameLoaded")
+        if offset:
+            flag = self.mem.readbytes(addr + offset, 1)
+            return bool(flag and flag != b"\x00")
+        return False
+
     def refresh(self):
         self.datamodel = instance(self.mem, self.offs)
         if not self.mem.valid():
@@ -79,10 +98,14 @@ class attachment:
         if not realaddress:
             return self.fail("datamodel pointer is null; is roblox loading")
         candidate = instance(self.mem, self.offs, realaddress)
+        pid = self.placeid(realaddress)
         title = candidate.name()
-        if not title:
+        if self.offs.get("DataModel.PlaceId"):
+            if pid == 0:
+                return self.fail("roblox is on the home screen; join a game")
+        elif not title:
             return self.fail("failed to read the datamodel name")
-        if title == homename:
+        elif title == homename:
             return self.fail("roblox is on the home screen; join a game")
         self.datamodel = candidate
         self.error = ""

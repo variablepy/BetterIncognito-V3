@@ -80,6 +80,29 @@ class pending:
 queue = pending()
 listener = {"active": False, "port": port, "container": "", "generation": 0}
 servers = []
+tp_queue = deque()
+tp_lock = threading.Lock()
+
+
+def queue_teleport(source):
+    if not isinstance(source, str) or not source.strip():
+        return "fail"
+    with tp_lock:
+        tp_queue.append(source)
+    return "ok"
+
+
+def drain_teleport_queue():
+    with tp_lock:
+        items = list(tp_queue)
+        tp_queue.clear()
+    return items
+
+
+def clear_teleport_queue():
+    with tp_lock:
+        tp_queue.clear()
+    return "ok"
 
 class workspace:
     def __init__(self, root=None):
@@ -1359,6 +1382,8 @@ routes = {
     "rconsoleerr": lambda body: rconsoleprint(body.get("text", ""), "error"),
     "rconsolesettitle": lambda body: rconsolesettitle(body.get("title", "")),
     "rconsoleclear": lambda body: rconsoleclear(),
+    "queue_on_teleport": lambda body: queue_teleport(body.get("script", "")),
+    "clear_teleport_queue": lambda body: clear_teleport_queue(),
 }
 
 class handler(BaseHTTPRequestHandler):
@@ -1910,6 +1935,7 @@ class bridge:
         if listener.get("runner") is self:
             listener["runner"] = None
         wscloseall()
+        clear_teleport_queue()
         queue.flush("the bridge stopped")
         self.closeserver()
         service = self.service

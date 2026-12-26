@@ -362,6 +362,9 @@ class BetterIncognitoInterfaceAPI:
         if not ok:
             message = str(detail) or "Couldn't attach to Roblox. Restart Roblox and try again."
             return json.dumps({'success': False, 'message': message})
+        if isinstance(detail, dict) and detail.get("waiting"):
+            msg = "Attached in menu. Waiting for a game..." if detail.get("in_menu") else "Attached. Waiting for game to load..."
+            return json.dumps({'success': True, 'waiting': True, 'message': msg})
         runner = self.engine.runner
         if runner is None or not runner.holderaddr():
             return json.dumps({'success': False, 'message': "The listener isn't running. Click Attach and try again."})
@@ -369,11 +372,11 @@ class BetterIncognitoInterfaceAPI:
 
     def GetStatus(self):
         runner = self.engine.runner
-        attached = bool(runner is not None and runner.running and runner.usable() and runner.holderaddr())
+        attached = self.engine.attached()
         pid = 0
         if runner is not None and getattr(runner, "mem", None) is not None:
             pid = getattr(runner.mem, "pid", 0) or 0
-        return json.dumps({'attached': attached, 'pid': int(pid)})
+        return json.dumps({'attached': attached, 'pid': int(pid), 'state': self.engine._state})
 
     def FetchAppVersion(self):
         return "3"

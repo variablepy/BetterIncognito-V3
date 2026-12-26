@@ -620,9 +620,14 @@ content=r"""
             box-shadow: 0 0 8px rgba(125, 255, 168, 0.65);
         }
 
+        .status.waiting {
+            background-color: #ff9233;
+            box-shadow: 0 0 8px rgba(255, 146, 51, 0.65);
+        }
+
         .status.busy {
-            background-color: #ffb84d;
-            box-shadow: 0 0 8px rgba(255, 184, 77, 0.65);
+            background-color: #ffd644;
+            box-shadow: 0 0 8px rgba(255, 214, 68, 0.65);
             animation: statusPulse 1s ease-in-out infinite;
         }
 
@@ -2047,17 +2052,19 @@ content=r"""
             flex: none;
             background-color: var(--error, #ff4545);
             border-radius: 50%;
-            transition: background-color 0.25s ease, box-shadow 0.25s ease;
+            transition: background-color 0.25s ease;
         }
 
         .status.on {
             background-color: var(--success, #7dffa8);
-            box-shadow: 0 0 6px var(--success);
+        }
+
+        .status.waiting {
+            background-color: #ff9233;
         }
 
         .status.busy {
-            background-color: var(--warning, #ffb84d);
-            box-shadow: 0 0 6px var(--warning);
+            background-color: #ffd644;
             animation: statusPulse 1s ease-in-out infinite;
         }
 
@@ -3509,7 +3516,7 @@ content=r"""
 
         function setStatus(kind) {
             if (statusDiv) statusDiv.className = 'status' + (kind ? ' ' + kind : '');
-            if (statusText) statusText.textContent = originalUI ? 'Status' : kind === 'on' ? 'Attached' : kind === 'busy' ? 'Connecting…' : 'Disconnected';
+            if (statusText) statusText.textContent = originalUI ? 'Status' : kind === 'on' ? 'Attached' : kind === 'waiting' ? 'Waiting for game…' : kind === 'busy' ? 'Connecting…' : 'Disconnected';
         }
 
         function refreshStatus() {
@@ -3519,7 +3526,11 @@ content=r"""
                 const result = JSON.parse(response);
                 injectionState = result.attached;
                 if (result.attached) {
-                    setStatus('on');
+                    if (result.state === 'menu' || result.state === 'loading' || result.state === 'teleporting') {
+                        setStatus('waiting');
+                    } else {
+                        setStatus('on');
+                    }
                 } else {
                     setStatus('');
                 }
@@ -6580,7 +6591,7 @@ content=r"""
                         injecting = false;
                         if (result.success) {
                             injectionState = true;
-                            setStatus('on');
+                            setStatus(result.waiting ? 'waiting' : 'on');
                         } else {
                             injectionState = false;
                             setStatus('');
@@ -6976,7 +6987,7 @@ content=r"""
             switchLayout.textContent = original ? 'Use New UI' : 'Use Old UI';
             switchLayout.title = switchLayout.textContent;
             document.querySelector('.settings-page').scrollTop = 0;
-            setStatus(statusDiv.classList.contains('on') ? 'on' : statusDiv.classList.contains('busy') ? 'busy' : '');
+            setStatus(statusDiv.classList.contains('on') ? 'on' : statusDiv.classList.contains('waiting') ? 'waiting' : statusDiv.classList.contains('busy') ? 'busy' : '');
             updateEditorTheme();
             layoutActiveEditor();
         }

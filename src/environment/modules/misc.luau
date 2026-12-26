@@ -576,5 +576,30 @@ bi.addfunc("getclipboard", function()
 	return body
 end)
 
+bi.addfunc("queue_on_teleport", function(source)
+	if type(source) ~= "string" then
+		error("invalid argument #1 to 'queue_on_teleport' (string expected)", 2)
+	end
+	local body, problem = bi.bridge("queue_on_teleport", { script = source })
+	if body == nil then
+		error(problem or "queue_on_teleport failed", 2)
+	end
+end)
+
+bi.addfunc("queueonteleport", function(source)
+	return bi.getfunc("queue_on_teleport")(source)
+end)
+
+bi.addfunc("clear_queue_on_teleport", function()
+	local body, problem = bi.bridge("clear_teleport_queue", {})
+	if body == nil then
+		error(problem or "clear_queue_on_teleport failed", 2)
+	end
+end)
+
+bi.addfunc("clearqueueonteleport", function()
+	return bi.getfunc("clear_queue_on_teleport")()
+end)
+
 
 

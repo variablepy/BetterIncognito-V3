@@ -1,5 +1,5 @@
 # BetterIncognito V3
-
+Please do not run scripts you don't trust. This project a lots of vulnerabilities！！
 This is the official and latest source code of **BetterIncognito**.
 
 <img width="1060" height="803" alt="image" src="https://github.com/user-attachments/assets/f1ce14ea-d202-44b7-aeba-d485b46477c6" />

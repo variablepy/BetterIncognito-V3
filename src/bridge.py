@@ -518,6 +518,27 @@ def wscloseall():
 allowedmethods = ("GET", "HEAD", "POST", "PUT", "DELETE", "OPTIONS", "PATCH")
 useragent = "BetterIncognito/3.0"
 
+_tls_local = threading.local()
+
+
+def _get_http_conn(scheme, netloc):
+    pool = getattr(_tls_local, "conns", None)
+    if pool is None:
+        pool = {}
+        _tls_local.conns = pool
+    key = (scheme, netloc)
+    conn = pool.get(key)
+    if conn is not None:
+        return conn, pool, key
+    import http.client
+    if scheme == "https":
+        conn = http.client.HTTPSConnection(netloc, timeout=30)
+    else:
+        conn = http.client.HTTPConnection(netloc, timeout=30)
+    pool[key] = conn
+    return conn, pool, key
+
+
 def sendrequest(payload):
     url = payload.get("url", "")
     if not isinstance(url, str) or not url:
@@ -551,6 +572,39 @@ def sendrequest(payload):
     if encoded is not None and method in ("GET", "HEAD"):
         if not any(name.lower() == "content-type" for name in headers):
             headers["Content-Type"] = "application/x-www-form-urlencoded"
+
+    parsed = urllib.parse.urlsplit(url)
+    if parsed.scheme in ("http", "https") and parsed.netloc:
+        target_path = (parsed.path or "/") + (("?" + parsed.query) if parsed.query else "")
+        for attempt in range(2):
+            conn, pool, key = _get_http_conn(parsed.scheme, parsed.netloc)
+            try:
+                conn.request(method, target_path, body=encoded, headers=headers)
+                resp = conn.getresponse()
+                raw = resp.read()
+                status = resp.status
+                reason = resp.reason or ""
+                resp_headers = dict(resp.getheaders())
+                if 300 <= status < 400 and resp.getheader("Location"):
+                    break
+                if resp_headers.get("Content-Encoding", "").lower() == "gzip" or resp_headers.get("content-encoding", "").lower() == "gzip":
+                    import gzip as _gzip
+                    raw = _gzip.decompress(raw)
+                return ({
+                    "Success": 200 <= status < 400,
+                    "Body": base64.b64encode(raw).decode("ascii"),
+                    "StatusCode": status,
+                    "StatusMessage": reason,
+                    "Headers": resp_headers,
+                }, False)
+            except Exception:
+                pool.pop(key, None)
+                try:
+                    conn.close()
+                except Exception:
+                    pass
+                if attempt == 1:
+                    break
 
     try:
         requested = urllib.request.Request(url, data=encoded, headers=headers, method=method)
@@ -1618,6 +1672,7 @@ def strictbind(self):
 class strictserver(ThreadingHTTPServer):
     allow_reuse_address = False
     daemon_threads = True
+    request_queue_size = 128
 
 strictserver.server_bind = strictbind
 

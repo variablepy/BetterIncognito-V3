@@ -128,11 +128,17 @@ bi.addfunc("isgameactive", function()
 	return bi.getfunc("isrbxactive")()
 end)
 
+local cachedhwid = nil
+
 bi.addfunc("gethwid", function()
+	if cachedhwid ~= nil then
+		return cachedhwid
+	end
 	local body, problem = bridgecall("gethwid", "{}")
 	if body == nil then
 		error(problem, 2)
 	end
+	cachedhwid = body
 	return body
 end)
 

@@ -86,10 +86,11 @@ local function dangerouspath(path)
 	if type(path) ~= "string" or path == "" then
 		return true
 	end
-	if string.find(path, "..", 1, true) then
+	if string.find(path, "\0", 1, true) or string.find(path, "..", 1, true) or string.find(path, ":", 1, true) then
 		return true
 	end
-	local ext = string.match(path, "%.([^./\\]+)$")
+	local cleaned = string.gsub(path, "[%. ]+$", "")
+	local ext = string.match(cleaned, "%.([^./\\]+)$")
 	if ext and table.find(blockedextensions, string.lower(ext)) then
 		return true
 	end
@@ -100,8 +101,8 @@ bi.addfunc("writefile", function(path, data)
 	if dangerouspath(path) then
 		error("writefile blocked: unsafe path or file type", 2)
 	end
-	local payload = bi.rawgame:GetService("HttpService"):JSONEncode({ path = path, data = b64encode(data), encoding = "base64" })
-	local body, problem = call("writefile", payload)
+	local encodedPath = bi.rawgame:GetService("HttpService"):UrlEncode(path)
+	local body, problem = call("writefile?path=" .. encodedPath, tostring(data or ""))
 	if body == nil then
 		error(problem, 2)
 	end
@@ -111,8 +112,8 @@ bi.addfunc("appendfile", function(path, data)
 	if dangerouspath(path) then
 		error("appendfile blocked: unsafe path or file type", 2)
 	end
-	local payload = bi.rawgame:GetService("HttpService"):JSONEncode({ path = path, data = b64encode(data), encoding = "base64" })
-	local body, problem = call("appendfile", payload)
+	local encodedPath = bi.rawgame:GetService("HttpService"):UrlEncode(path)
+	local body, problem = call("appendfile?path=" .. encodedPath, tostring(data or ""))
 	if body == nil then
 		error(problem, 2)
 	end
@@ -187,6 +188,9 @@ bi.addfunc("dofile", function(path)
 end)
 
 bi.addfunc("renamefile", function(oldpath, newpath)
+	if dangerouspath(newpath) then
+		error("renamefile blocked: unsafe path or file type", 2)
+	end
 	local body, problem = call("renamefile", bi.rawgame:GetService("HttpService"):JSONEncode({ old = oldpath, new = newpath }))
 	if body == nil then
 		error(problem, 2)
@@ -194,6 +198,9 @@ bi.addfunc("renamefile", function(oldpath, newpath)
 end)
 
 bi.addfunc("movefile", function(oldpath, newpath)
+	if dangerouspath(newpath) then
+		error("movefile blocked: unsafe path or file type", 2)
+	end
 	local body, problem = call("movefile", bi.rawgame:GetService("HttpService"):JSONEncode({ old = oldpath, new = newpath }))
 	if body == nil then
 		error(problem, 2)

@@ -1,5 +1,6 @@
 local bi = {}
 bi.rawgame = game
+bi.rawrequire = require
 
 bi.name = "BetterIncognito V3"
 bi.version = "3.0"

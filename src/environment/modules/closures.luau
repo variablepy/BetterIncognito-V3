@@ -13,7 +13,13 @@ local chunkcounter = 0
 
 local function adoptenv(chunk)
 	if type(chunk) == "function" then
-		pcall(setfenv, chunk, bi.realenv)
+		-- Native loaders and rawrequire return the actual compiled closure.
+		-- unwrap adapts ordinary functions as callbacks, so using it here would
+		-- set the environment on a different function and leave this one native.
+		local ok, problem = pcall(setfenv, chunk, bi.realenv)
+		if not ok then
+			return nil, "failed to set compiled function environment: " .. tostring(problem)
+		end
 	end
 	return chunk
 end
@@ -115,7 +121,7 @@ bi.addfunc("loadstring", function(source, chunkname)
 	local path = "/chunk?c=" .. piece.Name .. "&n=" .. bi.urlEncode(chunkname or "")
 	local body, code = bi.httpPost(path, source, 8)
 	if code == 200 then
-		local ok, chunk = pcall(require, piece)
+		local ok, chunk = pcall(bi.rawrequire, bi.unwrap(piece))
 		if ok and type(chunk) == "function" then
 			return adoptenv(chunk)
 		end
@@ -140,3 +146,7 @@ end
 
 bi.addfunc("iscclosure", iscclosure)
 bi.addfunc("islclosure", islclosure)
+
+bi.addfunc("require", function(target)
+	return bi.callprotected(bi.rawrequire, target)
+end)

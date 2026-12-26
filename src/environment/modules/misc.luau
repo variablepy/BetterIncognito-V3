@@ -182,8 +182,10 @@ local function httpfetch(url, nocache)
 	return text
 end
 
-bi.addfunc("httpget", httpfetch)
-bi.addfunc("http_get", httpfetch)
+local httpgetaliases = { "HttpGet", "HttpGetAsync", "httpget", "http_get" }
+for _, name in ipairs(httpgetaliases) do
+	bi.addfunc(name, httpfetch)
+end
 
 bi.addfunc("setclipboard", function(text)
 	assert(type(text) == "string", "setclipboard: expected string")
@@ -214,8 +216,7 @@ local function installgameproxy()
 		return nil
 	end
 
-	local proxy = newproxy(true)
-	local meta = getmetatable(proxy)
+	local proxy, meta = bi.objectproxy(realgame)
 
 	meta.__index = function(_, key)
 		if bi.datamodelblocked(key) then
@@ -232,16 +233,10 @@ local function installgameproxy()
 					if service == nil then
 						return nil
 					end
-					if bi.blockservice(name) then
-						return bi.serviceproxy(name, service, proxy)
-					end
-					return service
-				end
-				local service = realgame:GetService(name)
-				if bi.blockservice(name) then
 					return bi.serviceproxy(name, service, proxy)
 				end
-				return service
+				local service = realgame:GetService(name)
+				return bi.serviceproxy(name, service, proxy)
 			end
 		end
 		if key == "HttpGet" or key == "HttpGetAsync" or key == "httpget" or key == "http_get" then
@@ -266,40 +261,42 @@ local function installgameproxy()
 				return ""
 			end
 		end
-		local ok, value = pcall(function()
-			return realgame[key]
-		end)
-		if not ok then
-			return nil
-		end
+		local value = realgame[key]
 		if type(value) == "function" then
 			return function(_, ...)
-				return value(realgame, ...)
+				return bi.callprotected(value, realgame, ...)
 			end
 		end
-		return value
+		return bi.protect(value)
 	end
 
 	meta.__newindex = function(_, key, value)
-		pcall(function()
-			realgame[key] = value
-		end)
+		if bi.datamodelblocked(key) then
+			error("This method is disabled for security reasons", 2)
+		end
+		realgame[key] = bi.unwrap(value)
 	end
 
 	meta.__tostring = function()
 		return tostring(realgame)
 	end
+	meta.__metatable = "Protected DataModel"
 
 	rawset(bi.realenv, "game", proxy)
 	rawset(bi.exported, "game", proxy)
 	rawset(bi.store, "game", proxy)
 	rawset(bi.gameenv, "game", proxy)
+	for _, environment in ipairs({ bi.realenv, bi.exported, bi.store, bi.gameenv }) do
+		for _, name in ipairs(httpgetaliases) do
+			rawset(environment, name, httpfetch)
+		end
+	end
 	gameproxy = proxy
-	local rawworkspace = bi.rawgame:GetService("Workspace")
-	rawset(bi.realenv, "workspace", rawworkspace)
-	rawset(bi.exported, "workspace", rawworkspace)
-	rawset(bi.store, "workspace", rawworkspace)
-	rawset(bi.gameenv, "workspace", rawworkspace)
+	local protectedworkspace = bi.protect(bi.rawgame:GetService("Workspace"))
+	rawset(bi.realenv, "workspace", protectedworkspace)
+	rawset(bi.exported, "workspace", protectedworkspace)
+	rawset(bi.store, "workspace", protectedworkspace)
+	rawset(bi.gameenv, "workspace", protectedworkspace)
 
 	local function proxyservice(name)
 		local real = nil

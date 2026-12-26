@@ -13,13 +13,13 @@ function bi.reachable(name)
 		elseif name == "Instance" then
 			return Instance
 		elseif name == "script" then
-			return script
+			return bi.protect(script)
 		elseif name == "shared" then
 			return shared
 		elseif name == "Enum" then
 			return Enum
 		elseif name == "typeof" then
-			return typeof
+			return bi.getfunc("typeof") or typeof
 		elseif name == "Vector3" then
 			return Vector3
 		elseif name == "CFrame" then
@@ -72,6 +72,8 @@ function bi.reachable(name)
 			return require
 		elseif name == "loadstring" then
 			return rawget(bi.store, "loadstring")
+		elseif name == "HttpGet" or name == "HttpGetAsync" or name == "httpget" or name == "http_get" then
+			return rawget(bi.store, name)
 		end
 		return nil
 	end)
@@ -88,6 +90,7 @@ function bi.globalnames()
 		"UDim2", "UDim", "BrickColor", "TweenInfo", "Random", "DateTime",
 		"debug", "os", "math", "string", "table", "coroutine", "utf8",
 		"bit32", "buffer", "tick", "time", "spawn", "delay", "wait", "require",
+		"HttpGet", "HttpGetAsync", "httpget", "http_get",
 	}
 end
 

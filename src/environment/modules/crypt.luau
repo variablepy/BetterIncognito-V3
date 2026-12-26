@@ -99,8 +99,12 @@ local function sha512Core(data, iv, words)
 	local h8h, h8l = iv[15], iv[16]
 
 	local w_hi, w_lo = {}, {}
+	local checkpoint = #message > 1024 and bi.workbudget(1) or nil
 
 	for offset = 0, #message - 1, 128 do
+		if checkpoint ~= nil then
+			checkpoint()
+		end
 		for index = 0, 15 do
 			local base = offset + index * 8 + 1
 			local b1, b2, b3, b4, b5, b6, b7, b8 = message:byte(base, base + 7)

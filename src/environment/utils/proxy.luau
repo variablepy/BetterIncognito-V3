@@ -1,5 +1,3 @@
--- Mediates engine references crossing protected API boundaries.
--- This is not a replacement for native capability enforcement.
 do
 	local nativeType = type
 	local nativeTypeof = typeof
@@ -8,7 +6,44 @@ do
 	local incoming = setmetatable({}, { __mode = "k" })
 	local callbacks = setmetatable({}, { __mode = "kv" })
 	local proxyMetas = setmetatable({}, { __mode = "k" })
-	-- Value-only datatypes do not carry engine object references.
+	local methodCaches = setmetatable({}, { __mode = "k" })
+	local worklimits = { seconds = 0.006, checkEvery = 64, idleReset = 0.05 }
+	local clock = os.clock
+	local canYield = coroutine.isyieldable
+	local waitForFrame = task and task.wait
+	local workKey = {}
+	local workState = { generation = 0, deadline = clock() + worklimits.seconds, lastCheck = clock() }
+
+	function bi.workbudget(checkEvery)
+		local interval = checkEvery or worklimits.checkEvery
+		local remaining = interval
+		return function()
+			remaining -= 1
+			if remaining > 0 then
+				return
+			end
+			remaining = interval
+			local now = clock()
+			if now - workState.lastCheck >= worklimits.idleReset then
+				workState.generation += 1
+				workState.deadline = now + worklimits.seconds
+			end
+			workState.lastCheck = now
+			if now < workState.deadline then
+				return
+			end
+			if type(waitForFrame) == "function" and type(canYield) == "function" and canYield() then
+				local generation = workState.generation
+				waitForFrame()
+				now = clock()
+				if generation == workState.generation then
+					workState.generation += 1
+					workState.deadline = now + worklimits.seconds
+				end
+				workState.lastCheck = now
+			end
+		end
+	end
 	local valueTypes = {
 		Axes = true, BrickColor = true, CFrame = true, Color3 = true,
 		ColorSequence = true, ColorSequenceKeypoint = true, DateTime = true,
@@ -39,8 +74,9 @@ do
 		end
 		local values = table.pack(...)
 		local seen = nil
+		local checkpoint = bi.workbudget()
 		for index = 1, values.n do
-			-- A shared graph map is only needed when tables cross this boundary.
+			checkpoint()
 			if seen == nil and nativeType(values[index]) == "table" then
 				seen = {}
 			end
@@ -56,7 +92,13 @@ do
 		end
 		local result = {}
 		seen[value] = result
+		local checkpoint = seen[workKey]
+		if checkpoint == nil then
+			checkpoint = bi.workbudget()
+			seen[workKey] = checkpoint
+		end
 		for key, item in pairs(value) do
+			checkpoint()
 			result[convert(key, seen)] = convert(item, seen)
 		end
 		return result
@@ -88,48 +130,60 @@ do
 		return value
 	end
 
+	local function objectIndex(proxy, key)
+		if bi.methodblocked(key) then
+			error("This method is disabled for security reasons", 2)
+		end
+		local real = incoming[proxy]
+		local value = real[key]
+		if nativeType(value) ~= "function" then
+			return protect(value)
+		end
+		local methods = methodCaches[proxy]
+		if methods == nil then
+			methods = {}
+			methodCaches[proxy] = methods
+		end
+		local cached = methods[key]
+		if cached ~= nil and cached.source == value then
+			return cached.call
+		end
+		local call = function(receiver, ...)
+			if incoming[receiver] ~= real then
+				error("Invalid receiver for protected method", 2)
+			end
+			if key == "IsStudio" and nativeTypeof(real) == "Instance" and real.ClassName == "RunService" then
+				return true
+			end
+			return convertPack(protect, value(real, convertPack(unwrap, ...)))
+		end
+		methods[key] = { source = value, call = call }
+		return call
+	end
+
+	local function objectNewIndex(proxy, key, value)
+		if bi.methodblocked(key) then
+			error("This method is disabled for security reasons", 2)
+		end
+		incoming[proxy][key] = unwrap(value)
+	end
+
+	local function objectTostring(proxy)
+		return nativeTostring(incoming[proxy])
+	end
+
 	local function wrapNative(real, kind)
 		local proxy = newproxy(true)
 		local meta = getmetatable(proxy)
-		proxyMetas[proxy] = meta
-		local methods = {}
+		if real == bi.rawgame then
+			proxyMetas[proxy] = meta
+		end
 		outgoing[real] = proxy
 		incoming[proxy] = real
-		meta.__index = function(_, key)
-			if bi.methodblocked(key) then
-				error("This method is disabled for security reasons", 2)
-			end
-			-- Do not cache property values: Parent and other references can change.
-			local value = real[key]
-			if nativeType(value) ~= "function" then
-				return protect(value)
-			end
-			local cached = methods[key]
-			if cached ~= nil and cached.source == value then
-				return cached.call
-			end
-			local call = function(receiver, ...)
-				if incoming[receiver] ~= real then
-					error("Invalid receiver for protected method", 2)
-				end
-				if kind == "Instance" and key == "IsStudio" and real.ClassName == "RunService" then
-					return true
-				end
-				return convertPack(protect, value(real, convertPack(unwrap, ...)))
-			end
-			methods[key] = { source = value, call = call }
-			return call
-		end
-		meta.__newindex = function(_, key, value)
-			if bi.methodblocked(key) then
-				error("This method is disabled for security reasons", 2)
-			end
-			real[key] = unwrap(value)
-		end
-		meta.__tostring = function()
-			return nativeTostring(real)
-		end
-		meta.__metatable = "Protected " .. kind
+		meta.__index = objectIndex
+		meta.__newindex = objectNewIndex
+		meta.__tostring = objectTostring
+		meta.__metatable = kind == "Instance" and "Protected Instance" or ("Protected " .. kind)
 		return proxy
 	end
 
@@ -141,8 +195,6 @@ do
 		local real = incoming[value]
 		local native = real or value
 		local kind = nativeTypeof(native)
-		-- Only explicit environment installation may expose the root game proxy.
-		-- Reject indirect DataModel results before consulting either proxy cache.
 		if native == bi.rawgame or (kind == "Instance" and native.ClassName == "DataModel") then
 			error("This method is disabled for security reasons", 2)
 		end
@@ -157,7 +209,6 @@ do
 			return wrapNative(value, kind)
 		end
 		if valueType == "userdata" and not valueTypes[kind] then
-			-- Results/parameter objects can also contain Instance-valued fields.
 			return wrapNative(value, kind)
 		end
 		if valueType == "table" then
@@ -179,9 +230,8 @@ do
 		incoming[proxy] = real
 	end
 
-	-- Configure the canonical object in place, including handles created before
-	-- environment installation. Never replace it with a second root proxy.
 	function bi.objectproxy(real)
+		assert(real == bi.rawgame, "Only the DataModel proxy can be configured")
 		local proxy = outgoing[real] or wrapNative(real, nativeTypeof(real))
 		local meta = proxyMetas[proxy]
 		assert(meta ~= nil, "Protected object metadata unavailable")
@@ -196,6 +246,13 @@ do
 		return protect(value)
 	end
 
+	function bi.enumeratedinstance(real)
+		if real == bi.rawgame or real.ClassName == "DataModel" then
+			return nil
+		end
+		return outgoing[real] or wrapNative(real, "Instance")
+	end
+
 	function bi.unwrap(value)
 		return unwrap(value)
 	end
@@ -208,8 +265,6 @@ do
 		return protect(real)
 	end
 
-	-- Report the represented engine type only for our privately tracked handles.
-	-- Do not trust public metatables, __type fields, or proxy marker strings.
 	bi.addfunc("typeof", function(value)
 		local real = incoming[value]
 		return nativeTypeof(real ~= nil and real or value)

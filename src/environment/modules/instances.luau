@@ -31,6 +31,14 @@ bi.rawgame.DescendantAdded:Connect(function(inst)
 	nil_reg[inst] = nil
 end)
 
+local function nilsnapshot()
+	local out = {}
+	for inst in pairs(nil_reg) do
+		out[#out + 1] = inst
+	end
+	return out
+end
+
 if type(real_instance) == "table" and type(real_instance.new) == "function" then
 	local real_new = real_instance.new
 	local real_from_existing = real_instance.fromExisting
@@ -65,20 +73,42 @@ if type(real_instance) == "table" and type(real_instance.new) == "function" then
 end
 
 bi.addfunc("getinstances", function()
-	local out = {}
+	local descendants = bi.rawgame:GetDescendants()
+	local unparented = nilsnapshot()
+	local out = descendants
 	local idx = 1
-	local seen = { [bi.rawgame] = true }
-	for _, inst in ipairs(bi.rawgame:GetDescendants()) do
-		seen[inst] = true
-		if not bi.isdatamodel(inst) then
-			out[idx] = bi.protect(inst)
+	local count = #descendants
+	local pending = {}
+	local checkpoint = bi.workbudget()
+	for _, inst in ipairs(unparented) do
+		checkpoint()
+		pending[inst] = true
+	end
+	for index = 1, count do
+		checkpoint()
+		local inst = descendants[index]
+		if pending[inst] then
+			pending[inst] = nil
+		end
+		local proxy = bi.enumeratedinstance(inst)
+		if proxy ~= nil then
+			out[idx] = proxy
 			idx = idx + 1
 		end
 	end
-	for inst in pairs(nil_reg) do
-		if not seen[inst] and not bi.isdatamodel(inst) then
-			out[idx] = bi.protect(inst)
-			idx = idx + 1
+	for index = idx, count do
+		checkpoint()
+		out[index] = nil
+	end
+	for _, inst in ipairs(unparented) do
+		checkpoint()
+		if pending[inst] then
+			pending[inst] = nil
+			local proxy = bi.enumeratedinstance(inst)
+			if proxy ~= nil then
+				out[idx] = proxy
+				idx = idx + 1
+			end
 		end
 	end
 	return out
@@ -87,7 +117,10 @@ end)
 bi.addfunc("getnilinstances", function()
 	local out = {}
 	local idx = 1
-	for inst in pairs(nil_reg) do
+	local unparented = nilsnapshot()
+	local checkpoint = bi.workbudget()
+	for _, inst in ipairs(unparented) do
+		checkpoint()
 		local ok, parent = pcall(function() return inst.Parent end)
 		if ok and parent == nil and not bi.isdatamodel(inst) then
 			out[idx] = bi.protect(inst)
@@ -97,12 +130,14 @@ bi.addfunc("getnilinstances", function()
 	return out
 end)
 
--- Filter native snapshots privately. Wrapping the whole DataModel before
--- selecting a handful of scripts creates needless proxies and method calls.
 local function collectscripts(includeCore, modulesOnly)
 	local out = {}
 	local seen = {}
+	local descendants = bi.rawgame:GetDescendants()
+	local unparented = nilsnapshot()
+	local checkpoint = bi.workbudget()
 	local function include(inst)
+		checkpoint()
 		if seen[inst] then
 			return
 		end
@@ -113,17 +148,19 @@ local function collectscripts(includeCore, modulesOnly)
 			out[#out + 1] = inst
 		end
 	end
-	for _, inst in ipairs(bi.rawgame:GetDescendants()) do
+	for _, inst in ipairs(descendants) do
 		include(inst)
 	end
-	for inst in pairs(nil_reg) do
+	for _, inst in ipairs(unparented) do
 		include(inst)
 	end
 	return out
 end
 
 local function protectscripts(scripts)
+	local checkpoint = bi.workbudget()
 	for index, inst in ipairs(scripts) do
+		checkpoint()
 		scripts[index] = bi.protect(inst)
 	end
 	return scripts
@@ -175,7 +212,9 @@ local function collectstates(mode, includeCore, candidates)
 	if folder == nil then
 		return {}
 	end
+	local checkpoint = bi.workbudget()
 	for index, inst in ipairs(candidates) do
+		checkpoint()
 		pcall(function()
 			local value = native_new("ObjectValue")
 			value.Name = tostring(index)
@@ -196,9 +235,8 @@ local function collectstates(mode, includeCore, candidates)
 		local ok, decoded = pcall(bi.jsonDecode, body)
 		if ok and type(decoded) == "table" and type(decoded.indices) == "table" then
 			for _, index in ipairs(decoded.indices) do
+				checkpoint()
 				local inst = candidates[index]
-				-- Recheck after the yielding bridge call: a script may have moved
-				-- into a core container while the host was scanning its state.
 				if inst ~= nil and (includeCore or not is_core(inst)) then
 					out[#out + 1] = bi.protect(inst)
 				end
@@ -206,6 +244,7 @@ local function collectstates(mode, includeCore, candidates)
 		end
 	end
 	for _, child in ipairs(folder:GetChildren()) do
+		checkpoint()
 		pcall(function()
 			child.Value = nil
 		end)

@@ -85,6 +85,22 @@ def compile(source, debuglevel=0, optimizationlevel=1):
     error = ""
     return blob
 
+def wrapsource(source):
+    source = source.removeprefix("\ufeff")
+    lines = source.splitlines(keepends=True)
+    header = []
+    index = 0
+    for line in lines:
+        stripped = line.lstrip()
+        if stripped.strip() and not stripped.startswith("--!"):
+            break
+        header.append(line)
+        index += 1
+    prefix = "".join(header)
+    if prefix and not prefix.endswith(("\n", "\r")):
+        prefix += "\n"
+    return prefix + "return function(...)\n" + "".join(lines[index:]) + "\nend"
+
 def sign(bytecodeblob):
     global error
     if not bytecodeblob:

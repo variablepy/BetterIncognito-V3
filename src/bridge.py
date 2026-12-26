@@ -1709,7 +1709,7 @@ class handler(BaseHTTPRequestHandler):
                     return
                 self.send(200, "ok")
                 return
-            raw = bytecode.compile("return function(...)\n" + source + "\nend", 0, 1)
+            raw = bytecode.compile(bytecode.wrapsource(source), 0, 1)
             if not raw:
                 self.send(422, bytecode.error or "compile failed")
                 return
@@ -1878,7 +1878,7 @@ class bridge:
         node = holder.findchild(name)
         if node is None or not node.addr:
             return (False, "the listener did not create " + name)
-        wrapped = "return function(...)\n" + source + "\nend"
+        wrapped = bytecode.wrapsource(source)
         raw = bytecode.compile(wrapped, 0, 1)
         if not raw:
             label = chunkname if chunkname else name

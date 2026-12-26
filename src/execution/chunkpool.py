@@ -144,7 +144,7 @@ class pool:
         if not slots:
             return (False, "holder is not present in the datamodel")
 
-        wrapped = "return function(...)\n" + source + "\nend"
+        wrapped = bytecode.wrapsource(source)
         raw = bytecode.compile(wrapped, 0, 1)
         if not raw:
             return (False, "compile failed: " + (bytecode.error or "unknown"))

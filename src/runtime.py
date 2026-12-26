@@ -134,7 +134,7 @@ task.spawn(function()
 end)
 """
 
-class sploit:
+class runtime:
     def __init__(self, root=None):
         self.base = root or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         self.logs = os.path.join(os.environ.get("LOCALAPPDATA", ""), "Roblox", "logs")

@@ -11,6 +11,7 @@ OFFSETS = {
     },
     "DataModel": {
         "Workspace": 0x168,
+        "PlaceId": 0x1A8,
         "GameLoaded": 0x5E8,
     },
     "Instance": {

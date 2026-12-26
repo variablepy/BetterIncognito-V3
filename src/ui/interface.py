@@ -21,7 +21,7 @@ basedir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file
 if basedir not in sys.path:
     sys.path.insert(0, basedir)
 
-from src.sploit import sploit
+from src.runtime import runtime
 from src.update import paths
 from src.ui.mainHTML import content as html_ui
 from src.ui.consoleHTML import content as console_ui
@@ -114,7 +114,7 @@ class BetterIncognitoInterfaceAPI:
         self._hub_lock = threading.Lock()
         self._hub_cache = {}
         self._hub_source_cache = {}
-        self.engine = sploit()
+        self.engine = runtime()
 
     def ExecuteScript(self, content: str):
         try:

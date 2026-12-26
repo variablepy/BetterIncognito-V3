@@ -140,6 +140,7 @@ websocket.connect = websocketConnect
 websocket.Connect = websocketConnect
 
 bi.addfunc("WebSocket", websocket)
+bi.addfunc("websocket", websocket)
 
 local polling = false
 

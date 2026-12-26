@@ -181,6 +181,14 @@ class workspace:
         target = os.path.abspath(os.path.join(self.root, *parts)) if parts else self.root
         if target != self.root and not target.startswith(self.root + os.sep):
             raise denied("paths must stay inside the workspace")
+        realroot = os.path.normcase(os.path.realpath(self.root))
+        realtarget = os.path.normcase(os.path.realpath(target))
+        try:
+            contained = os.path.commonpath((realroot, realtarget)) == realroot
+        except ValueError:
+            contained = False
+        if not contained:
+            raise denied("paths must stay inside the workspace")
         return target
 
     def relative(self, target):
@@ -206,9 +214,10 @@ class workspace:
         if self.blocked(target):
             raise denied("extension is blocked: " + str(path))
         parent = os.path.dirname(target)
-        if parent and not os.path.isdir(parent):
-            raise denied("the parent folder does not exist: " + str(path))
         payload = data.encode("utf-8") if isinstance(data, str) else bytes(data)
+        if parent:
+            os.makedirs(parent, exist_ok=True)
+        target = self.resolve(path)
         with open(target, "wb") as handle:
             handle.write(payload)
         return True
@@ -1370,6 +1379,16 @@ def rconsolehidden():
         return True
 
 
+def rconsolehide():
+    instance = _console_instance()
+    if instance is not None:
+        try:
+            instance.interface_api.CloseConsole()
+        except Exception:
+            pass
+    return "ok"
+
+
 def rconsoleprint(text, kind="output"):
     instance = _console_instance()
     if instance is not None:
@@ -1440,6 +1459,7 @@ routes = {
     "rconsolecreate": lambda body: rconsolecreate(),
     "rconsoledestroy": lambda body: rconsoledestroy(),
     "rconsoleshow": lambda body: rconsoleshow(),
+    "rconsolehide": lambda body: rconsolehide(),
     "rconsolehidden": lambda body: "true" if rconsolehidden() else "false",
     "rconsoleprint": lambda body: rconsoleprint(body.get("text", "")),
     "rconsoleinfo": lambda body: rconsoleprint(body.get("text", ""), "info"),

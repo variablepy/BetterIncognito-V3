@@ -10,6 +10,10 @@ bi.addfunc("rconsoleshow", function()
 	bi.bridgePost("rconsoleshow")
 end)
 
+bi.addfunc("rconsolehide", function()
+	bi.bridgePost("rconsolehide")
+end)
+
 bi.addfunc("rconsolehidden", function()
 	return bi.bridgePost("rconsolehidden") == "true"
 end)
@@ -63,6 +67,7 @@ bi.addfunc("consoleinput", bi.getfunc("rconsoleinput"))
 bi.addfunc("consolecreate", bi.getfunc("rconsolecreate"))
 bi.addfunc("consoledestroy", bi.getfunc("rconsoledestroy"))
 bi.addfunc("consoleshow", bi.getfunc("rconsoleshow"))
+bi.addfunc("consolehide", bi.getfunc("rconsolehide"))
 bi.addfunc("consolehidden", bi.getfunc("rconsolehidden"))
 bi.addfunc("consoleprint", bi.getfunc("rconsoleprint"))
 bi.addfunc("consoleinfo", bi.getfunc("rconsoleinfo"))

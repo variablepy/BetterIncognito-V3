@@ -142,7 +142,8 @@ local function collectscripts(includeCore, modulesOnly)
 			return
 		end
 		local class = inst.ClassName
-		if (class == "ModuleScript" or (not modulesOnly and class == "LocalScript"))
+		if (class == "ModuleScript" or (not modulesOnly
+			and (class == "LocalScript" or (class == "Script" and inst.RunContext == Enum.RunContext.Client))))
 			and (includeCore == true or not is_core(inst)) then
 			seen[inst] = true
 			out[#out + 1] = inst
@@ -270,6 +271,8 @@ end)
 bi.addfunc("gethui", function()
 	return bi.protect(hui)
 end)
+
+bi.addfunc("get_hidden_gui", bi.getfunc("gethui"))
 
 if script ~= nil then
 	bi.addfunc("script", bi.protect(script))

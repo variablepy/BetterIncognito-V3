@@ -373,11 +373,15 @@ local sha256Constants = {
 	0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
 }
 
-local function sha256(message)
+local function sha256Core(message, is224)
 	message = padBe(message, #message * 8)
 
 	local h1, h2, h3, h4, h5, h6, h7, h8 =
 		0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19
+	if is224 then
+		h1, h2, h3, h4, h5, h6, h7, h8 =
+			0xc1059ed8, 0x367cd507, 0x3070dd17, 0xf70e5939, 0xffc00b31, 0x68581511, 0x64f98fa7, 0xbefa4fa4
+	end
 	local words = {}
 
 	for chunk = 1, #message, 64 do
@@ -408,12 +412,22 @@ local function sha256(message)
 	end
 
 	local bytes = {}
-	for _, value in ipairs({ h1, h2, h3, h4, h5, h6, h7, h8 }) do
+	local state = { h1, h2, h3, h4, h5, h6, h7, h8 }
+	for index = 1, is224 and 7 or 8 do
+		local value = state[index]
 		for shift = 24, 0, -8 do
 			bytes[#bytes + 1] = rshift(value, shift) % 256
 		end
 	end
 	return string.char(table.unpack(bytes))
+end
+
+local function sha224(message)
+	return sha256Core(message, true)
+end
+
+local function sha256(message)
+	return sha256Core(message, false)
 end
 
 local function toHex(text)
@@ -544,6 +558,7 @@ end
 local algorithms = {
 	md5 = { digest = md5, block = 64 },
 	sha1 = { digest = sha1, block = 64 },
+	sha224 = { digest = sha224, block = 64 },
 	sha256 = { digest = sha256, block = 64 },
 	sha384 = { digest = function(data) return fromHex(sha384(data)) end, block = 128 },
 	sha512 = { digest = function(data) return fromHex(sha512(data)) end, block = 128 },

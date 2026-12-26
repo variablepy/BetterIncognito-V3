@@ -108,6 +108,8 @@ bi.addfunc("isgameactive", function()
 	return bi.getfunc("isrbxactive")()
 end)
 
+bi.addfunc("iswindowactive", bi.getfunc("isrbxactive"))
+
 local cachedhwid = nil
 
 bi.addfunc("gethwid", function()
@@ -644,6 +646,9 @@ end)
 bi.addfunc("clearqueueonteleport", function()
 	return bi.getfunc("clear_queue_on_teleport")()
 end)
+
+bi.addfunc("clearteleportqueue", bi.getfunc("clear_queue_on_teleport"))
+bi.addfunc("clear_teleport_queue", bi.getfunc("clear_queue_on_teleport"))
 
 
 

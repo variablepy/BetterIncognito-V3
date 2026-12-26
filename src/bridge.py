@@ -703,6 +703,397 @@ def messagebox(text, caption, kind):
     return str(int(result))
 
 
+_msgbox_lock = threading.Lock()
+_msgbox_active = {}
+_msgbox_class_registered = False
+
+
+def _run_custom_messagebox(payload):
+    from ctypes import wintypes
+    global _msgbox_class_registered
+
+    box_id = str(payload.get("id") or "")
+    title = str(payload.get("title") or "BetterIncognito")
+    text = str(payload.get("text") or "")
+    buttons = payload.get("buttons") or ["OK"]
+    if not isinstance(buttons, list) or not buttons:
+        buttons = ["OK"]
+    buttons = [str(b) for b in buttons[:16]]
+    icon_id = int(payload.get("icon") or 0)
+    duration_ms = max(0, min(86400000, int(payload.get("duration_ms") or 0)))
+
+    user32 = ctypes.WinDLL("user32", use_last_error=True)
+    gdi32 = ctypes.WinDLL("gdi32", use_last_error=True)
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+
+    LRESULT = ctypes.c_ssize_t
+    WNDPROC = ctypes.WINFUNCTYPE(LRESULT, wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM)
+
+    class WNDCLASSEXW(ctypes.Structure):
+        _fields_ = [
+            ("cbSize", wintypes.UINT),
+            ("style", wintypes.UINT),
+            ("lpfnWndProc", WNDPROC),
+            ("cbClsExtra", ctypes.c_int),
+            ("cbWndExtra", ctypes.c_int),
+            ("hInstance", wintypes.HINSTANCE),
+            ("hIcon", wintypes.HICON),
+            ("hCursor", wintypes.HCURSOR),
+            ("hbrBackground", wintypes.HBRUSH),
+            ("lpszMenuName", wintypes.LPCWSTR),
+            ("lpszClassName", wintypes.LPCWSTR),
+            ("hIconSm", wintypes.HICON),
+        ]
+
+    class PAINTSTRUCT(ctypes.Structure):
+        _fields_ = [
+            ("hdc", wintypes.HDC),
+            ("fErase", wintypes.BOOL),
+            ("rcPaint", wintypes.RECT),
+            ("fRestore", wintypes.BOOL),
+            ("fIncUpdate", wintypes.BOOL),
+            ("rgbReserved", ctypes.c_byte * 32),
+        ]
+
+    class LOGFONTW(ctypes.Structure):
+        _fields_ = [
+            ("lfHeight", wintypes.LONG),
+            ("lfWidth", wintypes.LONG),
+            ("lfEscapement", wintypes.LONG),
+            ("lfOrientation", wintypes.LONG),
+            ("lfWeight", wintypes.LONG),
+            ("lfItalic", wintypes.BYTE),
+            ("lfUnderline", wintypes.BYTE),
+            ("lfStrikeOut", wintypes.BYTE),
+            ("lfCharSet", wintypes.BYTE),
+            ("lfOutPrecision", wintypes.BYTE),
+            ("lfClipPrecision", wintypes.BYTE),
+            ("lfQuality", wintypes.BYTE),
+            ("lfPitchAndFamily", wintypes.BYTE),
+            ("lfFaceName", wintypes.WCHAR * 32),
+        ]
+
+    kernel32.GetModuleHandleW.argtypes = [wintypes.LPCWSTR]
+    kernel32.GetModuleHandleW.restype = wintypes.HMODULE
+    kernel32.MulDiv.argtypes = [ctypes.c_int, ctypes.c_int, ctypes.c_int]
+    kernel32.MulDiv.restype = ctypes.c_int
+
+    user32.DefWindowProcW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
+    user32.DefWindowProcW.restype = LRESULT
+    user32.RegisterClassExW.argtypes = [ctypes.POINTER(WNDCLASSEXW)]
+    user32.RegisterClassExW.restype = wintypes.ATOM
+    user32.LoadCursorW.argtypes = [wintypes.HINSTANCE, ctypes.c_void_p]
+    user32.LoadCursorW.restype = wintypes.HCURSOR
+    user32.LoadIconW.argtypes = [wintypes.HINSTANCE, ctypes.c_void_p]
+    user32.LoadIconW.restype = wintypes.HICON
+    user32.CreateWindowExW.argtypes = [
+        wintypes.DWORD, wintypes.LPCWSTR, wintypes.LPCWSTR, wintypes.DWORD,
+        ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int,
+        wintypes.HWND, wintypes.HMENU, wintypes.HINSTANCE, wintypes.LPVOID,
+    ]
+    user32.CreateWindowExW.restype = wintypes.HWND
+    user32.DestroyWindow.argtypes = [wintypes.HWND]
+    user32.DestroyWindow.restype = wintypes.BOOL
+    user32.IsWindow.argtypes = [wintypes.HWND]
+    user32.IsWindow.restype = wintypes.BOOL
+    user32.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
+    user32.ShowWindow.restype = wintypes.BOOL
+    user32.UpdateWindow.argtypes = [wintypes.HWND]
+    user32.UpdateWindow.restype = wintypes.BOOL
+    user32.SetForegroundWindow.argtypes = [wintypes.HWND]
+    user32.SetForegroundWindow.restype = wintypes.BOOL
+    user32.SetFocus.argtypes = [wintypes.HWND]
+    user32.SetFocus.restype = wintypes.HWND
+    user32.SetWindowPos.argtypes = [wintypes.HWND, wintypes.HWND, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, wintypes.UINT]
+    user32.SetWindowPos.restype = wintypes.BOOL
+    user32.AdjustWindowRectEx.argtypes = [ctypes.POINTER(wintypes.RECT), wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+    user32.AdjustWindowRectEx.restype = wintypes.BOOL
+    user32.SystemParametersInfoW.argtypes = [wintypes.UINT, wintypes.UINT, ctypes.c_void_p, wintypes.UINT]
+    user32.SystemParametersInfoW.restype = wintypes.BOOL
+    user32.GetSystemMetrics.argtypes = [ctypes.c_int]
+    user32.GetSystemMetrics.restype = ctypes.c_int
+    user32.GetDC.argtypes = [wintypes.HWND]
+    user32.GetDC.restype = wintypes.HDC
+    user32.ReleaseDC.argtypes = [wintypes.HWND, wintypes.HDC]
+    user32.ReleaseDC.restype = ctypes.c_int
+    user32.GetClientRect.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.RECT)]
+    user32.GetClientRect.restype = wintypes.BOOL
+    user32.BeginPaint.argtypes = [wintypes.HWND, ctypes.POINTER(PAINTSTRUCT)]
+    user32.BeginPaint.restype = wintypes.HDC
+    user32.EndPaint.argtypes = [wintypes.HWND, ctypes.POINTER(PAINTSTRUCT)]
+    user32.EndPaint.restype = wintypes.BOOL
+    user32.FillRect.argtypes = [wintypes.HDC, ctypes.POINTER(wintypes.RECT), wintypes.HBRUSH]
+    user32.FillRect.restype = ctypes.c_int
+    user32.DrawIconEx.argtypes = [wintypes.HDC, ctypes.c_int, ctypes.c_int, wintypes.HICON, ctypes.c_int, ctypes.c_int, wintypes.UINT, wintypes.HBRUSH, wintypes.UINT]
+    user32.DrawIconEx.restype = wintypes.BOOL
+    user32.DrawTextW.argtypes = [wintypes.HDC, wintypes.LPCWSTR, ctypes.c_int, ctypes.POINTER(wintypes.RECT), wintypes.UINT]
+    user32.DrawTextW.restype = ctypes.c_int
+    user32.GetSysColor.argtypes = [ctypes.c_int]
+    user32.GetSysColor.restype = wintypes.DWORD
+    user32.SetTimer.argtypes = [wintypes.HWND, ctypes.c_size_t, wintypes.UINT, ctypes.c_void_p]
+    user32.SetTimer.restype = ctypes.c_size_t
+    user32.SendMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
+    user32.SendMessageW.restype = LRESULT
+    user32.PostMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
+    user32.PostMessageW.restype = wintypes.BOOL
+    user32.GetMessageW.argtypes = [ctypes.POINTER(wintypes.MSG), wintypes.HWND, wintypes.UINT, wintypes.UINT]
+    user32.GetMessageW.restype = wintypes.BOOL
+    user32.TranslateMessage.argtypes = [ctypes.POINTER(wintypes.MSG)]
+    user32.TranslateMessage.restype = wintypes.BOOL
+    user32.DispatchMessageW.argtypes = [ctypes.POINTER(wintypes.MSG)]
+    user32.DispatchMessageW.restype = LRESULT
+
+    gdi32.GetDeviceCaps.argtypes = [wintypes.HDC, ctypes.c_int]
+    gdi32.GetDeviceCaps.restype = ctypes.c_int
+    gdi32.CreateFontIndirectW.argtypes = [ctypes.POINTER(LOGFONTW)]
+    gdi32.CreateFontIndirectW.restype = wintypes.HFONT
+    gdi32.SelectObject.argtypes = [wintypes.HDC, wintypes.HGDIOBJ]
+    gdi32.SelectObject.restype = wintypes.HGDIOBJ
+    gdi32.DeleteObject.argtypes = [wintypes.HGDIOBJ]
+    gdi32.DeleteObject.restype = wintypes.BOOL
+    gdi32.SetBkMode.argtypes = [wintypes.HDC, ctypes.c_int]
+    gdi32.SetBkMode.restype = ctypes.c_int
+    gdi32.SetTextColor.argtypes = [wintypes.HDC, wintypes.COLORREF]
+    gdi32.SetTextColor.restype = wintypes.COLORREF
+    gdi32.GetTextExtentPoint32W.argtypes = [wintypes.HDC, wintypes.LPCWSTR, ctypes.c_int, ctypes.POINTER(wintypes.SIZE)]
+    gdi32.GetTextExtentPoint32W.restype = wintypes.BOOL
+    gdi32.GetStockObject.argtypes = [ctypes.c_int]
+    gdi32.GetStockObject.restype = wintypes.HGDIOBJ
+
+    state = {
+        "hwnd": None,
+        "close_requested": False,
+        "closed": False,
+        "choice": "",
+        "font": None,
+        "owns_font": False,
+        "icon": None,
+        "margin": 16,
+        "icon_size": 32,
+        "text_x": 0,
+        "text_y": 16,
+        "text_width": 420,
+        "text_height": 0,
+        "deadline": time.monotonic() + (duration_ms / 1000.0) if duration_ms else 0.0,
+    }
+
+    with _msgbox_lock:
+        existing = _msgbox_active.get(box_id)
+        if existing and existing.get("close_requested"):
+            _msgbox_active.pop(box_id, None)
+            return "ForceClosed"
+        if box_id:
+            _msgbox_active[box_id] = state
+
+    def wnd_proc(hwnd, msg, wparam, lparam):
+        if msg == 0x0010:
+            state["choice"] = "ForceClosed" if state["close_requested"] else "Closed"
+            user32.DestroyWindow(hwnd)
+            return 0
+        if msg == 0x0113:
+            if wparam == 1 and duration_ms and time.monotonic() >= state["deadline"]:
+                state["choice"] = "TimedOut"
+                user32.DestroyWindow(hwnd)
+            return 0
+        if msg == 0x0111:
+            if ((wparam >> 16) & 0xFFFF) == 0:
+                idx = (wparam & 0xFFFF) - 1000
+                if 0 <= idx < len(buttons):
+                    state["choice"] = buttons[idx]
+                user32.DestroyWindow(hwnd)
+            return 0
+        if msg == 0x0100 and wparam == 0x1B:
+            user32.SendMessageW(hwnd, 0x0010, 0, 0)
+            return 0
+        if msg == 0x000F:
+            ps = PAINTSTRUCT()
+            dc = user32.BeginPaint(hwnd, ctypes.byref(ps))
+            client = wintypes.RECT()
+            user32.GetClientRect(hwnd, ctypes.byref(client))
+            user32.FillRect(dc, ctypes.byref(client), ctypes.c_void_p(6))
+            prev = gdi32.SelectObject(dc, state["font"])
+            gdi32.SetBkMode(dc, 1)
+            gdi32.SetTextColor(dc, user32.GetSysColor(8))
+            if state["icon"]:
+                user32.DrawIconEx(dc, state["margin"], state["text_y"], state["icon"], state["icon_size"], state["icon_size"], 0, None, 3)
+            rect = wintypes.RECT(state["text_x"], state["text_y"], state["text_x"] + state["text_width"], state["text_y"] + state["text_height"])
+            user32.DrawTextW(dc, text if text else " ", -1, ctypes.byref(rect), 0x0000 | 0x0010 | 0x0800)
+            gdi32.SelectObject(dc, prev)
+            user32.EndPaint(hwnd, ctypes.byref(ps))
+            return 0
+        if msg == 0x0014:
+            return 1
+        if msg == 0x0002:
+            state["closed"] = True
+            return 0
+        return user32.DefWindowProcW(hwnd, msg, wparam, lparam)
+
+    proc_ref = WNDPROC(wnd_proc)
+    hinstance = kernel32.GetModuleHandleW(None)
+    class_name = f"PySploitMsgBox_{threading.get_ident()}_{int(time.monotonic() * 1000)}"
+
+    wc = WNDCLASSEXW()
+    wc.cbSize = ctypes.sizeof(WNDCLASSEXW)
+    wc.style = 0x0008
+    wc.lpfnWndProc = proc_ref
+    wc.hInstance = hinstance
+    wc.hCursor = user32.LoadCursorW(None, ctypes.c_void_p(32512))
+    wc.lpszClassName = class_name
+    if not user32.RegisterClassExW(ctypes.byref(wc)):
+        with _msgbox_lock:
+            _msgbox_active.pop(box_id, None)
+        return "InternalError"
+
+    ex_style = 0x00000001 | 0x00000080
+    style = 0x80000000 | 0x00C00000 | 0x00080000 | 0x02000000
+    hwnd = user32.CreateWindowExW(ex_style, class_name, title, style, -2147483648, -2147483648, 0, 0, None, None, hinstance, None)
+    if not hwnd:
+        with _msgbox_lock:
+            _msgbox_active.pop(box_id, None)
+        return "InternalError"
+
+    state["hwnd"] = hwnd
+
+    try:
+        screen_dc = user32.GetDC(None)
+        dpi = gdi32.GetDeviceCaps(screen_dc, 88) if screen_dc else 96
+        if screen_dc:
+            user32.ReleaseDC(None, screen_dc)
+        if dpi <= 0:
+            dpi = 96
+
+        def scale(v):
+            return kernel32.MulDiv(v, dpi, 96)
+
+        state["margin"] = scale(16)
+        state["icon_size"] = scale(32)
+        state["text_width"] = scale(420)
+        button_height = scale(26)
+        state["text_y"] = state["margin"]
+
+        lf = LOGFONTW()
+        lf.lfHeight = -kernel32.MulDiv(9, dpi, 72)
+        lf.lfWeight = 400
+        lf.lfCharSet = 1
+        lf.lfFaceName = "Segoe UI"
+        font = gdi32.CreateFontIndirectW(ctypes.byref(lf))
+        if font:
+            state["font"] = font
+            state["owns_font"] = True
+        else:
+            state["font"] = gdi32.GetStockObject(17)
+
+        icon_map = {1: 32513, 2: 32514, 3: 32515, 4: 32516}
+        if icon_id in icon_map:
+            state["icon"] = user32.LoadIconW(None, ctypes.c_void_p(icon_map[icon_id]))
+
+        dc = user32.GetDC(hwnd)
+        prev = gdi32.SelectObject(dc, state["font"])
+        measure = wintypes.RECT(0, 0, state["text_width"], 0)
+        user32.DrawTextW(dc, text if text else " ", -1, ctypes.byref(measure), 0x0400 | 0x0000 | 0x0010 | 0x0800)
+        state["text_height"] = measure.bottom - measure.top
+
+        button_widths = []
+        buttons_total = 0
+        min_btn = scale(90)
+        pad_btn = scale(28)
+        gap_btn = scale(8)
+        for i, label in enumerate(buttons):
+            ext = wintypes.SIZE()
+            gdi32.GetTextExtentPoint32W(dc, label, len(label), ctypes.byref(ext))
+            w = max(min_btn, ext.cx + pad_btn)
+            button_widths.append(w)
+            buttons_total += w + (gap_btn if i else 0)
+        gdi32.SelectObject(dc, prev)
+        user32.ReleaseDC(hwnd, dc)
+
+        state["text_x"] = state["margin"] + (state["icon_size"] + state["margin"] if state["icon"] else 0)
+        client_width = max(state["text_x"] + state["text_width"] + state["margin"], buttons_total + state["margin"] * 2)
+        content_height = max(state["text_height"], state["icon_size"] if state["icon"] else 0)
+        client_height = state["margin"] + content_height + state["margin"] + button_height + state["margin"]
+
+        frame = wintypes.RECT(0, 0, client_width, client_height)
+        user32.AdjustWindowRectEx(ctypes.byref(frame), style, False, ex_style)
+        win_w = frame.right - frame.left
+        win_h = frame.bottom - frame.top
+
+        area = wintypes.RECT()
+        if not user32.SystemParametersInfoW(0x0030, 0, ctypes.byref(area), 0):
+            area = wintypes.RECT(0, 0, user32.GetSystemMetrics(0), user32.GetSystemMetrics(1))
+        pos_x = max(area.left, area.left + (area.right - area.left - win_w) // 2)
+        pos_y = max(area.top, area.top + (area.bottom - area.top - win_h) // 2)
+        user32.SetWindowPos(hwnd, None, pos_x, pos_y, win_w, win_h, 0x0004 | 0x0010)
+
+        button_top = client_height - state["margin"] - button_height
+        btn_x = (client_width - buttons_total) // 2
+        first_btn = None
+        for i, label in enumerate(buttons):
+            btn_style = 0x40000000 | 0x10000000 | 0x00010000 | (0x00000001 if i == 0 else 0x00000000)
+            btn = user32.CreateWindowExW(0, "BUTTON", label, btn_style, btn_x, button_top, button_widths[i], button_height, hwnd, ctypes.c_void_p(1000 + i), hinstance, None)
+            if not btn:
+                user32.DestroyWindow(hwnd)
+                return "InternalError"
+            user32.SendMessageW(btn, 0x0030, state["font"], 1)
+            if first_btn is None:
+                first_btn = btn
+            btn_x += button_widths[i] + gap_btn
+
+        if duration_ms:
+            user32.SetTimer(hwnd, 1, 50, None)
+
+        if state["close_requested"]:
+            state["choice"] = "ForceClosed"
+            user32.DestroyWindow(hwnd)
+            return "ForceClosed"
+
+        user32.SetWindowPos(hwnd, ctypes.c_void_p(-1), 0, 0, 0, 0, 0x0002 | 0x0001 | 0x0010)
+        user32.ShowWindow(hwnd, 1)
+        user32.UpdateWindow(hwnd)
+        user32.SetWindowPos(hwnd, ctypes.c_void_p(-2), 0, 0, 0, 0, 0x0002 | 0x0001 | 0x0010)
+        user32.SetForegroundWindow(hwnd)
+        if first_btn:
+            user32.SetFocus(first_btn)
+
+        msg = wintypes.MSG()
+        while not state["closed"]:
+            ret = user32.GetMessageW(ctypes.byref(msg), None, 0, 0)
+            if ret <= 0:
+                break
+            if msg.message == 0x0100 and msg.wParam == 0x1B:
+                user32.SendMessageW(hwnd, 0x0010, 0, 0)
+                continue
+            user32.TranslateMessage(ctypes.byref(msg))
+            user32.DispatchMessageW(ctypes.byref(msg))
+        if user32.IsWindow(hwnd):
+            user32.DestroyWindow(hwnd)
+    finally:
+        with _msgbox_lock:
+            _msgbox_active.pop(box_id, None)
+        if state["owns_font"] and state["font"]:
+            gdi32.DeleteObject(state["font"])
+
+    return state["choice"] or "Closed"
+
+
+def close_custom_messagebox(payload):
+    from ctypes import wintypes
+
+    box_id = str(payload.get("id") or "")
+    user32 = ctypes.WinDLL("user32", use_last_error=True)
+    user32.PostMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
+    user32.PostMessageW.restype = wintypes.BOOL
+    with _msgbox_lock:
+        state = _msgbox_active.get(box_id)
+        if state is None:
+            _msgbox_active[box_id] = {"close_requested": True}
+            return "ok"
+        state["close_requested"] = True
+        hwnd = state.get("hwnd")
+    if hwnd:
+        user32.PostMessageW(hwnd, 0x0010, 0, 0)
+    return "ok"
+
+
 def _clipboard_api():
     from ctypes import wintypes
 
@@ -888,6 +1279,8 @@ routes = {
     "setclipboard": lambda body: setclipboard(body.get("text", "")),
     "getclipboard": lambda body: getclipboard(),
     "messagebox": lambda body: messagebox(body.get("text", ""), body.get("caption", ""), body.get("kind", 0)),
+    "messagebox_custom": lambda body: _run_custom_messagebox(body),
+    "messagebox_close": lambda body: close_custom_messagebox(body),
     "crypt_random": lambda body: cryptrandom(body.get("size", 0)),
     "gethwid": lambda body: gethwid(),
     "renamefile": lambda body: renamefile(body.get("old", ""), body.get("new", "")),

@@ -456,6 +456,156 @@ bi.addfunc("messagebox", function(text, caption, kind)
 	return tonumber(body) or 0
 end)
 
+do
+	local msgboxCounter = 0
+	local iconPresets = {
+		Error = 1,
+		Question = 2,
+		Warning = 3,
+		Information = 4,
+	}
+
+	local MessageBox = {}
+	MessageBox.Icons = table.freeze({
+		Error = 1,
+		Question = 2,
+		Warning = 3,
+		Information = 4,
+	})
+
+	function MessageBox.new(options)
+		if type(options) ~= "table" then
+			error("invalid argument #1 to 'MessageBox.new' (table expected)", 2)
+		end
+
+		local title = options.Title ~= nil and tostring(options.Title) or "BetterIncognito"
+		local text = options.Text ~= nil and tostring(options.Text) or ""
+		local buttons = { "OK" }
+		if options.Buttons ~= nil then
+			if type(options.Buttons) ~= "table" then
+				error("Buttons must be a table", 2)
+			end
+			if #options.Buttons > 16 then
+				error("too many buttons", 2)
+			end
+			buttons = {}
+			for index = 1, #options.Buttons do
+				local label = options.Buttons[index]
+				if type(label) ~= "string" then
+					error("button labels must be strings", 2)
+				end
+				buttons[index] = label
+			end
+			if #buttons == 0 then
+				buttons[1] = "OK"
+			end
+		end
+
+		local durationMs = 0
+		if options.Duration ~= nil then
+			if type(options.Duration) ~= "number" or options.Duration ~= options.Duration or options.Duration < 0 or options.Duration > 86400 then
+				error("Duration must be between 0 and 86400 seconds", 2)
+			end
+			durationMs = math.floor(options.Duration * 1000 + 0.5)
+		end
+
+		local shouldYield = options.Yield == nil and true or (options.Yield and true or false)
+
+		local icon = 0
+		if options.Icon ~= nil then
+			if type(options.Icon) == "string" then
+				icon = iconPresets[options.Icon]
+				if icon == nil then
+					error("Icon must be Error, Question, Warning, or Information", 2)
+				end
+			elseif type(options.Icon) == "number" then
+				local preset = math.floor(options.Icon)
+				if preset < 1 or preset > 4 then
+					error("unknown Icon preset", 2)
+				end
+				icon = preset
+			else
+				error("Icon must be a preset name or number", 2)
+			end
+		end
+
+		local callback = nil
+		if options.Callback ~= nil then
+			if type(options.Callback) ~= "function" then
+				error("Callback must be a function", 2)
+			end
+			callback = options.Callback
+		end
+
+		msgboxCounter += 1
+		local boxId = tostring(msgboxCounter) .. "_" .. tostring(math.floor(os.clock() * 1000))
+		local started = false
+
+		local self = newproxy(true)
+		local mt = getmetatable(self)
+
+		local function deliver(choice)
+			local fn = callback
+			callback = nil
+			if fn ~= nil then
+				task.spawn(fn, choice)
+			end
+		end
+
+		local function runBox()
+			local payload = encodevalue({
+				id = boxId,
+				title = title,
+				text = text,
+				buttons = buttons,
+				icon = icon,
+				duration_ms = durationMs,
+			})
+			local body = bridgecall("messagebox_custom", payload, 86400)
+			deliver(type(body) == "string" and body ~= "" and body or "InternalError")
+		end
+
+		local methods = {}
+
+		function methods:Show()
+			if self ~= self then
+				error("MessageBox expected", 2)
+			end
+			if started then
+				error("message box is already showing", 2)
+			end
+			started = true
+			if shouldYield then
+				runBox()
+			else
+				task.spawn(runBox)
+			end
+		end
+
+		function methods:Close()
+			bridgecall("messagebox_close", encodevalue({ id = boxId }), 8)
+		end
+
+		methods.Destroy = methods.Close
+
+		function methods:OnChoice(fn)
+			if fn ~= nil and type(fn) ~= "function" then
+				error("OnChoice expected function or nil", 2)
+			end
+			callback = fn
+		end
+
+		mt.__index = function(_, key)
+			return methods[key]
+		end
+		mt.__metatable = "MessageBox"
+
+		return self
+	end
+
+	bi.addfunc("MessageBox", table.freeze(MessageBox))
+end
+
 
 bi.addfunc("getclipboard", function()
 	local body, problem = bridgecall("getclipboard", "{}")

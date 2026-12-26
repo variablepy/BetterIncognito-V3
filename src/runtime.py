@@ -114,7 +114,14 @@ task.spawn(function()
 			local ok, chunk = pcall(require, slots[index])
 			if ok and type(chunk) == "function" then
 				pcall(setfenv, chunk, getfenv(0))
-				task.spawn(pcall, chunk)
+				task.spawn(function()
+					local ran, problem = pcall(chunk)
+					if not ran then
+						warn(tostring(problem))
+					end
+				end)
+			elseif not ok then
+				warn(tostring(chunk))
 			end
 		elseif type(status) ~= "number" or status == 0 then
 			failures = failures + 1

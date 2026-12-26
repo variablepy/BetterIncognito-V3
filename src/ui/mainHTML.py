@@ -1,4 +1,4 @@
-content=r"""
+content = r"""
 
 <!DOCTYPE html>
 <html lang="en">
@@ -8,1600 +8,7 @@ content=r"""
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
     <meta charset="UTF-8">
     <title>BetterIncognito V3 BETA</title>
-    <style id="originalStyles" media="not all">
-        body, html {
-            height: 100%;
-            margin: 0;
-            background-color: #242424;
-            color-scheme: dark;
-        }
-
-        body {
-            display: flex;
-            flex-direction: row;
-            background-color: #242424;
-            color: #e2e2e2;
-            font-family: "Inter", sans-serif;
-            font-style: normal;
-            font-weight: 300;
-            overflow: hidden;
-        }
-
-        ::-webkit-scrollbar {
-            width: 5px;
-            height: 5px;
-            margin-top: 4px;
-        }
-
-        ::-webkit-scrollbar-track {
-            background: transparent;
-            margin-top: 10px;
-        }
-
-        ::-webkit-scrollbar-thumb {
-            background-color: #303030;
-            border-radius: 5px;
-        }
-
-        ::-webkit-scrollbar-thumb:hover {
-            background: #3b3b3b;
-        }
-
-
-        .left-container {
-            position: relative;
-            display: flex;
-            flex-direction: column;
-            background-color: #282828;
-            width: 300px;
-            height: 100%;
-            border-right: 1px solid #3a3a3a;
-            flex: none;
-            overflow: hidden;
-        }
-
-        .bottom-left-container {
-            flex: 1;
-            min-height: 0;
-            overflow-y: auto;
-            margin-top: 8px;
-            padding: 0 12px 10px;
-            font-weight: 500;
-        }
-
-        .folder-section {
-            margin-bottom: 6px;
-        }
-
-        .folder-section + .folder-section {
-            border-top: 1px solid #343434;
-            padding-top: 6px;
-        }
-
-        .folder-header {
-            display: flex;
-            align-items: center;
-            height: 28px;
-            padding: 0 8px;
-            gap: 7px;
-            border-radius: 5px;
-            color: #b6b6b6;
-            font-size: 11px;
-            font-weight: 600;
-            letter-spacing: 0.05em;
-            text-transform: uppercase;
-            cursor: pointer;
-            user-select: none;
-            transition: background-color 0.12s ease, color 0.12s ease;
-        }
-
-        .folder-header:hover {
-            background-color: #2f2f2f;
-            color: #ededed;
-        }
-
-        .folder-header > img, .folder-header > svg:first-child {
-            width: 14px;
-            height: 14px;
-            flex: none;
-            opacity: 0.65;
-        }
-
-        .folder-arrow {
-            margin-left: auto;
-            width: 13px;
-            height: 13px;
-            flex: none;
-            opacity: 0.55;
-            transition: transform 0.2s ease, opacity 0.12s ease;
-        }
-
-        .folder-header:hover .folder-arrow {
-            opacity: 0.9;
-        }
-
-        .files-container-wrapper {
-            position: relative;
-            max-height: 170px;
-            overflow: hidden;
-            overflow-y: auto;
-            padding: 2px 0 4px;
-        }
-
-        .files-container {
-            overflow: visible;
-            margin-top: 0;
-        }
-
-        .file-wrapper {
-            width: 100%;
-            border-radius: 5px;
-            transition: background-color 0.12s ease;
-        }
-
-        .file-wrapper:hover {
-            background-color: #2f2f2f;
-        }
-
-        .file {
-            display: flex;
-            align-items: center;
-            width: 100%;
-            box-sizing: border-box;
-            padding: 5px 8px 5px 15px;
-            border-radius: 5px;
-            font-size: 12px;
-            font-weight: 400;
-            color: #c4c4c4;
-            cursor: pointer;
-            overflow: hidden;
-            transition: color 0.12s ease;
-        }
-
-        .file-wrapper:hover .file {
-            color: #f0f0f0;
-        }
-
-        .file > img, .file > span > svg {
-            width: 14px;
-            height: 14px;
-            margin-right: 8px;
-            flex: none;
-            opacity: 0.5;
-        }
-
-        .file > span:first-child {
-            display: inline-flex;
-            align-items: center;
-            flex: none;
-        }
-
-        .file-name {
-            min-width: 0;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            white-space: nowrap;
-        }
-
-        .files-empty {
-            padding: 6px 15px 7px;
-            color: #6f6f6f;
-            font-size: 11px;
-            font-weight: 400;
-        }
-
-        .main-container {
-            display: flex;
-            flex-direction: column;
-            flex-grow: 1;
-            min-width: 0;
-            min-height: 0;
-            height: 100%;
-            box-sizing: border-box;
-            padding: 10px 14px 14px;
-            overflow: hidden;
-        }
-
-        .actions {
-            display: flex;
-            justify-content: space-between;
-            align-items: center; 
-            width: 100%
-        }
-
-        .action-buttons {
-            display: flex;
-            justify-content: space-between;
-            gap: 4px;
-        }
-
-        .action-buttons > button {
-            display: flex;
-            align-items: center;
-            background-color: #303030;
-            border: 1px solid #3d3d3d;
-            border-radius: 6px;
-            padding: 10px;
-            width: 20px;
-            height: 20px;
-            cursor: pointer;
-            box-shadow: inset 0 1px 2px 0 rgba(255, 255, 255, 0.08);
-            overflow: hidden;
-            white-space: nowrap;
-            interpolate-size: allow-keywords;
-            transition: width 0.2s ease-in-out, background-color 0.15s ease;
-        }
-
-        .action-buttons > button > span {
-            visibility: hidden;
-            opacity: 0;
-            transition: visibility 0s, opacity 0.5s ease;
-            padding-left: 6px;
-            font-weight: 600;
-        }
-
-        .action-buttons > button:hover > span {
-            visibility: visible;
-            opacity: 1;
-        }
-
-        .action-buttons > button > img, .action-buttons > button > svg {
-            width: 20px;
-            height: 20px;
-            flex-shrink: 0;
-        }
-
-        .action-buttons > button:hover {
-            background-color: #363636;
-            width: fit-content;
-        }
-
-        .action-buttons > button:active {
-            background-color: #454545;
-        }
-
-        .tabs-wrapper {
-            display: flex;
-            align-items: center;
-            position: relative;
-            gap: 4px;
-            width: 100%;
-            max-width: 100%;
-            height: 30px;
-            flex: none;
-            margin-top: 10px;
-            overflow: hidden;
-            overflow-anchor: none;
-        }
-
-        .tabs-gradient-wrapper {
-            display: flex;
-            align-items: center;
-            flex: 1;
-            min-width: 0;
-            height: 100%;
-            overflow: hidden;
-        }
-
-        .tabs-container {
-            display: flex;
-            width: 100%;
-            align-items: center;
-            gap: 4px;
-            height: 100%;
-            overflow-y: hidden;
-            overflow-x: auto;
-            position: relative;
-            scrollbar-width: none;
-            overflow-anchor: none;
-        }
-
-        .tabs-container::-webkit-scrollbar {
-            display: none;
-        }
-
-        .tab {
-            position: relative;
-            display: flex;
-            align-items: center;
-            gap: 7px;
-            height: 29px;
-            min-width: 0;
-            max-width: 190px;
-            padding: 0 7px 0 10px;
-            box-sizing: border-box;
-            flex: none;
-            background-color: transparent;
-            border: 1px solid transparent;
-            border-radius: 6px;
-            color: #9c9c9c;
-            font-size: 12px;
-            font-weight: 500;
-            white-space: nowrap;
-            user-select: none;
-            cursor: pointer;
-            transition: background-color 0.12s ease, color 0.12s ease, border-color 0.12s ease;
-        }
-
-        .tab:hover {
-            background-color: #2b2b2b;
-            color: #d6d6d6;
-        }
-
-        .tab.active {
-            background-color: #323232;
-            border-color: #464646;
-            color: #f2f2f2;
-            box-shadow: none;
-        }
-
-        .tab > img, .tab > svg:not(.close-tab) {
-            width: 13px;
-            height: 13px;
-            flex: none;
-            opacity: 0.45;
-        }
-
-        .tab.active > img, .tab.active > svg:not(.close-tab) {
-            opacity: 0.8;
-        }
-
-        .tab > span {
-            min-width: 0;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            white-space: nowrap;
-        }
-
-        .tab > svg.close-tab {
-            width: 18px;
-            height: 18px;
-            padding: 4px;
-            box-sizing: border-box;
-            margin-left: 1px;
-            flex: none;
-            border-radius: 4px;
-            cursor: pointer;
-            opacity: 0;
-            transition: opacity 0.12s ease, background-color 0.12s ease, color 0.12s ease;
-        }
-
-        .tab:hover > svg.close-tab,
-        .tab.active > svg.close-tab {
-            opacity: 0.5;
-        }
-
-        .tab > svg.close-tab:hover {
-            opacity: 1;
-            background-color: #464646;
-            color: #ffffff;
-        }
-
-        .tab.unsaved::after {
-            content: '';
-            position: absolute;
-            right: 14px;
-            top: 50%;
-            width: 6px;
-            height: 6px;
-            border-radius: 50%;
-            background: #cfcfcf;
-            transform: translateY(-50%);
-            pointer-events: none;
-            transition: opacity 0.12s ease;
-        }
-
-        .tab.unsaved > svg.close-tab {
-            opacity: 0;
-        }
-
-        .tab.unsaved:hover::after {
-            opacity: 0;
-        }
-
-        .tab.unsaved:hover > svg.close-tab {
-            opacity: 0.6;
-        }
-
-        .tab.unsaved > svg.close-tab:hover {
-            opacity: 1;
-        }
-
-        .editor-container {
-            flex: 1;
-            min-height: 0;
-            width: 100%;
-            margin-top: 8px;
-            overflow: hidden;
-            border-radius: 8px;
-            border: 1px solid #383838;
-            background-color: #292929;
-            box-shadow: 0 1px 0 rgba(255, 255, 255, 0.02), 0 8px 20px rgba(0, 0, 0, 0.14);
-        }
-
-        #newTab {
-            width: 30px;
-            height: 30px;
-            padding: 7px;
-            box-sizing: border-box;
-            flex: none;
-            background-color: transparent;
-            border: 1px solid transparent;
-            border-radius: 6px;
-            color: #8f8f8f;
-            cursor: pointer;
-            transition: background-color 0.12s ease, color 0.12s ease;
-        }
-
-        #newTab:hover {
-            background-color: #2f2f2f;
-            color: #e8e8e8;
-        }
-
-        #newTab:active {
-            background-color: #383838;
-        }
-
-        .drag {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            position: absolute;
-            background-color: #303030;
-            width: 100%;
-            height: 30px;
-            border-bottom: 1px solid #454545;
-            user-select: none;
-            touch-action: none;
-        }
-
-        .left-drag-bar {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            font-size: 8px;
-            padding-left: 12px;
-        }
-
-        .left-drag-bar > span {
-            font-size: 9px;
-        }
-        .top-island {
-            position: absolute;
-            top: 0;
-            left: 50%;
-            transform: translateX(-50%);
-            display: flex;
-            align-items: center;
-            height: 100%;
-            gap: 7px;
-            justify-content: center;
-            flex-grow: 0;
-        }
-        .top-navigation {
-            position: relative;
-            display: flex;
-            gap: 7px;
-            height: 100%;
-            flex: none;
-        }
-
-        .icon-container {
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            border-radius: 6px;
-            padding: 5px;
-            width: 25px;
-            height: 100%;
-            box-sizing: border-box;
-            cursor: pointer;
-            overflow: visible;
-            white-space: nowrap;
-            position: relative;
-            transition: background-color 0.15s ease, color 0.15s ease;
-        }
-
-        .icon-container > img, .icon-container > svg {
-            width: 15px;
-            height: 15px;
-            flex: none;
-            opacity: 0.75;
-            transition: opacity 0.12s ease;
-        }
-
-        .icon-container:hover img, .icon-container:hover svg {
-            opacity: 1;
-        }
-
-        .top-navigation::after {
-            content: '';
-            position: absolute;
-            bottom: 0;
-            left: 0;
-            width: 25px;
-            height: 2px;
-            background-color: white;
-            pointer-events: none;
-            transform: translateX(0);
-            transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
-        }
-
-        .top-navigation:has(> .icon-container:nth-child(2).active)::after {
-            transform: translateX(32px);
-        }
-
-        .top-navigation:has(> .icon-container:nth-child(3).active)::after {
-            transform: translateX(64px);
-        }
-
-        .window-controls {
-            display: flex;
-            align-items: center;
-            gap: 1px;
-            width: 80px;
-            height: 100%;
-            margin-left: auto;
-        }
-        
-        #close > img, #close > svg, #minimize > img, #minimize > svg {
-            width: 11px;
-            height: 11px;
-            margin: 0 5px;
-            background-color: transparent;
-            color: #b0b0b0;
-            border: none;
-            cursor: pointer;
-            transition: color 0.15s ease;
-        }
-
-        #close, #minimize {
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            height: 100%;
-            width: 80px;
-        }
-
-        #close:hover, #minimize:hover {
-            background-color: #3a3a3a;
-        }
-
-        #close:hover > svg, #minimize:hover > svg {
-            color: #ffffff;
-        }
-
-        #attach > img, #attach > svg {
-            width: 20px;
-            height: 20px;
-        }
-
-        .status-holder {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 4px;
-        }
-
-        .action-buttons > button {
-            cursor: pointer;
-        }   
-
-        .status-holder > button:first-child, .action-buttons > button {
-            background-color: #303030;
-            border-radius: 6px;
-            padding: 10px;
-            width: 20px;
-            height: 20px;
-            box-shadow: inset 0 1px 2px 0 rgba(255, 255, 255, 0.08);
-        }
-
-        .status-holder > button:first-child:hover, .action-buttons > button:hover {
-            background-color: #363636;
-        }
-
-        .status-holder > button:first-child {
-            border-top-right-radius: 0;
-            border-bottom-right-radius: 0;
-            cursor: pointer;
-        }
-
-        .status {
-            width: 9px;
-            height: 9px;
-            flex: none;
-            background-color: #ff4545;
-            border-radius: 50%;
-            transition: background-color 0.25s ease, box-shadow 0.25s ease;
-        }
-
-        .status.on {
-            background-color: #7dffa8;
-            box-shadow: 0 0 8px rgba(125, 255, 168, 0.65);
-        }
-
-        .status.waiting {
-            background-color: #ff9233;
-            box-shadow: 0 0 8px rgba(255, 146, 51, 0.65);
-        }
-
-        .status.busy {
-            background-color: #ffd644;
-            box-shadow: 0 0 8px rgba(255, 214, 68, 0.65);
-            animation: statusPulse 1s ease-in-out infinite;
-        }
-
-        @keyframes statusPulse {
-            50% { opacity: 0.45; }
-        }
-
-        .status-label {
-            white-space: nowrap;
-        }
-
-        .holder {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            font-weight: 500;
-            padding: 12px;
-            background-color: #303030;
-            border-radius: 7px;
-            height: 16px;
-            border-top-left-radius: 0;
-            border-bottom-left-radius: 0;
-            box-shadow: inset 0 1px 2px 0 rgba(255, 255, 255, 0.08);
-        }
-
-        .file-name-input {
-            outline: none;
-            border: 1px solid #4a4a4a;
-            border-radius: 4px;
-            padding: 2px 6px;
-            width: 110px;
-            color: #f0f0f0;
-            background-color: #303030;
-            font-family: inherit;
-            font-size: 12px;
-            min-width: 0;
-            flex: 1;
-        }
-
-        .notification {
-            position: fixed;
-            z-index: 999999;
-            left: 50%;
-            bottom: 16px;
-            box-sizing: border-box;
-            width: max-content;
-            max-width: min(440px, calc(100vw - 32px));
-            padding: 9px 12px;
-            background-color: #2d2d2d;
-            border: 1px solid #3e3e3e;
-            border-radius: 6px;
-            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
-            color: #d8d8d8;
-            font-size: 12px;
-            font-weight: 400;
-            line-height: 1.5;
-            text-align: left;
-            pointer-events: none;
-            opacity: 0;
-            transform: translate(-50%, 4px);
-            will-change: transform, opacity;
-        }
-
-        .file-context-menu {
-            position: fixed;
-            z-index: 1000000;
-            min-width: 190px;
-            max-width: calc(100vw - 16px);
-            max-height: calc(100vh - 16px);
-            overflow-y: auto;
-            padding: 4px;
-            box-sizing: border-box;
-            border: 1px solid #414141;
-            border-radius: 6px;
-            background-color: #292929;
-            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
-        }
-
-        .context-item {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 24px;
-            width: 100%;
-            padding: 7px 9px;
-            border: 0;
-            border-radius: 3px;
-            background: transparent;
-            color: #d6d6d6;
-            font: 12px "Inter", sans-serif;
-            text-align: left;
-            white-space: nowrap;
-            cursor: pointer;
-        }
-
-        .context-item:hover:not(:disabled), .context-item:focus-visible {
-            background-color: #3a3a3a;
-            outline: none;
-        }
-
-        .context-item:disabled {
-            color: #727272;
-            cursor: default;
-        }
-
-        .context-item.danger {
-            color: #e38a8a;
-        }
-
-        .context-shortcut {
-            color: #909090;
-            font-size: 11px;
-        }
-
-        .context-separator {
-            height: 1px;
-            margin: 4px 5px;
-            background-color: #3b3b3b;
-        }
-
-        .file-confirm-dialog {
-            width: 350px;
-            max-width: calc(100vw - 32px);
-            max-height: calc(100vh - 32px);
-            box-sizing: border-box;
-            overflow: auto;
-            padding: 0;
-            border: 1px solid #454545;
-            border-radius: 8px;
-            background-color: #2c2c2c;
-            color: #e2e2e2;
-            font: 12px "Inter", sans-serif;
-            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
-        }
-
-        .file-confirm-dialog::backdrop {
-            background: rgba(0, 0, 0, 0.4);
-        }
-
-        .file-confirm-body {
-            padding: 18px 20px;
-        }
-
-        .file-confirm-title {
-            margin: 0 0 8px;
-            font-size: 13px;
-            font-weight: 600;
-            overflow-wrap: anywhere;
-        }
-
-        .file-confirm-description {
-            margin: 0;
-            color: #a8a8a8;
-            line-height: 1.5;
-        }
-
-        .file-confirm-actions {
-            display: flex;
-            justify-content: flex-end;
-            gap: 8px;
-            padding: 12px 20px;
-            border-top: 1px solid #3a3a3a;
-        }
-
-        .file-confirm-actions button {
-            padding: 7px 12px;
-            border: 1px solid #494949;
-            border-radius: 4px;
-            background: #353535;
-            color: #e2e2e2;
-            font: inherit;
-            cursor: pointer;
-        }
-
-        .file-confirm-actions button:hover {
-            background: #414141;
-        }
-
-        .file-confirm-actions button:focus-visible {
-            outline: 1px solid #aaa;
-            outline-offset: 2px;
-        }
-
-        .file-confirm-actions .file-confirm-delete, .file-confirm-actions .file-confirm-overwrite {
-            border-color: #a64a4a;
-            background: #903b3b;
-            color: #fff;
-        }
-
-        .file-confirm-actions .file-confirm-delete:hover, .file-confirm-actions .file-confirm-overwrite:hover {
-            background: #a34444;
-        }
-
-        .file-confirm-actions .file-confirm-save, .file-confirm-actions .file-confirm-unique {
-            border-color: #d6d6d6;
-            background: #d6d6d6;
-            color: #202020;
-        }
-
-        .file-confirm-actions .file-confirm-save:hover, .file-confirm-actions .file-confirm-unique:hover {
-            background: #ededed;
-        }
-
-        .notification-message {
-            color: inherit;
-            overflow-wrap: anywhere;
-            white-space: pre-wrap;
-        }
-
-        .notification.show {
-            animation: notifyIn 0.14s ease-out both;
-        }
-
-        .notification.hide {
-            animation: notifyOut 0.12s ease-in both;
-        }
-
-        @keyframes notifyIn {
-            from {
-                opacity: 0;
-                transform: translate(-50%, 4px);
-            }
-            to {
-                opacity: 1;
-                transform: translate(-50%, 0);
-            }
-        }
-
-        @keyframes notifyOut {
-            0% {
-                opacity: 1;
-                transform: translate(-50%, 0);
-            }
-            100% {
-                opacity: 0;
-                transform: translate(-50%, 4px);
-            }
-        }
-
-        .files-container-wrapper.collapsed {
-            max-height: 0;
-            padding-top: 0;
-            padding-bottom: 0;
-        }
-
-        .collapse-icon {
-            transition: transform 0.16s ease-out;
-        }
-
-        .rotated {
-            transform: rotate(90deg);
-        }
-
-        .main-background, .settings-background, .hub-background {
-            position: absolute;
-            inset: 30px 0 0;
-            contain: layout;
-        }
-
-        .view-inactive {
-            visibility: hidden;
-            pointer-events: none;
-        }
-
-        .main-background {
-            display: flex;
-            flex-grow: 1;
-            min-width: 0;
-            box-sizing: border-box;
-            overflow: hidden;
-        }
-
-        .settings-background {
-            display: flex;
-            background-color: #242424;
-            -webkit-font-smoothing: antialiased;
-            -moz-osx-font-smoothing: grayscale; 
-        }
-        
-        .settings-page {
-            width: 100%;
-            max-width: 760px;
-            height: 100%;
-            margin: 0 auto;
-            box-sizing: border-box;
-            padding: 20px 24px 28px;
-            overflow-x: hidden;
-            overflow-y: auto;
-        }
-
-        .settings-rail {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            margin-bottom: 20px;
-        }
-
-        .page-title {
-            margin: 0;
-            color: #eeeeee;
-            font-size: 17px;
-            font-weight: 600;
-        }
-
-        .settings-section {
-            margin-bottom: 20px;
-        }
-
-        .settings-section-title {
-            margin: 0 0 8px 2px;
-            color: #9d9d9d;
-            font-size: 11px;
-            font-weight: 600;
-            letter-spacing: 0.05em;
-            text-transform: uppercase;
-        }
-
-        .settings-card {
-            overflow: hidden;
-            border: 1px solid #383838;
-            border-radius: 8px;
-            background-color: #2b2b2b;
-        }
-
-        .setting-option {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 20px;
-            padding: 13px 15px;
-            border-bottom: 1px solid #353535;
-        }
-
-        .setting-option:last-child {
-            border-bottom: 0;
-        }
-
-        .settings-option-info {
-            display: flex;
-            flex-direction: column;
-            gap: 4px;
-            min-width: 0;
-        }
-
-        .settings-title {
-            color: #e4e4e4;
-            font-size: 13px;
-            font-weight: 500;
-            line-height: 1.3;
-        }
-
-        .settings-description {
-            color: #969696;
-            font-size: 11px;
-            font-weight: 400;
-            line-height: 1.4;
-        }
-
-        .settings-option-button-1 {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            flex: none;
-            height: 28px;
-            padding: 0 12px;
-            border: 1px solid #4c4c4c;
-            border-radius: 5px;
-            background-color: #383838;
-            color: #e2e2e2;
-            font-family: inherit;
-            font-size: 11px;
-            font-weight: 500;
-            cursor: pointer;
-            transition: background-color 0.12s ease, border-color 0.12s ease;
-        }
-
-        .settings-option-button-1:hover {
-            background-color: #454545;
-            border-color: #626262;
-        }
-
-        .settings-option-button-1:active {
-            background-color: #313131;
-        }
-
-        .settings-option-button-2 {
-            position: relative;
-            flex: none;
-            width: 34px;
-            height: 20px;
-            padding: 0;
-            border: 1px solid #595959;
-            border-radius: 999px;
-            background-color: #3d3d3d;
-            cursor: pointer;
-            transition: background-color 0.15s ease, border-color 0.15s ease;
-        }
-
-        .settings-option-button-2::after {
-            content: '';
-            position: absolute;
-            top: 2px;
-            left: 2px;
-            width: 14px;
-            height: 14px;
-            border-radius: 50%;
-            background-color: #bdbdbd;
-            transition: transform 0.15s ease, background-color 0.15s ease;
-        }
-
-        .settings-option-button-2:hover {
-            border-color: #727272;
-        }
-
-        .settings-option-button-2.on {
-            background-color: #3f9162;
-            border-color: #50a974;
-        }
-
-        .settings-option-button-2.on:hover {
-            background-color: #48a16d;
-            border-color: #5db886;
-        }
-
-        .settings-option-button-2.on::after {
-            background-color: #ffffff;
-            transform: translateX(14px);
-        }
-
-        .settings-option-slider {
-            display: flex;
-            align-items: center;
-            flex: none;
-            gap: 10px;
-        }
-
-        .settings-option-button-3 {
-            -webkit-appearance: none;
-            appearance: none;
-            width: 120px;
-            height: 4px;
-            border-radius: 4px;
-            background: #464646;
-            outline: none;
-            cursor: pointer;
-        }
-
-        .settings-option-button-3::-webkit-slider-thumb {
-            -webkit-appearance: none;
-            appearance: none;
-            width: 12px;
-            height: 12px;
-            border-radius: 50%;
-            background: #d2d2d2;
-            cursor: pointer;
-            transition: background-color 0.12s ease;
-        }
-
-        .settings-option-button-3::-webkit-slider-thumb:hover {
-            background: #ffffff;
-        }
-
-        .slider-value {
-            min-width: 30px;
-            color: #d8d8d8;
-            font-size: 11px;
-            font-weight: 500;
-            font-variant-numeric: tabular-nums;
-            text-align: right;
-        }
-
-        .hub-background {
-            display: flex;
-            flex-direction: column;
-            gap: 10px;
-            box-sizing: border-box;
-            padding: 14px 16px 12px;
-            background-color: #242424;
-        }
-
-        .hub-toolbar {
-            display: flex;
-            align-items: center;
-            flex: none;
-            flex-wrap: wrap;
-            gap: 8px;
-        }
-
-        .ui-dropdown {
-            position: relative;
-            flex: none;
-            z-index: 1;
-        }
-
-        .ui-dropdown.open {
-            z-index: 6000;
-        }
-
-        #hubProviderDropdown, #hubSortDropdown {
-            width: auto;
-        }
-
-        .ui-dropdown-trigger {
-            display: flex;
-            align-items: center;
-            justify-content: flex-start;
-            gap: 5px;
-            width: auto;
-            height: 31px;
-            padding: 0 10px;
-            box-sizing: border-box;
-            border: 1px solid #3d3d3d;
-            border-radius: 6px;
-            background-color: #2b2b2b;
-            color: #e6e6e6;
-            font-family: inherit;
-            font-size: 12px;
-            font-weight: 500;
-            cursor: pointer;
-            outline: none;
-            transition: background-color 0.12s ease, border-color 0.12s ease;
-        }
-
-        .ui-dropdown-trigger:hover {
-            background-color: #323232;
-            border-color: #525252;
-        }
-
-        .ui-dropdown.open .ui-dropdown-trigger,
-        .ui-dropdown-trigger:focus-visible {
-            background-color: #323232;
-            border-color: #6a6a6a;
-        }
-
-        .ui-dropdown-label {
-            overflow: hidden;
-            text-overflow: ellipsis;
-            white-space: nowrap;
-        }
-
-        .ui-dropdown-chevron {
-            margin-left: 0;
-            width: 12px;
-            height: 13px;
-            flex: none;
-            color: #b5b5b5;
-            transform: rotate(0deg);
-            transform-origin: center;
-            transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1), color 0.12s ease;
-        }
-
-        .ui-dropdown.open .ui-dropdown-chevron {
-            color: #ffffff;
-            transform: rotate(90deg);
-        }
-
-        .ui-dropdown-menu {
-            position: absolute;
-            top: calc(100% + 6px);
-            left: 0;
-            z-index: 6000;
-            width: max-content;
-            min-width: 100%;
-            max-width: 240px;
-            max-height: 240px;
-            margin: 0;
-            padding: 4px;
-            box-sizing: border-box;
-            overflow-y: auto;
-            border: 1px solid #434343;
-            border-radius: 7px;
-            background-color: #2b2b2b;
-            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.24);
-            opacity: 0;
-            visibility: hidden;
-            transform: translateY(-5px) scale(0.98);
-            transform-origin: top center;
-            pointer-events: none;
-            transition: opacity 0.13s ease, transform 0.17s cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0s linear 0.17s;
-        }
-
-        .ui-dropdown.align-right .ui-dropdown-menu {
-            right: 0;
-            left: auto;
-            transform-origin: top right;
-        }
-
-        .ui-dropdown.open .ui-dropdown-menu {
-            opacity: 1;
-            visibility: visible;
-            transform: translateY(0) scale(1);
-            pointer-events: auto;
-            transition: opacity 0.14s ease, transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0s linear 0s;
-        }
-
-        .ui-dropdown-option {
-            display: flex;
-            align-items: center;
-            width: 100%;
-            padding: 7px 10px;
-            border: 0;
-            border-radius: 4px;
-            background: transparent;
-            color: #cfcfcf;
-            font-family: inherit;
-            font-size: 12px;
-            text-align: left;
-            white-space: nowrap;
-            cursor: pointer;
-            transition: background-color 0.1s ease, color 0.1s ease;
-        }
-
-        .ui-dropdown-option.selected {
-            background-color: #404040;
-            color: #ffffff;
-            font-weight: 500;
-        }
-
-        .ui-dropdown-option:hover,
-        .ui-dropdown-option.highlighted {
-            background-color: #383838;
-            color: #ffffff;
-        }
-
-        .hub-search {
-            flex: 1;
-            min-width: 140px;
-            height: 31px;
-            padding: 0 11px;
-            box-sizing: border-box;
-            border: 1px solid #3d3d3d;
-            border-radius: 6px;
-            background-color: #2b2b2b;
-            color: #e8e8e8;
-            font-family: inherit;
-            font-size: 12px;
-            outline: none;
-        }
-
-        .hub-search::placeholder {
-            color: #7d7d7d;
-        }
-
-        .hub-search:focus {
-            border-color: #5c5c5c;
-        }
-
-        .hub-action-btn {
-            height: 31px;
-            flex: none;
-            padding: 0 12px;
-            border: 1px solid #474747;
-            border-radius: 6px;
-            background-color: #383838;
-            color: #e6e6e6;
-            font-family: inherit;
-            font-size: 12px;
-            font-weight: 500;
-            cursor: pointer;
-            transition: background-color 0.12s ease, border-color 0.12s ease;
-        }
-
-        .hub-action-btn:hover:not(:disabled) {
-            background-color: #464646;
-            border-color: #5e5e5e;
-        }
-
-        .hub-action-btn:disabled {
-            opacity: 0.55;
-            cursor: default;
-        }
-
-        .hub-action-btn[hidden] {
-            display: none;
-        }
-
-        .hub-grid.loading {
-            opacity: 0.55;
-            pointer-events: none;
-        }
-
-        .hub-grid {
-            transition: opacity 0.12s ease;
-            display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
-            grid-auto-rows: 296px;
-            align-content: start;
-            flex: 1;
-            min-height: 0;
-            gap: 12px;
-            padding-right: 4px;
-            overflow-x: hidden;
-            overflow-y: auto;
-        }
-
-        .hub-status-box {
-            display: flex;
-            grid-column: 1 / -1;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            gap: 10px;
-            padding: 42px 20px;
-            color: #8f8f8f;
-            font-size: 12px;
-            text-align: center;
-        }
-
-        .hub-card {
-            display: flex;
-            flex-direction: column;
-            height: 100%;
-            min-width: 0;
-            overflow: hidden;
-            border: 1px solid #383838;
-            border-radius: 8px;
-            background-color: #2b2b2b;
-            transition: border-color 0.12s ease;
-        }
-
-        .hub-card:hover {
-            border-color: #4d4d4d;
-        }
-
-        .hub-card-media {
-            position: relative;
-            width: 100%;
-            height: 124px;
-            flex: none;
-            overflow: hidden;
-            background-color: #232323;
-        }
-
-        .hub-card-media img {
-            position: relative;
-            z-index: 1;
-            display: block;
-            width: 100%;
-            height: 100%;
-            object-fit: cover;
-        }
-
-        .hub-card-fallback {
-            position: absolute;
-            inset: 0;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            color: #525252;
-        }
-
-        .hub-card-fallback svg {
-            width: 28px;
-            height: 28px;
-        }
-
-        .hub-card-body {
-            display: flex;
-            flex: 1;
-            min-height: 0;
-            flex-direction: column;
-            gap: 6px;
-            padding: 10px 12px 11px;
-        }
-
-        .hub-card-title {
-            display: -webkit-box;
-            height: 32px;
-            flex: none;
-            overflow: hidden;
-            color: #eaeaea;
-            font-size: 12px;
-            font-weight: 600;
-            line-height: 16px;
-            overflow-wrap: anywhere;
-            -webkit-box-orient: vertical;
-            -webkit-line-clamp: 2;
-        }
-
-        .hub-card-tags {
-            display: flex;
-            flex: none;
-            flex-wrap: nowrap;
-            height: 19px;
-            overflow: hidden;
-            gap: 4px;
-        }
-
-        .hub-tag {
-            flex: none;
-            max-width: 46%;
-            padding: 2px 6px;
-            overflow: hidden;
-            border-radius: 4px;
-            background-color: #363636;
-            color: #bdbdbd;
-            font-size: 10px;
-            line-height: 1.3;
-            text-overflow: ellipsis;
-            white-space: nowrap;
-        }
-
-        .hub-tag.key {
-            background-color: #3a352b;
-            color: #d8c28a;
-        }
-
-        .hub-card-desc {
-            display: -webkit-box;
-            height: 48px;
-            flex: none;
-            overflow: hidden;
-            color: #9d9d9d;
-            font-size: 11px;
-            line-height: 16px;
-            overflow-wrap: anywhere;
-            -webkit-box-orient: vertical;
-            -webkit-line-clamp: 3;
-        }
-
-        .hub-card-actions {
-            display: flex;
-            flex: none;
-            gap: 6px;
-            margin-top: auto;
-            padding-top: 0;
-        }
-
-        .hub-card-btn {
-            flex: 1;
-            height: 28px;
-            border: 1px solid #4a4a4a;
-            border-radius: 5px;
-            background-color: #383838;
-            color: #e2e2e2;
-            font-family: inherit;
-            font-size: 11px;
-            font-weight: 500;
-            cursor: pointer;
-            transition: background-color 0.12s ease, border-color 0.12s ease;
-        }
-
-        .hub-card-btn:hover:not(:disabled) {
-            background-color: #474747;
-            border-color: #626262;
-        }
-
-        .hub-card-btn.primary {
-            background-color: #464646;
-            border-color: #5f5f5f;
-            color: #ffffff;
-        }
-
-        .hub-card-btn.primary:hover:not(:disabled) {
-            background-color: #545454;
-            border-color: #7a7a7a;
-        }
-
-        .hub-card-btn:disabled {
-            opacity: 0.55;
-            cursor: default;
-        }
-
-        .hub-pagination {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            flex: none;
-            gap: 5px;
-            min-height: 30px;
-        }
-
-        .hub-pagination[hidden] {
-            display: none;
-        }
-
-        .hub-page-numbers {
-            display: flex;
-            align-items: center;
-            gap: 4px;
-        }
-
-        .hub-page-btn {
-            height: 28px;
-            min-width: 28px;
-            padding: 0 8px;
-            border: 1px solid #3d3d3d;
-            border-radius: 5px;
-            background-color: #2b2b2b;
-            color: #cfcfcf;
-            font-family: inherit;
-            font-size: 11px;
-            font-weight: 500;
-            cursor: pointer;
-            transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
-        }
-
-        .hub-page-btn:hover:not(:disabled):not(.active) {
-            background-color: #383838;
-            border-color: #565656;
-        }
-
-        .hub-page-btn.active {
-            background-color: #404040;
-            border-color: #6a6a6a;
-            color: #ffffff;
-            font-weight: 600;
-        }
-
-        .hub-page-btn:disabled {
-            opacity: 0.45;
-            cursor: default;
-        }
-
-        .hub-page-ellipsis {
-            padding: 0 2px;
-            color: #7c7c7c;
-            font-size: 12px;
-        }
-
-        .left-container-handle {
-            position: absolute;
-            width: 6px;
-            height: 100%;
-            z-index: 99999;
-            right: 0;
-            cursor: e-resize
-        }
-
-        .handle {
-            position: absolute;
-            width: 6px;
-            height: 6px;
-            z-index: 99999;
-        }
-        #top-left-handle { top: 0; left: 0; cursor: nw-resize; z-index: 999999; }
-        #top-right-handle { top: 0; right: 0; cursor: ne-resize; z-index: 999999; }
-        #bottom-left-handle { bottom: 0; left: 0; cursor: sw-resize; z-index: 999999; }
-        #bottom-right-handle { bottom: 0; right: 0; cursor: se-resize; z-index: 999999; }
-        #left-handle { height: 100%; top: 50%; left: 0; transform: translateY(-50%); cursor: w-resize; }
-        #right-handle { height: 100%; top: 50%; right: 0; transform: translateY(-50%); cursor: e-resize; }
-        #top-handle { width: 100%; top: 0; left: 50%; transform: translateX(-50%); cursor: n-resize; }
-        #bottom-handle { width: 100%; bottom: 0; left: 50%; transform: translateX(-50%); cursor: s-resize; }
-        
-        .seperator {
-            background-color: rgb(138, 138, 138);
-            width: 5px;
-            height: 5px;
-            border-radius: 50%;
-        }
-
-        /* The two layouts share native buttons, editor models and file state. */
-        .capsule, .window-button {
-            font: inherit;
-            color: inherit;
-            background: transparent;
-            border: none;
-            padding: 0;
-            cursor: pointer;
-        }
-        .action-buttons > button, #attach { box-sizing: content-box; }
-        .action-buttons > button { border: 1px solid #3d3d3d; }
-        .actions { order: -1; }
-        .status-holder .holder { flex-direction: row-reverse; }
-        #newTab svg { width: 100%; height: 100%; }
-        .left-drag-bar svg, .icon-container span, #attach span, #filesToggle, #newTab span,
-        .settings-rail nav, .settings-rail svg, .settings-section-title svg, #themePanel,
-        .hub-toolbar .page-title, .hub-query svg, .context-item svg, .notice-symbol,
-        .file-confirm-body > svg { display: none; }
-        .hub-query { display: flex; flex: 1; }
-        .layout-switch { margin-left: auto; margin-right: 8px; }
-        .left-container { max-width: 45%; }
-    </style>
-    <style id="capsuleStyles">
+    <style id="appStyles">
         body, html {
             --header: 40px;
             height: 100%;
@@ -1792,6 +199,8 @@ content=r"""
         .main-container {
             flex: 1;
             min-width: 0;
+            min-height: 0;
+            overflow: hidden;
             display: flex;
             flex-direction: column;
         }
@@ -1944,10 +353,22 @@ content=r"""
 
         .editor-container {
             flex: 1;
+            min-width: 0;
             min-height: 0;
             overflow: hidden;
             background: var(--editor, #242424);
             border-radius: 0;
+        }
+        .editor-container > .monaco-editor {
+            position: absolute;
+            top: 0;
+            left: 0;
+        }
+        .monaco-editor .monaco-scrollable-element > .scrollbar > .slider {
+            border-radius: 3px;
+        }
+        .monaco-editor .monaco-scrollable-element > .scrollbar {
+            background: transparent;
         }
 
         .drag, .left-drag-bar, .top-navigation, .actions, .holder {
@@ -2055,43 +476,18 @@ content=r"""
 
         #execute { background: transparent; color: var(--text, #e2e2e2); padding: 0 10px; }
         #execute:hover { background: var(--hover, #383838); }
-        .actions {
-            flex: none;
-            height: 28px;
-            gap: 2px;
-            padding: 0 6px 0 12px;
-            background: var(--editor, #242424);
-            border-top: 1px solid color-mix(in srgb, var(--text, #e2e2e2) 6%, transparent);
-            color: var(--muted, #b6b6b6);
+        .actions { display: none; }
+        .holder {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip-path: inset(50%);
+            white-space: nowrap;
         }
-        .holder { margin-right: auto; gap: 7px; font-size: 11px; font-weight: 500; }
-        .actions .capsule { height: 24px; padding-inline: 8px; color: var(--muted, #b6b6b6); }
-        .actions .capsule:hover { color: var(--text, #e2e2e2); }
-        .actions .capsule svg { width: 16px; height: 16px; }
-        .actions .capsule > span { display: none; }
         .tabs-wrapper > .capsule { height: 28px; }
-
-        .status {
-            width: 7px;
-            height: 7px;
-            flex: none;
-            background-color: var(--error, #ff4545);
-            border-radius: 50%;
-            transition: background-color 0.25s ease;
-        }
-
-        .status.on {
-            background-color: var(--success, #7dffa8);
-        }
-
-        .status.waiting {
-            background-color: #ff9233;
-        }
-
-        .status.busy {
-            background-color: #ffd644;
-            animation: statusPulse 1s ease-in-out infinite;
-        }
 
         @keyframes statusPulse {
             50% { opacity: 0.45; }
@@ -2126,18 +522,29 @@ content=r"""
         .notification {
             position: fixed;
             z-index: 999999;
-            left: 50%;
-            bottom: 16px;
+            right: 12px;
+            bottom: 48px;
             display: flex;
-            align-items: center;
-            gap: 10px;
-            padding: 8px 18px 8px 9px;
-            border-radius: 22px;
+            align-items: flex-start;
+            gap: 0;
+            box-sizing: border-box;
+            padding: 7px 10px;
+            border-radius: 3px;
+            background: var(--editor, #242424);
+            border-color: color-mix(in srgb, var(--text, #e2e2e2) 8%, transparent);
+            box-shadow: none;
+            font-weight: 400;
             width: max-content;
-            max-width: min(460px, calc(100vw - 32px));
+            max-width: min(380px, calc(100vw - 24px));
             pointer-events: none;
-            transform: translateX(-50%);
+            transform: none;
         }
+        .notification .notification-message {
+            min-width: 0;
+            font: 400 12px/1.5 Inter, system-ui, sans-serif;
+            color: var(--muted, #b6b6b6);
+        }
+        .notification.error .notification-message { color: var(--error, #ff7777); }
         .notice-symbol, .file-confirm-body > svg {
             display: grid;
             place-items: center;
@@ -2146,6 +553,9 @@ content=r"""
             width: 26px;
             height: 26px;
             flex: none;
+        }
+        .notification .notice-symbol {
+            display: none;
         }
         .success .notice-symbol { color: var(--success); }
         .warning .notice-symbol { color: var(--warning); }
@@ -2964,7 +1374,7 @@ content=r"""
             #presetList button { height: 36px; }
         }
         .seperator { display: none; }
-        /* New UI settings. Keep navigation and content moving independently. */
+        /* Keep settings navigation and content moving independently. */
         @keyframes settingsEnter {
             from { opacity: 0; transform: translateY(8px); }
             to { opacity: 1; transform: none; }
@@ -3070,54 +1480,9 @@ content=r"""
         .editor-container.has-season :is(.monaco-editor, .monaco-editor-background, .margin) {
             background-color: transparent !important;
         }
-        .action-buttons, .status-holder { display: contents; }
-        .holder { order: -1; }
-        #attach { order: 1; }
-        .layout-switch { justify-content: center; }
         .settings-rail #resetEditorSettings { margin-top: 0; }
-        .settings-rail .layout-switch { margin-top: auto; }
     </style>
     <style>
-        #layoutPicker {
-            position: fixed;
-            inset: 0;
-            z-index: 99;
-            background: #242424;
-            color: #e2e2e2;
-            font: 14px Inter, system-ui, sans-serif;
-            text-align: center;
-            overflow: auto;
-        }
-        #layoutPicker:not([hidden]) { display: grid; place-items: center; }
-        .layout-options { width: min(90%, 1050px); padding: 38px 0 20px; }
-        .layout-options h1 { margin: 0; font-size: 24px; letter-spacing: -.65px; }
-        .layout-options p { margin: 8px 0 24px; color: #b6b6b6; font-size: 13px; }
-        .layout-previews { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
-        .layout-previews button {
-            padding: 9px;
-            border: 1px solid #454545;
-            background: #303030;
-            border-radius: 18px;
-            color: inherit;
-            cursor: pointer;
-            min-width: 0;
-        }
-        .layout-previews button:hover, .layout-previews button:focus-visible {
-            background: #383838;
-            border-color: #e2e2e2;
-        }
-        .layout-previews button:focus-visible { outline: 2px solid #e2e2e2; outline-offset: 3px; }
-        .layout-previews img { display: block; width: 100%; height: auto; border-radius: 10px; }
-        .layout-previews span {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            padding: 13px 9px 5px;
-            font: 600 16px Inter, system-ui, sans-serif;
-        }
-        .layout-previews span::after { content: "→"; font-size: 21px; }
-        #layoutError { margin-top: 10px; color: #ffacac; }
-        #layoutError:empty { display: none; }
         .startup {
             color: var(--text, #e2e2e2);
             position: fixed;
@@ -3170,9 +1535,11 @@ content=r"""
             box-sizing: border-box;
             width: 208px;
             background: var(--editor, #242424);
-            border-right-color: color-mix(in srgb, var(--text, #e2e2e2) 7%, transparent);
+            border-right: 0;
+            border-left: 1px solid color-mix(in srgb, var(--text, #e2e2e2) 7%, transparent);
         }
-        .bottom-left-container { margin-top: 4px; padding: 0 6px 10px; }
+        .left-container-handle { left: 0; right: auto; }
+        .bottom-left-container { box-sizing: border-box; margin-top: 4px; padding: 0 6px 10px; }
         .folder-section + .folder-section {
             padding-top: 8px;
             border-top-color: color-mix(in srgb, var(--text, #e2e2e2) 6%, transparent);
@@ -3181,19 +1548,79 @@ content=r"""
         .files-container-wrapper { max-height: none; overflow-y: hidden; }
         .file { padding: 5px 7px 5px 12px; border-radius: 3px; }
         .file-wrapper { border-radius: 3px; }
-        #filesToggle {
-            width: 30px;
+        #newTab, #filesToggle {
+            width: 28px;
+            height: 28px;
             padding: 0;
-            margin-right: 2px;
-            color: var(--muted, #b6b6b6);
-            border: 1px solid transparent;
+            flex: none;
         }
-        #filesToggle > span { display: none; }
+        #filesToggle {
+            margin-left: 6px;
+            margin-right: 0;
+            color: var(--muted, #b6b6b6);
+            border: 0;
+        }
         #filesToggle svg { width: 16px; height: 16px; }
+        #filesToggle .panel-fill { opacity: .08; transition: opacity .12s ease; }
         #filesToggle[aria-expanded="true"] {
-            background: color-mix(in srgb, var(--text, #e2e2e2) 7%, transparent);
-            border-color: color-mix(in srgb, var(--text, #e2e2e2) 7%, transparent);
+            background: transparent;
             color: var(--text, #e2e2e2);
+        }
+        #filesToggle[aria-expanded="true"] .panel-fill { opacity: .35; }
+        .editor-workspace {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr);
+            grid-template-rows: minmax(0, 1fr) 36px;
+            flex: 1 1 0;
+            min-width: 0;
+            min-height: 0;
+            overflow: hidden;
+        }
+        .editor-workspace > .editor-container { min-width: 0; min-height: 0; }
+        .workspace-tools {
+            display: flex;
+            flex-direction: row;
+            align-items: center;
+            flex: none;
+            box-sizing: border-box;
+            min-width: 0;
+            height: 36px;
+            gap: 12px;
+            padding: 2px 10px;
+            background: var(--editor, #242424);
+        }
+        .workspace-tools .capsule { width: 30px; height: 30px; padding: 0; }
+        .workspace-tools .capsule > span, #attach > span { display: none; }
+        .workspace-tools .capsule svg { width: 16px; height: 16px; }
+        .workspace-tools #execute { padding: 0; color: var(--text, #e2e2e2); }
+        .workspace-tools :is(#clear, #console) { color: var(--muted, #b6b6b6); }
+        .workspace-tools :is(#clear, #console):hover { color: var(--text, #e2e2e2); }
+        .workspace-tools #attach { margin-left: auto; color: var(--muted, #b6b6b6); }
+        .workspace-tools #attach[data-state="on"] { color: var(--success, #7dffa8); }
+        .workspace-tools #attach[data-state="waiting"] { color: var(--warning, #ffc251); }
+        .workspace-tools #attach[data-state="busy"] {
+            color: var(--warning, #ffc251);
+            animation: statusPulse 1s ease-in-out infinite;
+        }
+        .notification {
+            left: auto;
+            right: 12px;
+            bottom: 48px;
+            transform: none;
+        }
+        .notification.show { animation: panelToastIn .16s ease-out both; }
+        .notification.hide { animation: panelToastOut .12s ease-in both; }
+        @keyframes panelToastIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes panelToastOut {
+            from { opacity: 1; transform: translateY(0); }
+            to { opacity: 0; transform: translateY(6px); }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .notification.show, .notification.hide { animation-duration: .001s; }
+            .workspace-tools #attach[data-state="busy"] { animation: none; }
         }
         /* Match the editor's compact, flat chrome in the secondary views. */
         .settings-background, .hub-background {
@@ -3270,8 +1697,7 @@ content=r"""
         .settings-rail .settings-option-button-1:hover {
             background: color-mix(in srgb, var(--text, #e2e2e2) 10%, transparent);
         }
-        .settings-rail .layout-switch { margin-top: auto; }
-        .settings-rail #resetEditorSettings { margin-top: -6px; justify-content: center; }
+        .settings-rail #resetEditorSettings { margin-top: auto; justify-content: center; }
         .slider-value, .theme-preview, .theme-preview strong, .swatch { border-radius: 4px; }
         #themePanel { padding: 16px 22px; }
         #themePanel :is(.theme-tabs,.image-actions,.theme-footer,.library-row) button,
@@ -3346,8 +1772,7 @@ content=r"""
         }
     </style>
     <style>
-        .choosing .top-island { visibility: hidden; }
-        .choosing .window-controls, .starting .window-controls { position: relative; z-index: 101; }
+        .starting .window-controls { position: relative; z-index: 101; }
         .starting .top-island, .starting .main-background { visibility: hidden; }
         .startup.leaving { opacity: 0; pointer-events: none; }
         @media (prefers-reduced-motion: reduce) {
@@ -3357,13 +1782,6 @@ content=r"""
         }
     </style>
     <script>
-        let originalUI = /*original-ui*/false;
-        function selectStyles(original) {
-            document.getElementById('originalStyles').media = original ? 'all' : 'not all';
-            document.getElementById('capsuleStyles').media = original ? 'not all' : 'all';
-            document.getElementById('secondaryViewStyles').media = original ? 'not all' : 'all';
-        }
-        selectStyles(originalUI);
         const initialColors = /*saved-theme*/{};
         for (const key of ['shell', 'text', 'accent', 'active', 'surface', 'muted']) {
             if (initialColors[key]) document.documentElement.style.setProperty('--' + key, initialColors[key]);
@@ -3371,23 +1789,6 @@ content=r"""
     </script>
 </head>
 <body class="starting">
-    <section id="layoutPicker" aria-labelledby="layoutTitle" hidden>
-        <div class="layout-options">
-            <h1 id="layoutTitle">Choose your layout</h1>
-            <p>You can switch layouts anytime in Settings.</p>
-            <div class="layout-previews">
-                <button type="button" data-layout="old" aria-label="Old UI">
-                    <img alt="" width="980" height="525" draggable="false" src="__OLD_PREVIEW__">
-                    <span>Old UI</span>
-                </button>
-                <button type="button" data-layout="new" aria-label="New UI">
-                    <img alt="" width="980" height="525" draggable="false" src="__NEW_PREVIEW__">
-                    <span>New UI</span>
-                </button>
-            </div>
-            <div id="layoutError" role="alert"></div>
-        </div>
-    </section>
     <div class="startup" role="status" aria-label="Loading BetterIncognito">
         <svg viewBox="0 0 21 24" aria-hidden="true"><use href="#brandMark"/></svg>
         BetterIncognito
@@ -3395,8 +1796,6 @@ content=r"""
     </div>
     <script>
         // Install the fallback before the external editor loader can block or fail.
-        const layoutPicker = document.getElementById('layoutPicker');
-        const chooseOnLaunch = /*choose-layout*/false;
         const finishStartup = (() => {
             const splash = document.querySelector('.startup');
             const motion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -3408,11 +1807,6 @@ content=r"""
                 clearTimeout(deadline);
                 const delay = motion.matches ? 0 : Math.max(0, 650 - (performance.now() - started));
                 setTimeout(() => {
-                    if (chooseOnLaunch) {
-                        document.body.classList.add('choosing');
-                        document.querySelector('.main-background').inert = true;
-                        layoutPicker.hidden = false;
-                    }
                     document.body.classList.remove('starting');
                     document.dispatchEvent(new Event('startupfinished'));
                     splash.classList.add('leaving');
@@ -3467,7 +1861,6 @@ content=r"""
                     <button type="button" aria-controls="effectsPanel" aria-pressed="false">Effects</button>
                     <button type="button" aria-controls="themePanel" aria-pressed="false">Themes <small>Beta</small></button>
                 </nav>
-                <button type="button" class="settings-option-button-1 layout-switch" id="switchLayout">Use Old UI</button>
                 <button type="button" id="resetEditorSettings" class="settings-option-button-1">Reset preferences</button>
             </div>
             <section id="windowPanel" class="settings-section">
@@ -3656,11 +2049,11 @@ content=r"""
         </div>
         <div class="main-container">
             <div class="tabs-wrapper">
-                <button type="button" class="capsule" id="filesToggle" aria-label="Files" aria-controls="explorer" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 7V5a1 1 0 0 1 1-1h5l3 3h8a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7Z"/></svg><span><span>Files</span></span></button>
+                <button type="button" class="capsule" id="filesToggle" aria-label="Toggle files panel" aria-controls="explorer" aria-expanded="false" title="Show files"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="M15 4v16"/><path class="panel-fill" d="M15 4h4.5A1.5 1.5 0 0 1 21 5.5v13a1.5 1.5 0 0 1-1.5 1.5H15Z" fill="currentColor" stroke="none"/></svg></button>
                 <div class="tabs-gradient-wrapper">
                     <div class="tabs-container"></div>
                 </div>
-                <button type="button" class="capsule" id="newTab" aria-label="New tab"><svg draggable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg><span><span>New tab</span></span></button>
+                <button type="button" class="capsule" id="newTab" aria-label="New tab" title="New tab"><svg draggable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></button>
                 <button type="button" class="capsule" id="execute" aria-label="Execute"><svg draggable="false" viewBox="0 0 640 640" fill="currentColor"><path d="M187.2 100.9C174.8 94.1 159.8 94.4 147.6 101.6C135.4 108.8 128 121.9 128 136L128 504C128 518.1 135.5 531.2 147.6 538.4C159.7 545.6 174.8 545.9 187.2 539.1L523.2 355.1C536 348.1 544 334.6 544 320C544 305.4 536 291.9 523.2 284.9L187.2 100.9z"/></svg><span><span>Execute</span></span></button>
             </div>
             <div class="editor-container"></div>
@@ -3672,7 +2065,6 @@ content=r"""
                 <div class="status-holder">
                     <button type="button" class="capsule" id="attach" aria-label="Attach"><svg draggable="false" viewBox="0 0 640 640" fill="currentColor"><path d="M288.6 76.8C344.8 20.6 436 20.6 492.2 76.8C548.4 133 548.4 224.2 492.2 280.4L328.2 444.4C293.8 478.8 238.1 478.8 203.7 444.4C169.3 410 169.3 354.3 203.7 319.9L356.5 167.3C369 154.8 389.3 154.8 401.8 167.3C414.3 179.8 414.3 200.1 401.8 212.6L249 365.3C239.6 374.7 239.6 389.9 249 399.2C258.4 408.5 273.6 408.6 282.9 399.2L446.9 235.2C478.1 204 478.1 153.3 446.9 122.1C415.7 90.9 365 90.9 333.8 122.1L169.8 286.1C116.7 339.2 116.7 425.3 169.8 478.4C222.9 531.5 309 531.5 362.1 478.4L492.3 348.3C504.8 335.8 525.1 335.8 537.6 348.3C550.1 360.8 550.1 381.1 537.6 393.6L407.4 523.6C329.3 601.7 202.7 601.7 124.6 523.6C46.5 445.5 46.5 318.9 124.6 240.8L288.6 76.8z"/></svg><span><span>Attach</span></span></button>
                     <div class="holder" role="status">
-                        <div class="status"></div>
                         <span id="statusText" class="status-label">Status</span>
                     </div>
                 </div>
@@ -3718,13 +2110,20 @@ content=r"""
         const attachButton = document.getElementById('attach');
         const executeButton = document.getElementById('execute');
         const dragRegion = document.querySelector('.drag')
-        const statusDiv = document.querySelector('.status');
         const statusText = document.getElementById('statusText');
+        let connectionState = '';
         let injecting = false;
 
         function setStatus(kind) {
-            if (statusDiv) statusDiv.className = 'status' + (kind ? ' ' + kind : '');
-            if (statusText) statusText.textContent = originalUI ? 'Status' : kind === 'on' ? 'Attached' : kind === 'waiting' ? 'Waiting for game…' : kind === 'busy' ? 'Connecting…' : 'Disconnected';
+            connectionState = kind;
+            const label = kind === 'on' ? 'Attached' : kind === 'waiting' ? 'Waiting for game…' : kind === 'busy' ? 'Connecting…' : 'Disconnected';
+            if (statusText) statusText.textContent = label;
+            if (attachButton) {
+                attachButton.dataset.state = kind || 'disconnected';
+                attachButton.title = label + (kind ? '' : ' — click to attach');
+                attachButton.setAttribute('aria-label', 'Attach: ' + label);
+                attachButton.setAttribute('aria-busy', String(kind === 'busy'));
+            }
         }
 
         function refreshStatus() {
@@ -3808,7 +2207,7 @@ content=r"""
         let windowResizeFrame = null;
         let sidebarResizeFrame = null;
         let sidebarResizeX = 0;
-        let sidebarLeft = 0;
+        let sidebarEdge = 0;
         let reduceMotion = false;
 
         // Only known color roles reach CSS or Monaco. Store overrides so future defaults still apply.
@@ -4152,7 +2551,7 @@ content=r"""
             const preview = activeNavigationView === 2 && !effectsPanel.hidden;
             const kind = preview ? previewSeason : activeNavigationView === 0 ? editorSeason : null;
             const paused = reduceMotion || motionPreference.matches;
-            const allowed = kind && !originalUI && !document.hidden && layoutPicker.hidden &&
+            const allowed = kind && !document.hidden &&
                 !document.body.classList.contains('starting') && !paused && seasonPrefs[kind].enabled;
             if (preview) {
                 document.getElementById('seasonDescription').textContent = paused
@@ -4509,12 +2908,18 @@ content=r"""
                 }
             };
             updateEditorTheme = () => {
-                if (originalUI) {
-                    monaco.editor.defineTheme('pysploit', {...baseTheme, colors: {'editor.background':'#292929'}});
-                    return;
-                }
                 const colors = {...baseTheme.colors};
                 for (const [key, name] of Object.entries(editorColors)) colors[key] = palette[name];
+                colors['scrollbarSlider.background'] = palette.muted + '70';
+                colors['scrollbarSlider.hoverBackground'] = palette.muted + 'A0';
+                colors['scrollbarSlider.activeBackground'] = palette.muted + 'C0';
+                colors['scrollbar.shadow'] = '#00000000';
+                colors['editorOverviewRuler.border'] = '#00000000';
+                colors['editorOverviewRuler.background'] = palette.editor;
+                colors['minimap.background'] = palette.editor;
+                colors['minimapSlider.background'] = '#00000000';
+                colors['minimapSlider.hoverBackground'] = palette.muted + '18';
+                colors['minimapSlider.activeBackground'] = palette.muted + '30';
                 if (imageData) {
                     colors['minimap.background'] = palette.editor;
                     colors['editorGutter.background'] = '#00000000';
@@ -5085,8 +3490,24 @@ content=r"""
                     smoothScrolling: true,
                     cursorBlinking: "smooth",
                     cursorSmoothCaretAnimation: true,
+                    dimension: { width: editorContainer.clientWidth, height: editorContainer.clientHeight },
+                    scrollBeyondLastLine: true,
+                    hideCursorInOverviewRuler: true,
+                    overviewRulerBorder: false,
+                    overviewRulerLanes: 0,
+                    scrollBeyondLastColumn: 0,
+                    scrollbar: {
+                        vertical: 'hidden',
+                        horizontal: 'hidden',
+                        verticalScrollbarSize: 0,
+                        horizontalScrollbarSize: 0,
+                        verticalSliderSize: 0,
+                        horizontalSliderSize: 0,
+                        useShadows: false,
+                        alwaysConsumeMouseWheel: false
+                    },
                     padding: { top: 10, bottom: 10 },
-                    minimap: { enabled: true }
+                    minimap: { enabled: true, showSlider: 'always' }
                 });
                 registerEditorActions(sharedEditor);
             }
@@ -5808,7 +4229,6 @@ content=r"""
         }
 
         function handleFileShortcut(event) {
-            if (!layoutPicker.hidden) return false;
             if (activeNavigationView !== 0 || !(event.ctrlKey || event.metaKey) || event.altKey) return false;
             const key = event.key.toLowerCase();
             const cycling = key === 'tab' || key === 'pagedown' || key === 'pageup';
@@ -7024,7 +5444,7 @@ content=r"""
                     sharedEditor.updateOptions({ quickSuggestions: enabled, suggestOnTriggerCharacters: enabled });
                     break;
                 case 'minimap':
-                    sharedEditor.updateOptions({ minimap: { enabled } });
+                    sharedEditor.updateOptions({ minimap: { enabled, showSlider: 'always' } });
                     break;
                 case 'smoothCursor':
                     sharedEditor.updateOptions({ cursorSmoothCaretAnimation: enabled });
@@ -7076,11 +5496,9 @@ content=r"""
                     setToggleVisual(button, settingKey ? editorSettingDefaults[settingKey] : false);
                     if (settingKey) applyEditorSetting(settingKey, editorSettingDefaults[settingKey]);
                 });
-                if (!originalUI) {
-                    resetSeasonSettings();
-                    selectSeason(previewSeason);
-                    saveSeasonSettings();
-                }
+                resetSeasonSettings();
+                selectSeason(previewSeason);
+                saveSeasonSettings();
                 pywebview.api.topMost('disable');
                 toggleWindowResize(false);
                 setAnimDuration('restore');
@@ -7098,10 +5516,13 @@ content=r"""
             if (!sharedEditor || document.hidden || activeNavigationView !== 0) return;
             const width = editorContainer.clientWidth;
             const height = editorContainer.clientHeight;
-            if (!width || !height || (width === editorWidth && height === editorHeight)) return;
+            if (!width || !height) return;
+            const actual = sharedEditor.getLayoutInfo();
+            if (width === editorWidth && height === editorHeight &&
+                actual.width === width && actual.height === height) return;
+            sharedEditor.layout({ width, height });
             editorWidth = width;
             editorHeight = height;
-            sharedEditor.layout({ width, height });
         }
 
         const editorResizeObserver = new ResizeObserver(() => {
@@ -7172,14 +5593,14 @@ content=r"""
         });
 
         const filesToggle = document.getElementById('filesToggle');
-        const switchLayout = document.getElementById('switchLayout');
-        const layoutWidths = new Map();
+        const explorerContents = leftContainer.querySelector('.bottom-left-container');
         let explorerAnimation = null;
         let explorerSavedWidth = '';
         function settleExplorer(open) {
             explorerAnimation?.cancel();
             explorerAnimation = null;
             leftContainer.style.width = explorerSavedWidth;
+            explorerContents.style.width = '';
             leftContainer.hidden = !open;
             leftContainer.inert = !open;
             leftContainer.removeAttribute('aria-hidden');
@@ -7188,7 +5609,6 @@ content=r"""
             layoutActiveEditor();
         }
         function toggleExplorer() {
-            if (originalUI) return;
             const open = filesToggle.getAttribute('aria-expanded') !== 'true';
             const start = leftContainer.hidden ? 0 : leftContainer.getBoundingClientRect().width;
             if (!explorerAnimation) explorerSavedWidth = leftContainer.style.width;
@@ -7197,6 +5617,8 @@ content=r"""
             leftContainer.style.width = explorerSavedWidth;
             leftContainer.hidden = false;
             const expandedWidth = leftContainer.getBoundingClientRect().width;
+            // Keep filenames at their full width while the outer panel clips/slides.
+            explorerContents.style.width = Math.max(0, expandedWidth - 1) + 'px';
             leftContainer.inert = !open;
             leftContainer.setAttribute('aria-hidden', String(!open));
             filesToggle.setAttribute('aria-expanded', String(open));
@@ -7207,86 +5629,59 @@ content=r"""
                 return;
             }
             const animation = leftContainer.animate([
-                { width: start + 'px', opacity: start === 0 ? 0 : 1 },
-                { width: (open ? expandedWidth : 0) + 'px', opacity: open ? 1 : 0 }
-            ], { duration: 220, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'both' });
+                { width: start + 'px' },
+                { width: (open ? expandedWidth : 0) + 'px' }
+            ], { duration: 180, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'both' });
             explorerAnimation = animation;
             animation.finished.then(() => {
                 if (explorerAnimation === animation) settleExplorer(open);
             }).catch(() => {});
         }
-        function displayLayout(original) {
-            if (explorerAnimation) settleExplorer(filesToggle.getAttribute('aria-expanded') === 'true');
-            layoutWidths.set(originalUI, leftContainer.style.width);
-            originalUI = original;
-            selectStyles(original);
-            leftContainer.style.width = layoutWidths.get(original) || '';
-            leftContainer.hidden = !original && filesToggle.getAttribute('aria-expanded') !== 'true';
+        function initializeWorkspace() {
+            leftContainer.hidden = filesToggle.getAttribute('aria-expanded') !== 'true';
             leftContainer.inert = leftContainer.hidden;
             filesToggle.title = leftContainer.hidden ? 'Show files' : 'Hide files';
-            const toolbar = document.querySelector(original ? '.action-buttons' : '.tabs-wrapper');
-            if (original) toolbar.prepend(executeButton);
-            else toolbar.append(executeButton);
-            document.querySelector('.left-drag-bar h2').textContent = original ? 'BETTER INCOGNITO' : 'BetterIncognito';
+            mainBackground.append(leftContainer);
+            const toolbar = document.querySelector('.tabs-wrapper');
+            const workspace = document.createElement('div');
+            workspace.className = 'editor-workspace';
+            const tools = document.createElement('div');
+            tools.className = 'workspace-tools';
+            tools.setAttribute('role', 'group');
+            tools.setAttribute('aria-label', 'Editor actions');
+            tools.append(executeButton, document.getElementById('clear'), document.getElementById('console'),
+                attachButton, document.querySelector('.holder'));
+            editorContainer.before(workspace);
+            workspace.append(editorContainer, tools);
+            toolbar.append(filesToggle);
+            document.querySelector('.actions').remove();
+            executeButton.title = 'Run script';
+            document.getElementById('clear').title = 'Clear editor';
+            document.getElementById('console').title = 'Toggle console';
             document.getElementById('windowPanel').hidden = false;
-            document.getElementById('editorPanel').hidden = !original;
+            document.getElementById('editorPanel').hidden = true;
             themePanel.hidden = true;
             effectsPanel.hidden = true;
-            refreshSeason();
             resetEditorSettingsButton.hidden = false;
-            document.querySelectorAll('.settings-rail nav button').forEach((button, i) =>
-                button.setAttribute('aria-pressed', String(i === 0)));
-            switchLayout.textContent = original ? 'Use New UI' : 'Use Old UI';
-            switchLayout.title = switchLayout.textContent;
-            document.querySelector('.settings-page').scrollTop = 0;
-            setStatus(statusDiv.classList.contains('on') ? 'on' : statusDiv.classList.contains('waiting') ? 'waiting' : statusDiv.classList.contains('busy') ? 'busy' : '');
+            refreshSeason();
+            setStatus(connectionState);
             updateEditorTheme();
             layoutActiveEditor();
         }
-        displayLayout(originalUI);
-        layoutPicker.addEventListener('click', async event => {
-            const choice = event.target.closest('button[data-layout]');
-            if (!choice || layoutPicker.inert) return;
-            const original = choice.dataset.layout === 'old';
-            layoutPicker.inert = true;
-            try {
-                await window.pywebview.api.SetOriginalUI(original);
-                displayLayout(original);
-                layoutPicker.hidden = true;
-                refreshSeason();
-                document.body.classList.remove('choosing');
-                mainBackground.inert = false;
-                sharedEditor?.focus();
-            } catch (error) {
-                document.getElementById('layoutError').textContent = 'Could not save your choice. Please try again.';
-            } finally {
-                layoutPicker.inert = false;
-            }
-        });
-        switchLayout.addEventListener('click', async () => {
-            const next = !originalUI;
-            switchLayout.disabled = true;
-            try {
-                await window.pywebview.api.SetOriginalUI(next);
-                displayLayout(next);
-                notify('success', next ? 'Old UI selected.' : 'New UI selected.');
-            } catch (error) {
-                notify('error', 'Could not switch the interface. Please try again.');
-            } finally {
-                switchLayout.disabled = false;
-            }
-        });
+        initializeWorkspace();
         filesToggle.addEventListener('click', toggleExplorer);
 
         function applySidebarResize() {
             sidebarResizeFrame = null;
-            const width = Math.max(170, Math.min(sidebarResizeX - sidebarLeft, mainBackground.clientWidth * .4));
+            const requestedWidth = sidebarEdge - sidebarResizeX;
+            const width = Math.max(170, Math.min(requestedWidth, mainBackground.clientWidth * .4));
             leftContainer.style.width = width + 'px';
         }
 
         function initResize(e) {
             if (explorerAnimation) settleExplorer(true);
-            sidebarLeft = leftContainer.getBoundingClientRect().left;
+            const bounds = leftContainer.getBoundingClientRect();
+            sidebarEdge = bounds.right;
             sidebarResizeX = e.clientX;
             window.addEventListener('mousemove', startResizing, false);
             window.addEventListener('mouseup', stopResizing, false);
@@ -7315,18 +5710,3 @@ content=r"""
 
 
 """
-
-
-# pywebview loads an HTML string, so local previews need inline URLs.
-def _embed_previews(html):
-    from base64 import b64encode
-    from pathlib import Path
-
-    for layout in ("old", "new"):
-        image = Path(__file__).with_name("previews") / f"{layout}-ui.png"
-        data = b64encode(image.read_bytes()).decode("ascii")
-        html = html.replace(f"__{layout.upper()}_PREVIEW__", "data:image/png;base64," + data)
-    return html
-
-
-content = _embed_previews(content)

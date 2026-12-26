@@ -189,6 +189,32 @@ local blockedgame = {
 	load = true,
 }
 
+-- Shared denials apply regardless of which protected object exposes the method.
+local blockedmethods = {
+	closebrowserwindow = true,
+	createandsavepropertyset = true,
+	emotehybridvideo = true,
+	evaluatejavascript = true,
+	getbrowsercount = true,
+	getfailedrequests = true,
+	registertestinterop = true,
+	runasync = true,
+	scopetime = true,
+	setbrowsersize = true,
+	setbrowservisible = true,
+	starttestsession = true,
+	stoptestsession = true,
+	takesnapshot = true,
+}
+
+local function blockedmethod(key, methods)
+	if type(key) ~= "string" then
+		return false
+	end
+	local name = string.lower(key)
+	return blockedmethods[name] == true or methods[name] == true
+end
+
 local blockedsets = {}
 local proxiedservices = { RunService = true, Stats = true, UserSettings = true, UserGameSettings = true }
 for name, methods in pairs(blockedservices) do
@@ -205,7 +231,7 @@ local servicecache = setmetatable({}, { __mode = "k" })
 local _BLOCKED = newproxy(false)
 
 function bi.datamodelblocked(key)
-	return type(key) == "string" and blockedgame[string.lower(key)] == true
+	return blockedmethod(key, blockedgame)
 end
 
 function bi.blockservice(name)
@@ -244,14 +270,14 @@ function bi.serviceproxy(name, real, gameproxy)
 		local cached = meta._cache[key]
 		if cached ~= nil then
 			if cached == _BLOCKED then
-				return nil
+				error("This method is disabled for security reasons", 2)
 			end
 			return cached
 		end
 		local result = nil
-		if type(key) == "string" and blocked[string.lower(key)] then
+		if blockedmethod(key, blocked) then
 			meta._cache[key] = _BLOCKED
-			return nil
+			error("This method is disabled for security reasons", 2)
 		elseif name == "RunService" and key == "IsStudio" then
 			result = function()
 				return true
@@ -274,14 +300,14 @@ function bi.serviceproxy(name, real, gameproxy)
 						local pcached = playermeta._cache[playerkey]
 						if pcached ~= nil then
 							if pcached == _BLOCKED then
-								return nil
+								error("This method is disabled for security reasons", 2)
 							end
 							return pcached
 						end
 						local playerresult = nil
-						if type(playerkey) == "string" and playerblocked[string.lower(playerkey)] then
+						if blockedmethod(playerkey, playerblocked) then
 							playermeta._cache[playerkey] = _BLOCKED
-							return nil
+							error("This method is disabled for security reasons", 2)
 						else
 							local ok2, playervalue = pcall(function()
 								return value[playerkey]

@@ -1,4 +1,4 @@
-content=r"""
+content = r"""
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -7,155 +7,7 @@ content=r"""
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap" rel="stylesheet">
     <meta charset="UTF-8">
     <title>Console</title>
-    <style id="originalStyles" media="not all">
-        body, html {
-            height: 100%;
-            margin: 0;
-        }
-
-        body {
-            display: block;
-            background-color: #242424;
-            color: #e2e2e2;
-            font-family: "Inter", sans-serif;
-            font-style: normal;
-            font-weight: 300;
-            overflow: hidden;
-        }
-
-        ::-webkit-scrollbar {
-            width: 5px;
-            height: 5px;
-            margin-top: 4px;
-        }
-
-        ::-webkit-scrollbar-track {
-            background: transparent;
-            margin-top: 10px;
-        }
-
-        ::-webkit-scrollbar-thumb {
-            background-color: #303030;
-            border-radius: 5px;
-        }
-
-        ::-webkit-scrollbar-thumb:hover {
-            background: #3b3b3b;
-        }
-
-        .top-bar {
-            display: flex;
-            align-items: center;
-            padding: 7px;
-            background-color: #282828;
-            width: 100%;
-        }
-
-        .top-bar img, .top-bar svg {
-            margin-right: 6px;
-            height: 20px;
-            width: 20px;
-            cursor: pointer;
-            display: flex;
-            background-color: #303030;
-            border-radius: 7px;
-            padding: 9px;
-            justify-content: space-between;
-            box-shadow: inset 0 1px 2px 0 #ffffff14;
-        }
-
-        .search-container {
-            display: flex;
-            align-items: center;
-            flex-grow: 1;
-            position: relative;
-        }
-
-        .search-container input {
-            width: 87%;
-            background-color: #303030;
-            padding: 13px 20px 10px 40px;
-            border: none;
-            box-shadow: inset 0 1px 2px 0 #ffffff14;
-            border-radius: 4px;
-            outline: none;
-            color: white;
-        } 
-
-        .search-container .search-icon {
-            position: absolute;
-            left: 5px;
-            pointer-events: none;
-            box-shadow: none; 
-            width: 16px;
-            height: 16px;
-        }
-
-        .output {
-            display: flex;
-            flex-direction: column;
-            gap: 10px;
-            padding: 20px;
-            width: 100%;
-            height: 100%;
-            font-size: 13px;
-            font-weight: 500;
-            overflow-y: scroll;
-        }
-
-        .message {
-            color: white;
-            z-index: 9999999;
-        }
-
-        .error {
-            color: rgb(230, 61, 61);
-        }
-
-        .warning {
-            color: #ffc251;
-        }
-
-        .info {
-            color: var(--accent, #58a6ff);
-        }
-
-        .window-controls {
-            display: flex;
-            align-items: center;
-            gap: 2px;
-            margin-left: 6px;
-        }
-
-        .window-button {
-            width: 28px;
-            height: 28px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            border-radius: 6px;
-            cursor: pointer;
-        }
-
-        .window-button:hover {
-            background-color: #3a3a3a;
-        }
-
-        .top-bar .window-button svg {
-            width: 14px;
-            height: 14px;
-            margin: 0;
-            padding: 0;
-            background: transparent;
-            box-shadow: none;
-        }
-        .top-bar strong, .capsule span { display: none; }
-        .top-bar button { border: 0; padding: 0; background: none; color: inherit; }
-        .top-bar { box-sizing: border-box; }
-        .search-container input { box-sizing: border-box; width: 100%; }
-        .output { box-sizing: border-box; height: calc(100vh - 52px); overflow-wrap: anywhere; }
-    </style>
-    <style id="capsuleStyles">
+    <style id="appStyles">
         * { box-sizing: border-box; }
         body {
             display: flex;
@@ -350,13 +202,7 @@ content=r"""
         }
     });
 
-    function setConsoleLayout(original) {
-        document.getElementById('originalStyles').media = original ? 'all' : 'not all';
-        document.getElementById('capsuleStyles').media = original ? 'not all' : 'all';
-    }
-    setConsoleLayout(/*original-ui*/false);
-    function applyConsoleTheme(colors, original) {
-        setConsoleLayout(original);
+    function applyConsoleTheme(colors) {
         for (const name of ['shell','text','surface','console','hover','accent','accentText','error','warning','muted','button','active']) {
             document.documentElement.style.setProperty('--' + name, colors[name] || '');
         }

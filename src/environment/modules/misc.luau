@@ -219,9 +219,9 @@ local function installgameproxy()
 
 	meta.__index = function(_, key)
 		if bi.datamodelblocked(key) then
-			return nil
+			error("This method is disabled for security reasons", 2)
 		end
-		if key == "GetService" or key == "FindService" then
+		if key == "GetService" or key == "FindService" or key == "Service" then
 			local findonly = key == "FindService"
 			return function(_, name)
 				if type(name) ~= "string" or name == "" or string.find(name, "[^%w_]") then
@@ -317,10 +317,12 @@ local function installgameproxy()
 		local fn = function()
 			return statsproxy
 		end
-		rawset(bi.realenv, "stats", fn)
-		rawset(bi.exported, "stats", fn)
-		rawset(bi.store, "stats", fn)
-		rawset(bi.gameenv, "stats", fn)
+		for _, name in ipairs({ "stats", "Stats" }) do
+			rawset(bi.realenv, name, fn)
+			rawset(bi.exported, name, fn)
+			rawset(bi.store, name, fn)
+			rawset(bi.gameenv, name, fn)
+		end
 	end
 
 	local usersettingsproxy = proxyservice("UserSettings")

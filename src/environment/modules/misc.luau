@@ -138,9 +138,6 @@ local function httpfetch(url, nocache)
 	if type(url) ~= "string" or url == "" then
 		error("invalid argument #1 to 'httpget' (string expected, got " .. type(url) .. ")", 3)
 	end
-	if string.sub(url, 1, 7) ~= "http://" and string.sub(url, 1, 8) ~= "https://" then
-		error("invalid argument #1 to 'httpget' (must start with http:// or https://)", 3)
-	end
 	if bi.blockedurl(url) then
 		error("httpget blocked: vulnerable Roblox API endpoint", 3)
 	end

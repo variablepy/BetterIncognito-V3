@@ -116,7 +116,7 @@ task.spawn(function()
 				pcall(setfenv, chunk, getfenv(0))
 				task.spawn(pcall, chunk)
 			end
-		elseif status == nil or status == 0 then
+		elseif type(status) ~= "number" or status == 0 then
 			failures = failures + 1
 			if failures >= 25 then
 				retired = true

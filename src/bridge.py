@@ -793,7 +793,7 @@ def sendrequest(payload):
         headers["Cookie"] = (existing + "; " + joined) if existing else joined
 
     if not any(name.lower() == "user-agent" for name in headers):
-        headers["User-Agent"] = useragent
+        headers["User-Agent"] = "Roblox/WinInet" if payload.get("httpget") else useragent
 
     if payload.get("nocache"):
         headers["Cache-Control"] = "no-cache"

@@ -145,7 +145,7 @@ local function httpfetch(url, nocache)
 			return cached
 		end
 	end
-	local payload = { url = url, method = "GET" }
+	local payload = { url = url, method = "GET", httpget = true }
 	if nocache == true then
 		payload.nocache = true
 	end

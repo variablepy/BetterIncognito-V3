@@ -1,22 +1,53 @@
-import ctypes
+import importlib.machinery
+import importlib.util
 import os
 import re
+import sys
 import threading
 
-from ..update import paths
+
+def _load_native():
+    base = os.path.dirname(os.path.abspath(__file__))
+    names = ["luau" + suffix for suffix in importlib.machinery.EXTENSION_SUFFIXES]
+    names.extend(("luau.pyd", "luau.so"))
+    seen = set()
+    for name in names:
+        if name in seen:
+            continue
+        seen.add(name)
+        path = os.path.join(base, name)
+        if not os.path.isfile(path):
+            continue
+        try:
+            spec = importlib.util.spec_from_file_location("luau", path)
+            if spec is None or spec.loader is None:
+                continue
+            module = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(module)
+        except Exception:
+            continue
+        sys.modules["luau"] = module
+        return module
+    try:
+        import luau as module
+    except Exception:
+        return None
+    return module
+
+
+_native = _load_native()
+if _native is None:
+    raise ImportError("luau native extension is required but could not be loaded from " + os.path.dirname(os.path.abspath(__file__)))
 
 marker = bytes.fromhex("527a104a5b3209e0")
 
-mutableglobals = (
-    b"Game\x00Workspace\x00game\x00plugin\x00script\x00shared\x00workspace\x00_G\x00_ENV\x00"
-)
-vectorlib = b"Vector3"
-vectorctor = b"new"
-vectortype = b"Vector3"
+diagnosticpattern = re.compile(r"^.*?\((\d+),(\d+)\):\s*(?:SyntaxError|CompileError):\s*(.*)$")
+linemarkerpattern = re.compile(r"^:(\d+):\s*(.*)$", re.S)
 
 library = None
 error = ""
 _state = threading.local()
+
 
 def seterror(message, wrapped=False, source=None):
     global error
@@ -25,94 +56,33 @@ def seterror(message, wrapped=False, source=None):
     _state.wrapped = wrapped
     _state.source = source
 
-def dllpath():
-    return paths.compilepath()
 
-def loadlibrary():
-    global library, error
-    if library is not None:
-        return library
-    target = dllpath()
-    if not os.path.isfile(target):
-        error = "compile.dll is missing from " + paths.backenddir()
-        return None
-    try:
-        library = ctypes.CDLL(target)
-    except OSError as problem:
-        error = str(problem)
-        return None
-    library.ezcompile.restype = ctypes.c_int
-    library.ezcompile.argtypes = [
-        ctypes.c_char_p,
-        ctypes.c_uint,
-        ctypes.c_int,
-        ctypes.c_int,
-        ctypes.c_char_p,
-        ctypes.c_char_p,
-        ctypes.c_char_p,
-        ctypes.c_char_p,
-        ctypes.POINTER(ctypes.c_char_p),
-        ctypes.POINTER(ctypes.c_uint),
-    ]
-    library.ezfree.argtypes = [ctypes.c_char_p]
-    library.ezfree.restype = None
-    library.ezsign.restype = ctypes.c_int
-    library.ezsign.argtypes = [
-        ctypes.c_char_p,
-        ctypes.c_uint,
-        ctypes.POINTER(ctypes.c_char_p),
-        ctypes.POINTER(ctypes.c_uint),
-    ]
-    try:
-        library.ezlasterror.restype = ctypes.c_char_p
-        library.ezlasterror.argtypes = []
-    except AttributeError:
-        pass
-    return library
+def normalizecompilererror(message):
+    text = (message or "").replace("\x00", "").strip()
+    if not text:
+        return ""
+    output = []
+    for line in text.splitlines():
+        match = diagnosticpattern.match(line.strip())
+        if match:
+            output.append(":" + str(int(match.group(1))) + ": " + match.group(3).strip())
+        else:
+            output.append(line.rstrip())
+    return "\n".join(output).strip()
 
-def readlasterror(active):
-    try:
-        message = active.ezlasterror()
-    except Exception:
-        return ""
-    if not message:
-        return ""
-    if isinstance(message, bytes):
-        message = message.decode("utf-8", "replace")
-    return message.replace("\x00", "").strip()
 
 def compile(source, debuglevel=0, optimizationlevel=1):
-    global error
-    active = loadlibrary()
-    if active is None:
-        return b""
     payload = source.encode("utf-8") if isinstance(source, str) else bytes(source)
     if payload.startswith(b"\xef\xbb\xbf"):
         payload = payload[3:]
-    out = ctypes.c_char_p()
-    length = ctypes.c_uint()
-    status = active.ezcompile(
-        payload,
-        len(payload),
-        debuglevel,
-        optimizationlevel,
-        mutableglobals,
-        vectorlib,
-        vectorctor,
-        vectortype,
-        ctypes.byref(out),
-        ctypes.byref(length),
-    )
-    if status != 0 or not out:
-        message = readlasterror(active)
-        seterror(message or ("luau compilation failed with status " + str(status)))
-        if out:
-            active.ezfree(out)
+    try:
+        raw = _native.compile(payload, optimization_level=optimizationlevel, debug_level=debuglevel)
+    except Exception as problem:
+        seterror(str(problem))
         return b""
-    blob = ctypes.string_at(out, length.value)
-    active.ezfree(out)
     seterror("")
-    return blob
+    return raw
+
 
 def wrapheader(source):
     source = source.removeprefix("\ufeff")
@@ -127,12 +97,14 @@ def wrapheader(source):
         index += 1
     return header, lines[index:]
 
+
 def wrapsource(source):
     header, body = wrapheader(source)
     prefix = "".join(header)
     if prefix and not prefix.endswith(("\n", "\r")):
         prefix += "\n"
     return prefix + "return function(...)\n" + "".join(body) + "\nend"
+
 
 def compilewrapped(source, debuglevel=0, optimizationlevel=1):
     raw = compile(wrapsource(source), debuglevel, optimizationlevel)
@@ -145,18 +117,20 @@ def compilewrapped(source, debuglevel=0, optimizationlevel=1):
     seterror(wrappererror, True, source)
     return b""
 
+
 def formaterror(chunkname="", fallback=""):
     source = getattr(_state, "source", None) if getattr(_state, "wrapped", False) else None
     return formatdiagnostic(lasterror(), chunkname, fallback, source)
 
+
 def formatdiagnostic(message, chunkname="", fallback="", source=None):
-    text = (message or "").replace("\x00", "").strip()
+    text = normalizecompilererror(message)
     if not text:
         text = "luau compilation failed"
     name = chunkname[1:] if chunkname.startswith("=") else chunkname
     if not name:
         name = fallback or ""
-    match = re.match(r"^:(\d+):\s*(.*)$", text, re.S)
+    match = linemarkerpattern.match(text)
     if match:
         line = int(match.group(1))
         detail = match.group(2).strip()
@@ -173,48 +147,36 @@ def formatdiagnostic(message, chunkname="", fallback="", source=None):
         return f"{name}: {text}"
     return text
 
+
 def sign(bytecodeblob):
     if not bytecodeblob:
         return b""
-    active = loadlibrary()
-    if active is None:
+    try:
+        signed = _native.sign(bytes(bytecodeblob))
+    except Exception as problem:
+        seterror("signing failed: " + str(problem))
         return b""
-    out = ctypes.c_char_p()
-    length = ctypes.c_uint()
-    status = active.ezsign(
-        bytes(bytecodeblob),
-        len(bytecodeblob),
-        ctypes.byref(out),
-        ctypes.byref(length),
-    )
-    if status != 0 or not out:
-        seterror("signing failed with status " + str(status))
-        return b""
-    signed = ctypes.string_at(out, length.value)
-    active.ezfree(out)
     seterror("")
     return signed
 
-def buildblob(bytecodeblob):
-    from . import opcode
 
-    encoded, count, chunks = opcode.encodemodule(bytecodeblob)
-    signed = sign(encoded)
-    if not signed:
+def buildblob(bytecodeblob):
+    try:
+        blob = _native.buildblob(bytes(bytecodeblob))
+    except Exception as problem:
+        seterror("signing failed: " + str(problem))
         return b""
-    return marker + signed
+    seterror("")
+    return blob
+
 
 def unpack(blob):
     if not blob or len(blob) < 8:
         return b""
     return blob[8:]
 
+
 def lasterror():
-    active = loadlibrary()
-    if active is not None:
-        message = readlasterror(active)
-        if message:
-            return message
     return getattr(_state, "error", "") or error or "luau compilation failed"
 
 

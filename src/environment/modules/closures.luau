@@ -11,17 +11,166 @@ local hostfolder = nil
 local loadslots = {}
 local chunkcounter = 0
 
-local function adoptenv(chunk)
-	if type(chunk) == "function" then
-		-- Native loaders and rawrequire return the actual compiled closure.
-		-- unwrap adapts ordinary functions as callbacks, so using it here would
-		-- set the environment on a different function and leave this one native.
-		local ok, problem = pcall(setfenv, chunk, bi.realenv)
-		if not ok then
-			return nil, "failed to set compiled function environment: " .. tostring(problem)
+local rawgetfn = rawget
+local rawsetfn = rawset
+local pairsfn = pairs
+local typefn = type
+local pcallfn = pcall
+local errorfn = error
+local selectfn = select
+local rawequalfn = rawequal
+local getfenvfn = getfenv
+local unpackfn = unpack or table.unpack
+local stringsub = string.sub
+local stringformat = string.format
+local stringfind = string.find
+local tostringfn = tostring
+local runningfn = coroutine.running
+local nativeinfo = debug.info
+
+local function pack(...)
+	return { n = selectfn("#", ...), ... }
+end
+
+local records = setmetatable({}, { __mode = "k" })
+local envstates = setmetatable({}, { __mode = "k" })
+
+local function chunkid(chunkname)
+	local first = stringsub(chunkname, 1, 1)
+	local length = #chunkname
+	if first == "=" then
+		if length <= 256 then
+			return stringsub(chunkname, 2)
+		end
+		return stringsub(chunkname, 2, 256)
+	elseif first == "@" then
+		if length <= 256 then
+			return stringsub(chunkname, 2)
+		end
+		return "..." .. stringsub(chunkname, length - 251)
+	end
+	local newline = stringfind(chunkname, "[\r\n]")
+	local linelen = newline and (newline - 1) or length
+	if linelen > 241 then
+		linelen = 241
+	end
+	if linelen < length then
+		return stringformat("[string \"%s...\"]", stringsub(chunkname, 1, linelen))
+	end
+	return stringformat("[string \"%s\"]", chunkname)
+end
+
+local function displayname(chunkname, source)
+	local display = chunkname
+	if display == nil then
+		display = source or ""
+	end
+	return chunkid(display)
+end
+
+local function remapinfo(fn, options, ...)
+	if typefn(fn) == "number" then
+		return nativeinfo(fn + 1, options, ...)
+	end
+	if typefn(fn) == "thread" and typefn(options) == "number" then
+		if fn == runningfn() then
+			return nativeinfo(fn, options + 1, ...)
+		end
+		return nativeinfo(fn, options, ...)
+	end
+	local record = typefn(fn) == "function" and records[fn] or nil
+	if record == nil or typefn(options) ~= "string" then
+		return nativeinfo(fn, options, ...)
+	end
+	local values = {}
+	local count = 0
+	for index = 1, #options do
+		local option = stringsub(options, index, index)
+		if option == "s" then
+			count += 1
+			values[count] = record.source
+		elseif option == "f" then
+			count += 1
+			values[count] = fn
+		else
+			local result = pack(nativeinfo(record.chunk, option, ...))
+			for position = 1, result.n do
+				count += 1
+				values[count] = result[position]
+			end
 		end
 	end
-	return chunk
+	return unpackfn(values, 1, count)
+end
+
+local debugtable = {}
+local nativeglobal = rawgetfn(bi.realenv, "debug") or debug
+for key, value in pairsfn(nativeglobal) do
+	debugtable[key] = value
+end
+debugtable.info = remapinfo
+rawsetfn(bi.realenv, "debug", debugtable)
+
+local function wrapchunk(chunk, chunkname, source)
+	local env = getfenvfn(chunk)
+	local display = displayname(chunkname, source)
+	local wrapper = nil
+	local function syncin(target)
+		local owned = envstates[env]
+		if owned == nil then
+			owned = {}
+			envstates[env] = owned
+		end
+		for key in pairsfn(owned) do
+			if rawgetfn(target, key) == nil and rawgetfn(env, key) ~= nil then
+				rawsetfn(env, key, nil)
+			end
+		end
+		local base = {}
+		for key, value in pairsfn(target) do
+			rawsetfn(env, key, value)
+			owned[key] = true
+			base[key] = value
+		end
+		return base
+	end
+	local function syncout(target, base)
+		if base == nil then
+			return
+		end
+		local owned = envstates[env]
+		for key, value in pairsfn(env) do
+			local previous = base[key]
+			if previous == nil or not rawequalfn(previous, value) then
+				rawsetfn(target, key, value)
+				if owned ~= nil then
+					owned[key] = true
+				end
+			end
+		end
+		for key, value in pairsfn(base) do
+			if value ~= nil and rawgetfn(env, key) == nil then
+				rawsetfn(target, key, nil)
+			end
+		end
+	end
+	wrapper = function(...)
+		local target = getfenvfn(wrapper)
+		if typefn(target) ~= "table" then
+			target = bi.realenv
+		end
+		local base = syncin(target)
+		local returned = pack(pcallfn(chunk, ...))
+		syncout(target, base)
+		if not returned[1] then
+			errorfn(returned[2], 0)
+		end
+		return unpackfn(returned, 2, returned.n)
+	end
+	local record = { chunk = chunk, source = display }
+	records[wrapper] = record
+	records[chunk] = record
+	return wrapper
 end
 
 local function nativeload()
@@ -88,18 +237,26 @@ local function getloadslot(folder, slotindex)
 end
 
 bi.addfunc("loadstring", function(source, chunkname)
-	if type(source) ~= "string" then
+	if typefn(source) ~= "string" then
 		return nil, "invalid argument #1 to 'loadstring' (string expected)"
 	end
+	if chunkname ~= nil and typefn(chunkname) ~= "string" then
+		if typefn(chunkname) == "number" then
+			chunkname = tostringfn(chunkname)
+		else
+			errorfn("invalid argument #2 to 'loadstring' (string expected, got " .. typefn(chunkname) .. ")", 0)
+		end
+	end
 	if source == "" then
-		return adoptenv(function() end)
+		return wrapchunk(function() end, chunkname, source)
 	end
 
+	local display = displayname(chunkname, source)
 	local loader = nativeload()
 	if loader ~= nil then
 		local ok, chunk, message = pcall(loader, source, chunkname)
-		if ok and type(chunk) == "function" then
-			return adoptenv(chunk)
+		if ok and typefn(chunk) == "function" then
+			return wrapchunk(chunk, chunkname, source)
 		end
 		if ok then
 			return nil, message or "loadstring failed"
@@ -118,12 +275,12 @@ bi.addfunc("loadstring", function(source, chunkname)
 		return nil, "the compile host is unavailable"
 	end
 
-	local path = "/chunk?c=" .. piece.Name .. "&n=" .. bi.urlEncode(chunkname or "")
+	local path = "/chunk?c=" .. piece.Name .. "&n=" .. bi.urlEncode("=" .. display)
 	local body, code = bi.httpPost(path, source, 8)
 	if code == 200 then
 		local ok, chunk = pcall(bi.rawrequire, bi.unwrap(piece))
-		if ok and type(chunk) == "function" then
-			return adoptenv(chunk)
+		if ok and typefn(chunk) == "function" then
+			return wrapchunk(chunk, chunkname, source)
 		end
 		return nil, tostring(chunk)
 	end

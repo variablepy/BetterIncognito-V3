@@ -189,7 +189,6 @@ local blockedgame = {
 	load = true,
 }
 
--- Shared denials apply regardless of which protected object exposes the method.
 local blockedmethods = {
 	closebrowserwindow = true,
 	createandsavepropertyset = true,

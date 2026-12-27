@@ -23,15 +23,14 @@ if basedir not in sys.path:
 
 from src.runtime import runtime
 from src.update import paths
-from src.ui.mainHTML import content as html_ui
-from src.ui.consoleHTML import content as console_ui
 from src.ui.manager import EventManager
 from src.ui.filewatcher import DirectoryWatcher
 
 scripts_path = paths.scriptsdir()
+main_ui_path = os.path.join(basedir, "src", "ui", "main.html")
+console_ui_path = os.path.join(basedir, "src", "ui", "console.html")
 workspace_path = paths.workspacedir()
 save_path = os.path.join(paths.appdatadir(), "save.json")
-bindir = os.path.join(basedir, "bin")
 
 
 def workspace_target(file_name):
@@ -89,7 +88,6 @@ class BetterIncognitoInterfaceAPI:
         self._theme_path = os.path.join(os.path.dirname(save_path), "theme.json")
         self._theme_dir = os.path.join(os.path.dirname(save_path), "themes")
         self._theme_lock = threading.Lock()
-        self._season_path = os.path.join(os.path.dirname(save_path), "effects.json")
         try:
             with open(self._theme_path, encoding="utf-8") as file:
                 self._theme = self._theme_entry(json.load(file))
@@ -347,6 +345,18 @@ class BetterIncognitoInterfaceAPI:
             self._hub_source_cache[cache_key] = (time.time(), response)
         return response
 
+    def CheckRoblox(self):
+        try:
+            pid = self.engine.processpresent()
+        except Exception:
+            pid = 0
+        if not pid:
+            return json.dumps({
+                'running': False,
+                'message': "Roblox is not running. Open Roblox and join a game first.",
+            })
+        return json.dumps({'running': True, 'pid': int(pid), 'message': ""})
+
     def InitInject(self):
         try:
             ok, detail = self.engine.inject(show=False)
@@ -376,7 +386,7 @@ class BetterIncognitoInterfaceAPI:
         return "3"
 
     def FetchIDEData(self):
-        path = os.path.join(bindir, 'api-docs.json')
+        path = os.path.join(basedir, 'src', 'ui', 'api-docs.json')
         if not os.path.isfile(path):
             return "{}"
         with open(path, 'r', encoding='utf-8') as file:
@@ -872,32 +882,6 @@ class BetterIncognitoInterfaceAPI:
             return "exists"
         return "saved"
 
-    @staticmethod
-    def _validate_seasons(settings):
-        names = {"Christmas", "Halloween", "Easter"}
-        if not isinstance(settings, dict) or set(settings) != names:
-            raise ValueError("Invalid seasonal effects")
-        for options in settings.values():
-            if (not isinstance(options, dict) or set(options) != {"enabled", "speed", "density"}
-                    or type(options["enabled"]) is not bool
-                    or type(options["speed"]) is not int or not 25 <= options["speed"] <= 200
-                    or type(options["density"]) is not int or not 5 <= options["density"] <= 100):
-                raise ValueError("Invalid effect settings")
-        return settings
-
-    def SaveSeasonSettings(self, settings):
-        self._write_theme_json(self._season_path, self._validate_seasons(settings))
-
-    def _prepare_html(self, html):
-        if "/*season-settings*/{}" in html:
-            try:
-                with open(self._season_path, encoding="utf-8") as file:
-                    effects = self._validate_seasons(json.load(file))
-                html = html.replace("/*season-settings*/{}", json.dumps(effects))
-            except (OSError, ValueError):
-                pass
-        return html
-
     def _sync_console_theme(self):
         window = BetterIncognitoInterface.console_window
         if window and self._console_ready:
@@ -918,7 +902,7 @@ class BetterIncognitoInterfaceAPI:
         else:
             BetterIncognitoInterface.console_window = webview.create_window(
                 'Console',
-                html=self._prepare_html(console_ui),
+                url=console_ui_path,
                 height=400, width=700,
                 background_color='#242424',
                 on_top=False, frameless=True,
@@ -1177,7 +1161,7 @@ class BetterIncognitoInterface:
         BetterIncognitoInterface.instance = self
         self.main_window = webview.create_window(
             'BetterIncognito V3',
-            html=self.interface_api._prepare_html(html_ui).replace("/*saved-theme*/{}", json.dumps(self.interface_api._theme["colors"])),
+            url=main_ui_path,
             height=525, width=980,
             background_color='#242424',
             on_top=False, frameless=True,

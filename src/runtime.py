@@ -512,11 +512,7 @@ class runtime:
         if not self.runviaexists():
             if self._state in ("menu", "loading", "teleporting"):
                 return (False, "Roblox is in the menu or loading a game. Wait until you are in-game.")
-            ok, detail = self.inject(show=False)
-            if not ok:
-                return (False, detail)
-            if isinstance(detail, dict) and detail.get("waiting"):
-                return (False, "Attached in menu. Join a game before running scripts.")
+            return (False, "Not attached. Click Attach first.")
         return self.runvialistener(source, show=show)
 
     def runviaexists(self):

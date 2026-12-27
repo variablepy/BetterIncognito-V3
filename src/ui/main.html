@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>BetterIncognito V3 BETA</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+    <link rel="stylesheet" href="main.css">
+</head>
+<body class="starting">
+    <div class="startup" role="status" aria-label="Loading BetterIncognito">
+        <svg viewBox="0 0 21 24" aria-hidden="true"><use href="#brandMark"/></svg>
+        BetterIncognito
+        <div class="startup-track" aria-hidden="true"></div>
+    </div>
+    <div id="top-left-handle" class="handle"></div>
+    <div id="top-right-handle" class="handle"></div>
+    <div id="bottom-left-handle" class="handle"></div>
+    <div id="bottom-right-handle" class="handle"></div>
+    <div id="left-handle" class="handle"></div>
+    <div id="right-handle" class="handle"></div>
+    <div id="top-handle" class="handle"></div>
+    <div id="bottom-handle" class="handle"></div>
+    <div class="drag">
+        <div class="left-drag-bar">
+            
+            <svg width="21" height="24" viewBox="0 0 21 24" aria-hidden="true">
+                <g id="brandMark">
+                    <path fill="#969696" d="M2 1h10a6 6 0 0 1 0 12H2z"/>
+                    <path fill="var(--text, #e2e2e2)" d="M2 1l14 10a6.5 6.5 0 0 1-4 12H2l13-10L2 4z"/>
+                    <path fill="var(--muted, #b6b6b6)" d="M2 5l10 7-10 8z"/>
+                </g>
+            </svg>
+            <h2>BetterIncognito</h2>
+            <div class="seperator"></div>
+            <span id="version_app">v3</span>
+        </div>
+        <div class="top-island">
+            <div class="top-navigation">
+            <button type="button" class="icon-container capsule" aria-label="Editor"><svg draggable="false" id="editor" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m8 6-6 6 6 6"/><path d="m16 6 6 6-6 6"/></svg><span><span>Editor</span></span></button>
+            <button type="button" class="icon-container capsule" aria-label="Cloud Scripts"><svg draggable="false" id="cloudHub" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg><span><span>Cloud Scripts</span></span></button>
+            <button type="button" class="icon-container capsule" aria-label="Settings"><svg draggable="false" id="settings" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg><span><span>Settings</span></span></button>
+            </div>
+        </div>
+        <div class="window-controls">
+            <button type="button" class="window-button" id="minimize" aria-label="Minimize" title="Minimize"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/></svg></button>
+            <button type="button" class="window-button" id="close" aria-label="Close" title="Close"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M6 18 18 6"/></svg></button>
+        </div>
+    </div>
+    <div class="settings-background view-inactive" inert aria-hidden="true">
+        <div class="settings-page">
+            <div class="settings-rail">
+                <h2 class="page-title">Settings</h2>
+                <nav aria-label="Settings sections">
+                    <button type="button" aria-controls="windowPanel" aria-pressed="true">Window</button>
+                    <button type="button" aria-controls="editorPanel" aria-pressed="false">Editor</button>
+                    <button type="button" aria-controls="themePanel" aria-pressed="false">Themes <small>Beta</small></button>
+                </nav>
+                <button type="button" id="resetEditorSettings" class="settings-option-button-1">Reset preferences</button>
+            </div>
+            <section id="windowPanel" class="settings-section">
+                <h3 class="settings-section-title"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h18v16H3zM3 9h18M6 6.5h.1M9 6.5h.1"/></svg>Window</h3>
+                <div class="settings-card">
+                    <div class="setting-option">
+                        <div class="settings-option-info">
+                            <span class="settings-title">Always on top</span>
+                            <span class="settings-description">Keep this window above other apps.</span>
+                        </div>
+                        <button type="button" class="settings-option-button-2" data-action="topMost" aria-label="Always on top"></button>
+                    </div>
+                    <div class="setting-option">
+                        <div class="settings-option-info">
+                            <span class="settings-title">Lock window size</span>
+                            <span class="settings-description">Prevent resizing from the edges.</span>
+                        </div>
+                        <button type="button" class="settings-option-button-2" data-action="lockSize" aria-label="Lock Window Size"></button>
+                    </div>
+                    <div class="setting-option">
+                        <div class="settings-option-info">
+                            <span class="settings-title">Reduce animations</span>
+                            <span class="settings-description">Limit motion in the interface.</span>
+                        </div>
+                        <button type="button" class="settings-option-button-2" data-action="reduceAnimations" aria-label="Reduce Animations"></button>
+                    </div>
+                </div>
+            </section>
+            <section id="editorPanel" class="settings-section" hidden>
+                <h3 class="settings-section-title"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6l-6 6 6 6M16 6l6 6-6 6M14 4l-4 16"/></svg>Editor</h3>
+                <div class="settings-card">
+                    <div class="setting-option">
+                        <div class="settings-option-info">
+                            <span class="settings-title">Font size</span>
+                            <span class="settings-description">10 to 28 pixels</span>
+                        </div>
+                        <div class="settings-option-slider">
+                            <input type="range" id="fontSizeSlider" class="settings-option-button-3" min="10" max="28" step="1" value="14" aria-label="Font Size">
+                            <span class="slider-value">14px</span>
+                        </div>
+                    </div>
+                    <div class="setting-option">
+                        <div class="settings-option-info">
+                            <span class="settings-title">Auto-completion</span>
+                            <span class="settings-description">Suggest code as you type.</span>
+                        </div>
+                        <button type="button" class="settings-option-button-2" data-setting="luaSuggestions" aria-label="Auto-Completion"></button>
+                    </div>
+                    <div class="setting-option">
+                        <div class="settings-option-info">
+                            <span class="settings-title">Minimap</span>
+                            <span class="settings-description">Show a preview beside your code.</span>
+                        </div>
+                        <button type="button" class="settings-option-button-2" data-setting="minimap" aria-label="Minimap"></button>
+                    </div>
+                    <div class="setting-option">
+                        <div class="settings-option-info">
+                            <span class="settings-title">Smooth cursor</span>
+                            <span class="settings-description">Animate cursor movement.</span>
+                        </div>
+                        <button type="button" class="settings-option-button-2" data-setting="smoothCursor" aria-label="Smooth Cursor"></button>
+                    </div>
+                    <div class="setting-option">
+                        <div class="settings-option-info">
+                            <span class="settings-title">Smooth scrolling</span>
+                            <span class="settings-description">Ease between scroll positions.</span>
+                        </div>
+                        <button type="button" class="settings-option-button-2" data-setting="smoothScroll" aria-label="Smooth scrolling"></button>
+                    </div>
+                </div>
+            </section>
+            <section class="settings-section" id="themePanel" hidden>
+                <div class="theme-tools">
+                    <h3 class="settings-section-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 22a10 10 0 1 1 10-10c0 7-10 0-8 6q2 4-2 4Z"/><circle cx="7" cy="10" r="1"/><circle cx="12" cy="7" r="1"/><circle cx="17" cy="10" r="1"/></svg>Themes <small>Beta</small></h3>
+                    <div class="theme-actions" role="group" aria-label="Theme actions">
+                        <button type="button" id="themeImport">Import JSON</button>
+                        <button type="button" id="themeExport">Export JSON</button>
+                        <span class="theme-actions-divider" aria-hidden="true"></span>
+                        <button type="button" id="themeUndo">Revert</button>
+                        <button type="button" id="themeSave">Apply</button>
+                    </div>
+                </div>
+                <nav class="theme-tabs" aria-label="Theme pages">
+                    <button type="button" aria-controls="themeLibrary" aria-pressed="true">Library</button>
+                    <button type="button" aria-controls="themeFields" aria-pressed="false">Colors</button>
+                    <button type="button" aria-controls="themeImage" aria-pressed="false">Image</button>
+                </nav>
+                <div class="theme-preview" aria-label="Theme preview">
+                    <div><span>1</span> <b>local</b> name = <i>"Hello"</i><br><span>2</span> <em>print</em>(name) <u>-- Preview</u></div>
+                    <strong>Button</strong>
+                </div>
+                <div id="themeLibrary" class="theme-scroll">
+                    <h4>Presets</h4>
+                    <div id="presetList"></div>
+                    <h4>My themes</h4>
+                    <div id="savedList"></div>
+                </div>
+                <div id="themeFields" aria-label="Theme colors" hidden></div>
+                <div id="themeImage" class="theme-scroll" hidden>
+                    <div class="image-actions">
+                        <button id="chooseImage">Choose image</button>
+                        <button id="removeImage">Remove</button>
+                        <span>PNG, JPEG or WebP · up to 10 MB</span>
+                    </div>
+                    <label class="image-actions">Dimming
+                        <input type="range" id="imageDim" min="0" max="100" value="70">
+                        <output id="dimValue" for="imageDim">70%</output>
+                    </label>
+                    <p>Images are stored locally and included in exported JSON.</p>
+                </div>
+                <div class="theme-footer">
+                    <input type="text" id="themeName" placeholder="Theme name" maxlength="40" aria-label="Theme name">
+                    <button id="themeCopy">Save as</button>
+                </div>
+                <input id="imageFile" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+                <input id="themeFile" type="file" accept=".json,application/json" hidden>
+
+            </section>
+        </div>
+    </div>
+
+    <div class="hub-background view-inactive" inert aria-hidden="true">
+        <div class="hub-toolbar">
+            <h2 class="page-title">Cloud Scripts</h2>
+            <label class="hub-query">
+                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6"/></svg>
+                <input type="text" id="hubSearch" class="hub-search" placeholder="Search scripts or games..." maxlength="80" aria-label="Search cloud scripts">
+            </label>
+            <div id="hubProviderDropdown" class="ui-dropdown"></div>
+            <div id="hubSortDropdown" class="ui-dropdown align-right"></div>
+        </div>
+        <div id="hubGrid" class="hub-grid"></div>
+        <div class="hub-pagination" id="hubPagination">
+            <button type="button" id="hubPrevPage" class="hub-page-btn hub-page-nav" aria-label="Previous page">Prev</button>
+            <div class="hub-page-numbers" id="hubPageNumbers"></div>
+            <button type="button" id="hubNextPage" class="hub-page-btn hub-page-nav" aria-label="Next page">Next</button>
+        </div>
+    </div>
+
+    <div class="main-background" aria-hidden="false">
+        <div class="left-container" id="explorer" hidden>
+            <div class="left-container-handle"></div>
+            <div class="bottom-left-container">
+                <div class="folder-section">
+                    <div class="folder-header" data-folder="scripts">
+                        <svg draggable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>
+                        <span>Scripts</span>
+                        <svg class="folder-arrow collapse-icon rotated" draggable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+                    </div>
+                    <div class="files-container-wrapper">
+                        <div class="files-container scripts-files"></div>
+                    </div>
+                </div>
+                <div class="folder-section">
+                    <div class="folder-header" data-folder="workspace">
+                        <svg draggable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>
+                        <span>Workspace</span>
+                        <svg class="folder-arrow collapse-icon rotated" draggable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+                    </div>
+                    <div class="files-container-wrapper">
+                        <div class="files-container workspace-files"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="main-container">
+            <div class="tabs-wrapper">
+                <button type="button" class="capsule" id="filesToggle" aria-label="Toggle files panel" aria-controls="explorer" aria-expanded="false" title="Show files"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="M15 4v16"/><path class="panel-fill" d="M15 4h4.5A1.5 1.5 0 0 1 21 5.5v13a1.5 1.5 0 0 1-1.5 1.5H15Z" fill="currentColor" stroke="none"/></svg></button>
+                <div class="tabs-gradient-wrapper">
+                    <div class="tabs-container"></div>
+                </div>
+                <button type="button" class="capsule" id="newTab" aria-label="New tab" title="New tab"><svg draggable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></button>
+                <button type="button" class="capsule" id="execute" aria-label="Execute"><svg draggable="false" viewBox="0 0 640 640" fill="currentColor"><path d="M187.2 100.9C174.8 94.1 159.8 94.4 147.6 101.6C135.4 108.8 128 121.9 128 136L128 504C128 518.1 135.5 531.2 147.6 538.4C159.7 545.6 174.8 545.9 187.2 539.1L523.2 355.1C536 348.1 544 334.6 544 320C544 305.4 536 291.9 523.2 284.9L187.2 100.9z"/></svg><span><span>Execute</span></span></button>
+            </div>
+            <div class="editor-container"></div>
+            <div class="actions">
+                <div class="action-buttons">
+                    <button type="button" class="capsule" id="clear" aria-label="Clear"><svg draggable="false" viewBox="0 0 640 640" fill="currentColor"><path d="M210.5 480L333.5 480L398.8 414.7L225.3 241.2L98.6 367.9L210.6 479.9zM256 544L210.5 544C193.5 544 177.2 537.3 165.2 525.3L49 409C38.1 398.1 32 383.4 32 368C32 352.6 38.1 337.9 49 327L295 81C305.9 70.1 320.6 64 336 64C351.4 64 366.1 70.1 377 81L559 263C569.9 273.9 576 288.6 576 304C576 319.4 569.9 334.1 559 345L424 480L544 480C561.7 480 576 494.3 576 512C576 529.7 561.7 544 544 544L256 544z"/></svg><span><span>Clear</span></span></button>
+                    <button type="button" class="capsule" id="console" aria-label="Console"><svg draggable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m4 17 6-6-6-6"/><path d="M12 19h8"/></svg><span><span>Console</span></span></button>
+                </div>
+                <div class="status-holder">
+                    <button type="button" class="capsule" id="attach" aria-label="Attach"><svg draggable="false" viewBox="0 0 640 640" fill="currentColor"><path d="M288.6 76.8C344.8 20.6 436 20.6 492.2 76.8C548.4 133 548.4 224.2 492.2 280.4L328.2 444.4C293.8 478.8 238.1 478.8 203.7 444.4C169.3 410 169.3 354.3 203.7 319.9L356.5 167.3C369 154.8 389.3 154.8 401.8 167.3C414.3 179.8 414.3 200.1 401.8 212.6L249 365.3C239.6 374.7 239.6 389.9 249 399.2C258.4 408.5 273.6 408.6 282.9 399.2L446.9 235.2C478.1 204 478.1 153.3 446.9 122.1C415.7 90.9 365 90.9 333.8 122.1L169.8 286.1C116.7 339.2 116.7 425.3 169.8 478.4C222.9 531.5 309 531.5 362.1 478.4L492.3 348.3C504.8 335.8 525.1 335.8 537.6 348.3C550.1 360.8 550.1 381.1 537.6 393.6L407.4 523.6C329.3 601.7 202.7 601.7 124.6 523.6C46.5 445.5 46.5 318.9 124.6 240.8L288.6 76.8z"/></svg><span><span>Attach</span></span></button>
+                    <div class="holder" role="status">
+                        <span id="statusText" class="status-label">Status</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <script src="monaco/loader.js"></script>
+    <script src="main.js"></script>
+</body>
+</html>

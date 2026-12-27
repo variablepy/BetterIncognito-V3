@@ -3,6 +3,7 @@ import ctypes
 import hashlib
 import ipaddress
 import json
+import math
 import os
 import secrets
 import shutil
@@ -196,6 +197,58 @@ def getgc_objects(body):
 def clear_teleport_queue():
     with tp_lock:
         tp_queue.clear()
+    return "ok"
+
+
+def fpscap_address(context):
+    runner = listener.get("runner")
+    if runner is None or not runner.usable() or runner.root is None:
+        raise ValueError(context + ": the bridge is not attached")
+    mem = runner.mem
+    offs = runner.offs
+    base = getattr(mem, "base", 0) or 0
+    pointer = offs.get("TaskScheduler.Pointer")
+    offset = offs.get("TaskScheduler.MaxFPS")
+    if mem is None or not mem.valid() or not base or not pointer or not offset:
+        raise ValueError(context + ": the task scheduler offset is not configured")
+    scheduler = mem.readptr(base + pointer)
+    if not scheduler:
+        raise ValueError(context + ": the task scheduler is not available")
+    return mem, scheduler + offset
+
+
+def getfpscap(_body):
+    mem, address = fpscap_address("getfpscap")
+    raw = mem.readbytes(address, 8)
+    if len(raw) != 8:
+        raise ValueError("getfpscap: could not read the task scheduler")
+    delay = struct.unpack("<d", raw)[0]
+    if not math.isfinite(delay):
+        raise ValueError("getfpscap: invalid task scheduler value")
+    if delay <= 0.0:
+        return "0"
+    fps = 1.0 / delay
+    if not math.isfinite(fps):
+        return "0"
+    rounded = round(fps)
+    if abs(fps - rounded) < 1e-6:
+        return str(int(rounded))
+    return str(fps)
+
+
+def setfpscap(body):
+    if not isinstance(body, dict):
+        raise ValueError("setfpscap: invalid request")
+    value = body.get("fps")
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValueError("setfpscap: invalid FPS")
+    fps = float(value)
+    if not math.isfinite(fps) or fps < 0.0:
+        raise ValueError("setfpscap: invalid FPS")
+    mem, address = fpscap_address("setfpscap")
+    delay = 1.0 / fps if fps > 0.0 else 0.0
+    if not mem.writebytes(address, struct.pack("<d", delay)):
+        raise ValueError("setfpscap: could not write the task scheduler")
     return "ok"
 
 
@@ -1609,6 +1662,8 @@ routes = {
     "listfiles": lambda body: "\n".join(vault.listfiles(body.get("path", ""), bool(body.get("recursive", False)))),
     "getcustomasset": lambda body: vault.getcustomasset(body.get("path", "")),
     "request": lambda body: json.dumps(sendrequest(body)[0]),
+    "getfpscap": getfpscap,
+    "setfpscap": setfpscap,
     "setclipboard": lambda body: setclipboard(body.get("text", "")),
     "getclipboard": lambda body: getclipboard(),
     "messagebox": lambda body: messagebox(body.get("text", ""), body.get("caption", ""), body.get("kind", 0)),

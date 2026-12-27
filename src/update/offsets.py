@@ -5,6 +5,10 @@ OFFSETS = {
         "Pointer": 0x940D350,
         "RealDataModel": 0x1F8,
     },
+    "TaskScheduler": {
+        "Pointer": 0x939D9D8,
+        "MaxFPS": 0xB0,
+    },
     "VisualEngine": {
         "Pointer": 0x8E87878,
         "FakeDataModel": 0xAF0,

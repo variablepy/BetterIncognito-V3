@@ -188,6 +188,17 @@ bi.addfunc("setclipboard", function(text)
 	bi.bridgePost("setclipboard", { text = text })
 end, "toclipboard", "setrbxclipboard")
 
+bi.addfunc("setfpscap", function(fps)
+	if miscType(fps) ~= "number" or fps ~= fps or fps < 0 or fps >= math.huge then
+		miscError("invalid argument #1 to 'setfpscap' (non-negative number expected)", 2)
+	end
+	bi.bridgePost("setfpscap", { fps = fps })
+end)
+
+bi.addfunc("getfpscap", function()
+	return miscTonumber(bi.bridgePost("getfpscap")) or 0
+end)
+
 local gameproxy = nil
 
 local function capturegame()

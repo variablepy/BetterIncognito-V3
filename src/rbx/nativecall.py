@@ -180,6 +180,7 @@ def _take_cave(state, size):
 
 
 def _carve_slot(mem, state, size):
+    _scan_caves(mem, state)
     address, room = _take_cave(state, size)
     if address:
         return address, room

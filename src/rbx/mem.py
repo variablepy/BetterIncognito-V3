@@ -243,6 +243,24 @@ class memory:
                 return False
         return written.value == len(payload)
 
+    def setprotect(self, address, size, protection):
+        if not self.handle or not address or size <= 0:
+            return False
+        if self.usesyscall:
+            status, _ = syscall.protectprocessmemory(self.handle, address, size, protection)
+            if status >= 0:
+                return True
+        old = wt.DWORD(0)
+        return bool(
+            kernel32.VirtualProtectEx(
+                self.handle,
+                ctypes.c_void_p(address),
+                size,
+                protection,
+                ctypes.byref(old),
+            )
+        )
+
     def readptr(self, address):
         raw = self.readbytes(address, 8)
         if len(raw) < 8:

@@ -1,6 +1,5 @@
 import ctypes
 import ctypes.wintypes as wt
-import re
 import struct
 import threading
 import time
@@ -14,43 +13,24 @@ def proto(func, restype, *argtypes):
     func.argtypes = argtypes
 
 
-invalidhandle = ctypes.c_void_p(-1).value
 process_dup_handle = 0x0040
-th32csnapmodule = 0x00000018
 duplicate_same_access = 0x00000002
 object_type_information = 2
+page_readwrite = 0x04
 page_execute_read = 0x20
-page_execute_readwrite = 0x40
-record_size = 72
 callback_offset = 56
 code_offset = 80
-min_cave = 288
-max_caves = 96
 max_slots = 48
 quarantine_ms = 100
-scan_chunk = 0x10000
 done_offset = 32
-
-
-class moduleentryw(ctypes.Structure):
-    _fields_ = [
-        ("dwSize", wt.DWORD), ("th32ModuleID", wt.DWORD), ("th32ProcessID", wt.DWORD),
-        ("GlblcntUsage", wt.DWORD), ("ProccntUsage", wt.DWORD), ("modBaseAddr", ctypes.c_void_p),
-        ("modBaseSize", wt.DWORD), ("hModule", wt.HMODULE), ("szModule", wt.WCHAR * 256),
-        ("szExePath", wt.WCHAR * 260),
-    ]
-
+slot_bytes = 4096
 
 proto(k32.CloseHandle, wt.BOOL, wt.HANDLE)
 proto(k32.OpenProcess, wt.HANDLE, wt.DWORD, wt.BOOL, wt.DWORD)
 proto(k32.GetCurrentProcess, wt.HANDLE)
 proto(k32.DuplicateHandle, wt.BOOL, wt.HANDLE, wt.HANDLE, wt.HANDLE, ctypes.POINTER(wt.HANDLE), wt.DWORD, wt.BOOL, wt.DWORD)
-proto(k32.VirtualProtectEx, wt.BOOL, wt.HANDLE, ctypes.c_void_p, ctypes.c_size_t, wt.DWORD, ctypes.POINTER(wt.DWORD))
 proto(k32.FlushInstructionCache, wt.BOOL, wt.HANDLE, ctypes.c_void_p, ctypes.c_size_t)
 proto(k32.GetTickCount64, ctypes.c_uint64)
-proto(k32.CreateToolhelp32Snapshot, wt.HANDLE, wt.DWORD, wt.DWORD)
-proto(k32.Module32FirstW, wt.BOOL, wt.HANDLE, ctypes.POINTER(moduleentryw))
-proto(k32.Module32NextW, wt.BOOL, wt.HANDLE, ctypes.POINTER(moduleentryw))
 proto(nt.NtQueryObject, ctypes.c_long, wt.HANDLE, ctypes.c_int, ctypes.c_void_p, wt.ULONG, ctypes.POINTER(wt.ULONG))
 proto(nt.ZwSetIoCompletion, ctypes.c_long, wt.HANDLE, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_long, ctypes.c_size_t)
 
@@ -58,8 +38,7 @@ proto(nt.ZwSetIoCompletion, ctypes.c_long, wt.HANDLE, ctypes.c_void_p, ctypes.c_
 class _pool:
     def __init__(self, pid, handle):
         self.pid, self.handle, self.completion = pid, handle, 0
-        self.slots, self.cells, self.caves = [], [], []
-        self.caves_scanned = False
+        self.slots, self.cells = [], []
 
 
 _lock = threading.Lock()
@@ -116,72 +95,6 @@ def _find_completion(mem):
     return 0
 
 
-def _scan_caves(mem, state):
-    if state.caves_scanned or not state.pid:
-        return
-    state.caves_scanned = True
-    snapshot = k32.CreateToolhelp32Snapshot(th32csnapmodule, state.pid)
-    if not snapshot or snapshot == invalidhandle:
-        return
-    entry = moduleentryw()
-    entry.dwSize = ctypes.sizeof(entry)
-    pattern = re.compile(rb"\x00+|\xcc+", re.DOTALL)
-    try:
-        more = k32.Module32FirstW(snapshot, ctypes.byref(entry))
-        while more and len(state.caves) < max_caves:
-            if entry.szExePath.lower().startswith("c:\\windows\\") and entry.modBaseAddr:
-                base = _ptr(entry.modBaseAddr)
-                dos = mem.readbytes(base, 0x40)
-                if len(dos) == 0x40 and dos[:2] == b"MZ":
-                    pe = struct.unpack_from("<I", dos, 0x3C)[0]
-                    headers = mem.readbytes(base + pe, 0x108) if pe <= 0x4000 else b""
-                    if len(headers) == 0x108 and headers[:4] == b"PE\x00\x00":
-                        sections = struct.unpack_from("<H", headers, 6)[0]
-                        optional = struct.unpack_from("<H", headers, 20)[0]
-                        table = mem.readbytes(base + pe + 24 + optional, sections * 40) if 0 < sections <= 32 else b""
-                        for index in range(sections):
-                            if len(state.caves) >= max_caves:
-                                break
-                            if len(table) < (index + 1) * 40:
-                                break
-                            vsize, vaddr = struct.unpack_from("<II", table, index * 40 + 8)
-                            chars = struct.unpack_from("<I", table, index * 40 + 36)[0]
-                            if not (chars & 0x20000000) or (chars & 0x02000000) or not (min_cave <= vsize <= 0x10000000):
-                                continue
-                            start = base + vaddr
-                            for offset in range(0, vsize, scan_chunk):
-                                if len(state.caves) >= max_caves:
-                                    break
-                                chunk = mem.readbytes(start + offset, min(scan_chunk, vsize - offset))
-                                if len(chunk) < min_cave:
-                                    break
-                                for match in pattern.finditer(chunk):
-                                    run = match.end() - match.start()
-                                    if run >= min_cave:
-                                        state.caves.append([start + offset + match.start(), run])
-            more = k32.Module32NextW(snapshot, ctypes.byref(entry))
-    finally:
-        k32.CloseHandle(snapshot)
-
-
-def _take_cave(state, size):
-    for cave in state.caves:
-        if cave[1] < size:
-            continue
-        address = cave[0]
-        cave[0] += size
-        cave[1] -= size
-        if cave[1] < min_cave:
-            state.caves.remove(cave)
-        return address, size
-    return 0, 0
-
-
-def _carve_slot(mem, state, size):
-    _scan_caves(mem, state)
-    return _take_cave(state, size)
-
-
 def _alloc_cell(mem, state):
     if state.cells:
         return state.cells.pop()
@@ -213,36 +126,39 @@ def buildstub(target, mode="click", args=0, done=0):
 
 def _dispatch(mem, state, code):
     total = code_offset + len(code)
-    padded = (total + 63) & ~63
+    if total > slot_bytes:
+        return 0, "the native call stub is too large"
     now = k32.GetTickCount64()
-    slot = next((item for item in state.slots if not item["busy"] and item["room"] >= padded and now - item["freed_at"] >= quarantine_ms), None)
+    slot = next((item for item in state.slots if not item["busy"] and now - item["freed_at"] >= quarantine_ms), None)
     if slot is None:
         if len(state.slots) >= max_slots:
             idle = [item for item in state.slots if not item["busy"]]
             if not idle:
                 return 0, "all native call slots are busy"
-            state.slots.remove(min(idle, key=lambda item: item["freed_at"]))
-        carved, room = _carve_slot(mem, state, padded)
-        if not carved:
-            return 0, "no native call stub cave is available"
-        slot = {"address": carved, "room": room, "busy": False, "freed_at": 0}
+            evicted = min(idle, key=lambda item: item["freed_at"])
+            state.slots.remove(evicted)
+            mem.free(evicted["address"])
+        block = _ptr(mem.alloc(slot_bytes, page_readwrite))
+        if not block:
+            return 0, "could not allocate the native call stub"
+        slot = {"address": block, "busy": False, "freed_at": 0}
         state.slots.append(slot)
     base = slot["address"]
     code_address = base + code_offset
     record = bytearray(total)
     struct.pack_into("<Q", record, callback_offset, code_address)
     record[code_offset:] = code
-    old = wt.DWORD()
-    if not k32.VirtualProtectEx(mem.handle, ctypes.c_void_p(base), padded, page_execute_readwrite, ctypes.byref(old)):
+    if not mem.setprotect(base, slot_bytes, page_readwrite):
         return 0, "could not prepare the native call stub"
     try:
         stored = mem.writebytes(base, bytes(record))
     finally:
-        ignored = wt.DWORD()
-        k32.VirtualProtectEx(mem.handle, ctypes.c_void_p(base), padded, page_execute_read, ctypes.byref(ignored))
+        protected = mem.setprotect(base, slot_bytes, page_execute_read)
     if not stored:
         return 0, "could not write the native call stub"
-    k32.FlushInstructionCache(mem.handle, ctypes.c_void_p(code_address), ctypes.c_size_t(len(code)))
+    if not protected:
+        return 0, "could not protect the native call stub"
+    k32.FlushInstructionCache(mem.handle, ctypes.c_void_p(base), ctypes.c_size_t(slot_bytes))
     if not state.completion:
         state.completion = _find_completion(mem)
     if not state.completion:

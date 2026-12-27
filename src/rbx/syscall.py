@@ -10,6 +10,7 @@ pageexecuteread = 0x20
 
 _DEFAULT_READ_SSN = 63
 _DEFAULT_WRITE_SSN = 58
+_DEFAULT_PROTECT_SSN = 80
 
 kernel32.VirtualAlloc.restype = ctypes.c_void_p
 kernel32.VirtualAlloc.argtypes = [ctypes.c_void_p, ctypes.c_size_t, wt.DWORD, wt.DWORD]
@@ -33,6 +34,15 @@ readsignature = ctypes.CFUNCTYPE(
     ctypes.c_void_p,
 )
 
+protectsignature = ctypes.CFUNCTYPE(
+    ctypes.c_int32,
+    wt.HANDLE,
+    ctypes.POINTER(ctypes.c_void_p),
+    ctypes.POINTER(ctypes.c_size_t),
+    wt.DWORD,
+    ctypes.POINTER(wt.DWORD),
+)
+
 
 def _resolve_ssn(func_name, fallback):
     ntdll = kernel32.GetModuleHandleW("ntdll.dll")
@@ -49,6 +59,7 @@ def _resolve_ssn(func_name, fallback):
 
 sysreadid = _resolve_ssn(b"NtReadVirtualMemory", _DEFAULT_READ_SSN)
 syswriteid = _resolve_ssn(b"NtWriteVirtualMemory", _DEFAULT_WRITE_SSN)
+sysprotectid = _resolve_ssn(b"NtProtectVirtualMemory", _DEFAULT_PROTECT_SSN)
 
 
 def buildstub(idnumber):
@@ -65,6 +76,7 @@ class syscaller:
         self.block = 0
         self.readfunction = None
         self.writefunction = None
+        self.protectfunction = None
         self.ready = False
         self.error = ""
         self.setup()
@@ -78,14 +90,17 @@ class syscaller:
             return
         readstub = buildstub(sysreadid)
         writestub = buildstub(syswriteid)
+        protectstub = buildstub(sysprotectid)
         ctypes.memmove(self.block, readstub, len(readstub))
         ctypes.memmove(self.block + 32, writestub, len(writestub))
+        ctypes.memmove(self.block + 64, protectstub, len(protectstub))
         old = wt.DWORD(0)
         if not kernel32.VirtualProtect(self.block, 4096, pageexecuteread, ctypes.byref(old)):
             self.error = "failed to protect the syscall trampoline"
             return
         self.readfunction = readsignature(self.block)
         self.writefunction = readsignature(self.block + 32)
+        self.protectfunction = protectsignature(self.block + 64)
         self.ready = True
 
     def readprocessmemory(self, handle, base, buffer, size, received):
@@ -98,6 +113,21 @@ class syscaller:
             return -1
         return self.writefunction(handle, base, buffer, size, written)
 
+    def protectprocessmemory(self, handle, address, size, protection):
+        if not self.ready:
+            return -1, 0
+        base = ctypes.c_void_p(address)
+        region = ctypes.c_size_t(size)
+        old = wt.DWORD(0)
+        status = self.protectfunction(
+            handle,
+            ctypes.byref(base),
+            ctypes.byref(region),
+            protection,
+            ctypes.byref(old),
+        )
+        return status, old.value
+
 
 shared = syscaller()
 
@@ -108,3 +138,7 @@ def readprocessmemory(handle, base, buffer, size, received):
 
 def writeprocessmemory(handle, base, buffer, size, written):
     return shared.writeprocessmemory(handle, base, buffer, size, written)
+
+
+def protectprocessmemory(handle, address, size, protection):
+    return shared.protectprocessmemory(handle, address, size, protection)

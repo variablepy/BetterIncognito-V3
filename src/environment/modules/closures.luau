@@ -28,8 +28,11 @@ local stringsub = string.sub
 local stringformat = string.format
 local stringfind = string.find
 local tostringfn = tostring
+local tonumberfn = tonumber
+local mathfloor = math.floor
 local runningfn = coroutine.running
 local nativeinfo = debug.info
+bi.nativeinfo = nativeinfo
 
 local function pack(...)
 	return { n = selectfn("#", ...), ... }
@@ -64,46 +67,198 @@ local function chunkid(chunkname)
 end
 
 local function displayname(chunkname, source)
-	local display = chunkname
-	if display == nil then
-		display = source or ""
-	end
-	return chunkid(display)
+	return chunkid(chunkname or source or "")
 end
 
-local function remapinfo(fn, options, ...)
-	if typefn(fn) == "number" then
-		return nativeinfo(fn + 1, options, ...)
-	end
-	if typefn(fn) == "thread" and typefn(options) == "number" then
-		if fn == runningfn() then
-			return nativeinfo(fn, options + 1, ...)
+local function chunkresolve(level, base, target)
+	local start = base or 3
+	local seen = target == nil and start == 3 and 1 or 0
+	local n = start
+	local skipc = false
+	local steps = 0
+	while steps < 10000 do
+		steps += 1
+		local fn
+		local line
+		if target ~= nil then
+			fn = nativeinfo(target, n, "f")
+			if fn == nil then
+				break
+			end
+			line = nativeinfo(target, n, "l")
+		else
+			fn = nativeinfo(n, "f")
+			if fn == nil then
+				break
+			end
+			line = nativeinfo(n, "l")
 		end
-		return nativeinfo(fn, options, ...)
+		local isc = line == -1
+		local record = records[fn]
+		if record ~= nil and fn == record.chunk then
+			if seen == level then
+				local outn = n
+				if target == nil then
+					outn = n - 1
+				end
+				return {
+					native = outn,
+					fn = record.wrapper,
+					nativefn = fn,
+					record = record,
+					thread = target,
+				}
+			end
+			seen += 1
+			skipc = true
+			n += 1
+		else
+			local hide = false
+			if record ~= nil and fn == record.wrapper then
+				hide = true
+				skipc = false
+			elseif skipc and isc then
+				hide = true
+				skipc = false
+			elseif skipc then
+				skipc = false
+			end
+			if not hide then
+				if seen == level then
+					local outn = n
+					if target == nil then
+						outn = n - 1
+					end
+					return {
+						native = outn,
+						fn = fn,
+						nativefn = fn,
+						record = nil,
+						thread = target,
+					}
+				end
+				seen += 1
+			end
+			n += 1
+		end
 	end
-	local record = typefn(fn) == "function" and records[fn] or nil
-	if record == nil or typefn(options) ~= "string" then
-		return nativeinfo(fn, options, ...)
+	return nil
+end
+
+local function chunkrecord(fn)
+	if typefn(fn) == "function" then
+		return records[fn]
 	end
+	return nil
+end
+
+bi.chunkresolve = chunkresolve
+bi.chunkrecord = chunkrecord
+
+local function infooptions(options, position)
+	if typefn(options) ~= "string" then
+		if typefn(options) == "number" then
+			options = tostringfn(options)
+		else
+			errorfn("invalid argument #" .. tostringfn(position) .. " to 'debug.info' (string expected)", 2)
+		end
+	end
+	local seen = {}
+	for index = 1, #options do
+		local option = stringsub(options, index, index)
+		if not stringfind("slnaf", option, 1, true) then
+			errorfn("invalid option", 2)
+		end
+		if seen[option] then
+			errorfn("duplicate option", 2)
+		end
+		seen[option] = true
+	end
+	return options
+end
+
+local function packinfo(options, short, line, name, nparams, isvararg, fn)
 	local values = {}
 	local count = 0
 	for index = 1, #options do
 		local option = stringsub(options, index, index)
 		if option == "s" then
 			count += 1
-			values[count] = record.source
+			values[count] = short or "[C]"
+		elseif option == "l" then
+			count += 1
+			values[count] = line or 0
+		elseif option == "n" then
+			count += 1
+			values[count] = name or ""
+		elseif option == "a" then
+			count += 1
+			values[count] = nparams or 0
+			count += 1
+			values[count] = isvararg and true or false
 		elseif option == "f" then
 			count += 1
 			values[count] = fn
-		else
-			local result = pack(nativeinfo(record.chunk, option, ...))
-			for position = 1, result.n do
-				count += 1
-				values[count] = result[position]
-			end
 		end
 	end
 	return unpackfn(values, 1, count)
+end
+
+local function remapinfo(fn, options, ...)
+	local kind = typefn(fn)
+	if kind == "function" then
+		options = infooptions(options, 2)
+		local record = records[fn]
+		local actual = record ~= nil and record.chunk or fn
+		local short, line, name, nparams, isvararg = nativeinfo(actual, "slnaf")
+		if record ~= nil then
+			short = record.source
+		end
+		return packinfo(options, short, line, name, nparams, isvararg, fn)
+	end
+	local target_thread = nil
+	local level_value = fn
+	local option_position = 2
+	if kind == "thread" then
+		target_thread = fn
+		level_value = options
+		options = selectfn(1, ...)
+		option_position = 3
+	end
+	local numeric = tonumberfn(level_value)
+	if numeric == nil then
+		errorfn("function, ProtoProxy or level expected", 2)
+	end
+	local level = numeric >= 0 and mathfloor(numeric) or -mathfloor(-numeric)
+	if level < 0 then
+		errorfn("level can't be negative", 2)
+	end
+	options = infooptions(options, option_position)
+	local running = runningfn()
+	local same = target_thread == nil or target_thread == running
+	if same then
+		if level == 0 then
+			return packinfo(options, "[C]", -1, "info", 0, true, remapinfo)
+		end
+		local resolved = chunkresolve(level, 3, nil)
+		if resolved == nil then
+			return
+		end
+		local short, line, name, nparams, isvararg = nativeinfo(resolved.native, "slnaf")
+		if resolved.record ~= nil then
+			short = resolved.record.source
+		end
+		return packinfo(options, short, line, name, nparams, isvararg, resolved.fn)
+	end
+	local resolved = chunkresolve(level, 0, target_thread)
+	if resolved == nil then
+		return
+	end
+	local short, line, name, nparams, isvararg = nativeinfo(target_thread, resolved.native, "slnaf")
+	if resolved.record ~= nil then
+		short = resolved.record.source
+	end
+	return packinfo(options, short, line, name, nparams, isvararg, resolved.fn)
 end
 
 local debugtable = {}
@@ -259,7 +414,7 @@ local function wrapchunk(chunk, chunkname, source)
 		return unpackfn(returned, 2, returned.n)
 	end
 	pcallfn(setfenvfn, wrapper, bi.realenv)
-	local record = { chunk = chunk, source = display }
+	local record = { chunk = chunk, wrapper = wrapper, source = display, raw = chunkname or source or "" }
 	records[wrapper] = record
 	records[chunk] = record
 	return wrapper
@@ -372,6 +527,13 @@ bi.addfunc("loadstring", function(source, chunkname)
 	if code == 200 then
 		local ok, chunk = pcall(bi.rawrequire, bi.unwrap(piece))
 		if ok and typefn(chunk) == "function" then
+			local patch = bi.patchchunk
+			if patch ~= nil then
+				local patched, problem = pcallfn(patch, chunk, chunkname or source)
+				if not patched then
+					return nil, tostringfn(problem)
+				end
+			end
 			return wrapchunk(chunk, chunkname, source)
 		end
 		return nil, tostring(chunk)
@@ -383,13 +545,13 @@ wrapper = rawget(bi.store, "loadstring")
 
 local function iscclosure(fn)
 	assert(type(fn) == "function", "expected function")
-	local ok, firstline = pcall(debug.info, fn, "l")
+	local ok, firstline = pcallfn(nativeinfo, fn, "l")
 	return ok and firstline == -1
 end
 
 local function islclosure(fn)
 	assert(type(fn) == "function", "expected function")
-	local ok, firstline = pcall(debug.info, fn, "l")
+	local ok, firstline = pcallfn(nativeinfo, fn, "l")
 	return ok and firstline ~= -1
 end
 

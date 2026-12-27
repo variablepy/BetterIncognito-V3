@@ -198,7 +198,7 @@ class _BufferMissing(Exception):
 
 
 def _write_barrier(mem, offs, global_state, table_addr, marked_off, gcstate=1):
-    if gcstate == 3 or gcstate == 4:
+    if gcstate == 3:
         return True
     raw = mem.readbytes(table_addr + marked_off, 1)
     if len(raw) < 1 or not (raw[0] & 0x04):
@@ -516,25 +516,25 @@ def _collect_gc_pages(mem, global_state, offs, currentwhite, include_tables, cap
     return count
 
 
-def _pause_gc(mem, global_state, offs):
+def _pause_gc(mem, global_state, offs, context="getgc"):
     threshold_off = offs.get("GlobalState.GcThreshold", 0x0)
     disabled_off = offs.get("GlobalState.GcDisabled", 0x10)
     white_off = offs.get("GlobalState.CurrentWhite", 0x12)
     header_len = max(threshold_off + 8, white_off + 1)
     raw = mem.readbytes(global_state, header_len)
     if len(raw) < header_len:
-        raise ValueError("getgc: the GC state is unreadable")
+        raise ValueError(context + ": the GC state is unreadable")
     saved_threshold = struct.unpack_from("<Q", raw, threshold_off)[0]
     saved_disabled = raw[disabled_off]
     if not mem.writebytes(global_state + disabled_off, b"\x01"):
-        raise ValueError("getgc: the GC could not be paused")
+        raise ValueError(context + ": the GC could not be paused")
     if not mem.writebytes(global_state + threshold_off, b"\xff" * 8):
         mem.writebytes(global_state + disabled_off, bytes([saved_disabled]))
-        raise ValueError("getgc: the GC could not be paused")
+        raise ValueError(context + ": the GC could not be paused")
     return saved_threshold, saved_disabled
 
 
-def _restore_gc(mem, global_state, offs, saved_threshold, saved_disabled):
+def _restore_gc(mem, global_state, offs, saved_threshold, saved_disabled, context="getgc"):
     threshold_off = offs.get("GlobalState.GcThreshold", 0x0)
     total_off = offs.get("GlobalState.TotalBytes", 0x8)
     disabled_off = offs.get("GlobalState.GcDisabled", 0x10)
@@ -546,9 +546,9 @@ def _restore_gc(mem, global_state, offs, saved_threshold, saved_disabled):
     threshold = saved_threshold if saved_threshold > headroom else headroom
     error = ""
     if not mem.writebytes(global_state + threshold_off, struct.pack("<Q", threshold)):
-        error = "getgc: the GC threshold could not be restored"
+        error = context + ": the GC threshold could not be restored"
     if not mem.writebytes(global_state + disabled_off, bytes([saved_disabled])):
-        error = error or "getgc: the GC state could not be restored"
+        error = error or (context + ": the GC state could not be restored")
     return error
 
 
@@ -753,3 +753,1137 @@ def write_object_value(mem, ov_addr, value_off, inst_ptr, ctrl_ptr):
     if not mem.writeint(ctrl_ptr + 0xC, weaks + 1):
         return False
     return mem.writebytes(ov_addr + value_off, struct.pack("<QQ", inst_ptr, ctrl_ptr))
+
+
+LUA_TBOOLEAN = 1
+LUA_TNUMBER = 3
+LUA_TSTRING = 5
+LUA_TTABLE = 6
+LUA_TFUNCTION = 7
+LUA_TTHREAD = 9
+LUA_TOBJECT = 12
+LUA_TDEADKEY = 13
+LUA_TPROTO = 14
+LUA_TUPVAL = 15
+
+
+def _tvalue_parts(raw):
+    if len(raw) < 16:
+        return 0, -1
+    payload = struct.unpack_from("<Q", raw, 0)[0]
+    tag = struct.unpack_from("<i", raw, 12)[0]
+    return payload, tag
+
+
+def _constant_value(raw):
+    if len(raw) < 16:
+        return b"\x00" * 16
+    _payload, tag = _tvalue_parts(raw)
+    if tag == LUA_TTABLE or tag == LUA_TFUNCTION or tag >= LUA_TDEADKEY:
+        return b"\x00" * 16
+    return raw
+
+
+def _debug_vms(mem, root, offs):
+    result = []
+    seen = set()
+    for core in (True, False):
+        try:
+            info = vm_state(mem, root, offs, core=core)
+        except Exception:
+            info = None
+        if info is None:
+            continue
+        key = info.get("global")
+        if not key or key in seen:
+            continue
+        seen.add(key)
+        result.append(info)
+    return result
+
+
+def _scan_markers(mem, info, offs, wanted, found, capacities):
+    global_state = info["global"]
+    list_next_off = offs.get("LuaPage.ListNext", 0x8)
+    page_size_off = offs.get("LuaPage.PageSize", 0x20)
+    block_size_off = offs.get("LuaPage.BlockSize", 0x24)
+    free_next_off = offs.get("LuaPage.FreeNext", 0x30)
+    busy_off = offs.get("LuaPage.BusyBlocks", 0x34)
+    flags_off = offs.get("LuaPage.Flags", 0x38)
+    data_off = offs.get("LuaPage.Data", 0x40)
+    size_off = offs.get("LuaTable.SizeArray", 0x8)
+    array_off = offs.get("LuaTable.Array", 0x28)
+    marked_off = offs.get("LuaObject.Marked", 0x2)
+    table_size = offs.get("LuaTable.Size", 0x30)
+    class_count = offs.get("GlobalState.GcSizeClasses", 40)
+    other = (info.get("currentwhite", 0) ^ 3) & 3
+    seen = set()
+    max_pages = 16384
+    header_len = data_off + 8
+
+    def remaining():
+        return len(found) < len(wanted)
+
+    def scan_page(page):
+        if not _valid_ptr(page) or page in seen or len(seen) >= max_pages or not remaining():
+            return
+        seen.add(page)
+        header = mem.readbytes(page, header_len)
+        if len(header) < header_len:
+            return
+        page_size = struct.unpack_from("<i", header, page_size_off)[0]
+        block_size = struct.unpack_from("<i", header, block_size_off)[0]
+        free_next = struct.unpack_from("<i", header, free_next_off)[0]
+        busy_blocks = struct.unpack_from("<i", header, busy_off)[0]
+        flags = struct.unpack_from("<i", header, flags_off)[0]
+        if block_size != table_size or busy_blocks <= 0:
+            return
+        if page_size < 0x100 or page_size > 0x1000000 or table_size > page_size - data_off:
+            return
+        blocks = (page_size - data_off) // block_size
+        if blocks <= 0:
+            return
+        if free_next < -block_size or free_next > (blocks - 1) * block_size:
+            return
+        start = free_next + block_size
+        if start < 0:
+            start = 0
+        finish = blocks * block_size
+        if start >= finish or finish > 0x1000000:
+            return
+        if flags == 1:
+            data = struct.unpack_from("<Q", header, data_off)[0]
+        else:
+            data = page + data_off
+        if not _valid_ptr(data):
+            return
+        region = mem.readbytes(data, finish)
+        region_len = len(region)
+        if region_len <= start + 3:
+            return
+        for offset in range(start, finish, block_size):
+            if not remaining():
+                break
+            if offset + table_size > region_len:
+                break
+            if region[offset] != LUA_TTABLE:
+                continue
+            if (region[offset + marked_off] & 0x0B) == other:
+                continue
+            size = struct.unpack_from("<i", region, offset + size_off)[0]
+            if size not in capacities:
+                continue
+            array = struct.unpack_from("<Q", region, offset + array_off)[0]
+            if not _valid_ptr(array):
+                continue
+            head = mem.readbytes(array, 16)
+            if len(head) < 16:
+                continue
+            marker = wanted.get(head[:8])
+            if marker is None or marker in found:
+                continue
+            if struct.unpack_from("<i", head, 12)[0] != LUA_TNUMBER:
+                continue
+            found[marker] = {
+                "table": data + offset,
+                "array": array,
+                "size": size,
+                "vm": info,
+            }
+
+    free_cursors = []
+    for free_off in (
+        offs.get("GlobalState.FreeGcPages", 0x78),
+        offs.get("GlobalState.FreeGcPagesCage", 0x4C8),
+    ):
+        if not free_off or class_count <= 0:
+            continue
+        heads = mem.readbytes(global_state + free_off, class_count * 8)
+        for index in range(len(heads) // 8):
+            candidate = struct.unpack_from("<Q", heads, index * 8)[0]
+            if _valid_ptr(candidate):
+                free_cursors.append(candidate)
+    page_next_off = offs.get("LuaPage.Next", 0x18)
+    for _ in range(4):
+        if not remaining():
+            break
+        following = []
+        for page in free_cursors:
+            if not remaining() or len(seen) >= max_pages:
+                break
+            nxt = mem.readptr(page + page_next_off) if _valid_ptr(page) else 0
+            scan_page(page)
+            if _valid_ptr(nxt) and nxt not in seen:
+                following.append(nxt)
+        if not remaining() or len(seen) >= max_pages:
+            break
+        free_cursors = following
+    for root_off in (
+        offs.get("GlobalState.AllGcPages", 0x1B8),
+        offs.get("GlobalState.AllGcPagesCage", 0x4B0),
+    ):
+        if not root_off or not remaining() or len(seen) >= max_pages:
+            continue
+        page = mem.readptr(global_state + root_off)
+        traversed = set()
+        while _valid_ptr(page) and page not in traversed and len(seen) < max_pages and remaining():
+            traversed.add(page)
+            nxt = mem.readptr(page + list_next_off)
+            scan_page(page)
+            page = nxt
+
+
+class _DebugGc:
+    def __init__(self, mem, global_state, offs):
+        self.mem = mem
+        self.global_state = global_state
+        self.offs = offs
+        self.threshold_off = offs.get("GlobalState.GcThreshold", 0x0)
+        self.disabled_off = offs.get("GlobalState.GcDisabled", 0x10)
+        self.state_off = offs.get("GlobalState.GcState", 0x11)
+        self.white_off = offs.get("GlobalState.CurrentWhite", 0x12)
+        self.gcstate = 0
+        self.currentwhite = 0
+        self.saved_threshold = 0
+        self.saved_disabled = 0
+        self.paused = False
+
+    def pause(self):
+        self.saved_threshold, self.saved_disabled = _pause_gc(
+            self.mem, self.global_state, self.offs, "debug"
+        )
+        self.paused = True
+        try:
+            deadline = time.monotonic() + 2.0
+            while True:
+                raw = self.mem.readbytes(self.global_state + self.state_off, 1)
+                if len(raw) < 1:
+                    raise ValueError("debug: the GC state is unreadable")
+                if raw[0] != 3:
+                    break
+                if time.monotonic() >= deadline:
+                    raise ValueError("debug: the GC is busy")
+                time.sleep(0.001)
+            if not self.mem.writebytes(self.global_state + self.disabled_off, b"\x01"):
+                raise ValueError("debug: the GC could not be paused")
+            if not self.mem.writebytes(self.global_state + self.threshold_off, b"\xff" * 8):
+                raise ValueError("debug: the GC could not be paused")
+            raw = self.mem.readbytes(self.global_state + self.state_off, 2)
+            if len(raw) < 2:
+                raise ValueError("debug: the GC state is unreadable")
+            self.gcstate = raw[0]
+            self.currentwhite = raw[1]
+        except BaseException:
+            self.restore()
+            raise
+
+    def restore(self):
+        if not self.paused:
+            return ""
+        self.paused = False
+        return _restore_gc(
+            self.mem,
+            self.global_state,
+            self.offs,
+            self.saved_threshold,
+            self.saved_disabled,
+            "debug",
+        )
+
+
+def _debug_markers(body, count):
+    token = body.get("token", "")
+    if not isinstance(token, str):
+        raise ValueError("debug: invalid channel token")
+    compact = token.replace("-", "")
+    if len(compact) != 32:
+        raise ValueError("debug: invalid channel token")
+    markers = []
+    try:
+        for index in range(count):
+            markers.append(int(compact[index * 8:(index + 1) * 8], 16))
+    except ValueError:
+        raise ValueError("debug: invalid channel token") from None
+    if len(set(markers)) != count:
+        raise ValueError("debug: invalid channel token")
+    capacities = body.get("capacities")
+    if not isinstance(capacities, list) or len(capacities) != count:
+        raise ValueError("debug: invalid channel capacities")
+    caps = []
+    for value in capacities:
+        if isinstance(value, bool):
+            raise ValueError("debug: invalid channel capacities")
+        if isinstance(value, float) and value.is_integer():
+            value = int(value)
+        if not isinstance(value, int) or value < 1 or value > 0x100000:
+            raise ValueError("debug: invalid channel capacities")
+        caps.append(value)
+    return markers, caps
+
+
+def _debug_run(mem, root, offs, body, count, callback):
+    if not isinstance(body, dict):
+        raise ValueError("debug: invalid request")
+    markers, caps = _debug_markers(body, count)
+    vms = _debug_vms(mem, root, offs)
+    if not vms:
+        raise ValueError("debug: the Lua state is unavailable")
+    guards = []
+    failure = None
+    try:
+        for info in vms:
+            guard = _DebugGc(mem, info["global"], offs)
+            guard.pause()
+            info["currentwhite"] = guard.currentwhite
+            guards.append(guard)
+        wanted = {}
+        for marker in markers:
+            wanted[struct.pack("<d", float(marker))] = marker
+        found = {}
+        capacity_set = set(caps)
+        for info in vms:
+            if len(found) == len(markers):
+                break
+            _scan_markers(mem, info, offs, wanted, found, capacity_set)
+        if len(found) != len(markers):
+            raise ValueError("debug: the channel was not found")
+        channels = [found[marker] for marker in markers]
+        vm = channels[0]["vm"]
+        for channel in channels[1:]:
+            if channel["vm"]["global"] != vm["global"]:
+                raise ValueError("debug: the channels are in different Lua states")
+        guard = next(
+            guard
+            for guard, info in zip(guards, vms)
+            if info["global"] == vm["global"]
+        )
+        result = callback(channels, vm, guard)
+    except BaseException as problem:
+        failure = problem
+        raise
+    finally:
+        problem = ""
+        for guard in reversed(guards):
+            text = guard.restore()
+            if text and not problem:
+                problem = text
+        if problem and failure is None:
+            raise ValueError(problem)
+    return result
+
+
+def _channel_read(mem, channel, slot=2):
+    raw = mem.readbytes(channel["array"] + (slot - 1) * 16, 16)
+    if len(raw) < 16:
+        raise ValueError("debug: the channel value could not be read")
+    return raw
+
+
+def _channel_write(mem, offs, guard, channel, raw, slot=2):
+    address = channel["array"] + (slot - 1) * 16
+    if not mem.writebytes(address, raw):
+        raise ValueError("debug: the channel value could not be written")
+    marked_off = offs.get("LuaObject.Marked", 0x2)
+    if not _write_barrier(
+        mem, offs, guard.global_state, channel["table"], marked_off, guard.gcstate
+    ):
+        raise ValueError("debug: the channel barrier failed")
+
+
+def _gray_container(mem, offs, guard, addr):
+    if not _valid_ptr(addr):
+        return True
+    head = mem.readbytes(addr, 3)
+    if len(head) < 3:
+        return False
+    tt = head[0]
+    if tt == LUA_TTABLE:
+        gclist_off = offs.get("LuaTable.GcList", 0x18)
+    elif tt in (LUA_TFUNCTION, 11, 12):
+        gclist_off = offs.get("Closure.GcList", 0x08)
+    elif tt == LUA_TTHREAD:
+        gclist_off = offs.get("LuaState.GcList", 0x60)
+    elif tt == LUA_TPROTO:
+        gclist_off = offs.get("Proto.GcList", 0x38)
+    else:
+        return True
+    marked = head[2]
+    if not (marked & 0x04):
+        return True
+    gray_off = offs.get("GlobalState.GrayAgain", 0x28)
+    old = mem.readptr(guard.global_state + gray_off)
+    if not mem.writeptr(addr + gclist_off, old):
+        return False
+    if not mem.writeptr(guard.global_state + gray_off, addr):
+        return False
+    return mem.writeuint8(addr + 2, marked & 0xFB)
+
+
+def _barrier_upvalue(mem, offs, guard, closure_addr, container):
+    if container == 0:
+        return True
+    if container > 0:
+        head = mem.readbytes(container + 2, 1)
+        if len(head) < 1:
+            return False
+        if not (head[0] & 0x03):
+            newmark = (head[0] & 0xF8) | (guard.currentwhite & 0x03)
+            if not mem.writeuint8(container + 2, newmark):
+                return False
+    return _gray_container(mem, offs, guard, closure_addr)
+
+
+def _closure_fields(mem, offs, closure_addr):
+    is_c = mem.readbytes(closure_addr + offs.get("Closure.IsC", 0x05), 1)
+    count = mem.readbytes(closure_addr + offs.get("Closure.NuPvalues", 0x06), 1)
+    if len(is_c) < 1 or len(count) < 1:
+        raise ValueError("debug: the closure could not be read")
+    return is_c[0] != 0, count[0]
+
+
+def _closure_proto(mem, offs, closure_addr):
+    is_c, _count = _closure_fields(mem, offs, closure_addr)
+    if is_c:
+        raise ValueError("debug: C closures carry no prototype")
+    proto = mem.readptr(closure_addr + offs.get("Closure.Proto", 0x18))
+    if not _valid_ptr(proto):
+        raise ValueError("debug: the closure has no prototype")
+    return proto
+
+
+def _proto_constants(mem, offs, proto):
+    base = mem.readptr(proto + offs.get("Proto.Constants", 0x48))
+    raw = mem.readbytes(proto + offs.get("Proto.SizeK", 0xA4), 4)
+    if len(raw) < 4:
+        raise ValueError("debug: the prototype constants could not be read")
+    count = struct.unpack("<i", raw)[0]
+    if count < 0 or count > 0x100000 or (count > 0 and not _valid_ptr(base)):
+        raise ValueError("debug: the prototype constants could not be read")
+    return base, count
+
+
+def _proto_children(mem, offs, proto):
+    raw = mem.readbytes(proto + offs.get("Proto.SizeChildren", 0xB4), 4)
+    if len(raw) < 4:
+        raise ValueError("debug.getproto: the nested prototypes could not be read")
+    count = struct.unpack("<i", raw)[0]
+    if count < 0 or count > 0x10000:
+        raise ValueError("debug.getproto: the nested prototypes could not be read")
+    children = mem.readptr(proto + offs.get("Proto.Children", 0x18))
+    if count > 0 and not _valid_ptr(children):
+        raise ValueError("debug.getproto: the nested prototypes could not be read")
+    return children, count
+
+
+_MASK64 = 0xFFFFFFFFFFFFFFFF
+_PROTO_META_SLOTS = 9
+
+
+def _number_tvalue(value):
+    return struct.pack("<d", float(value)) + b"\x00" * 4 + struct.pack("<i", LUA_TNUMBER)
+
+
+def _string_tvalue(pointer):
+    if not pointer:
+        return b"\x00" * 16
+    return struct.pack("<Q", pointer) + b"\x00" * 4 + struct.pack("<i", LUA_TSTRING)
+
+
+def _decode_pointer(mem, addr, offset, scheme):
+    stored = mem.readptr(addr + offset)
+    field = addr + offset
+    if scheme == "sub":
+        value = (stored - field) & _MASK64
+    elif scheme == "rsub":
+        value = (field - stored) & _MASK64
+    elif scheme == "xor":
+        value = (stored ^ field) & _MASK64
+    else:
+        value = (stored + field) & _MASK64
+    return value if _valid_ptr(value) else 0
+
+
+def _string_pointer(mem, offs, pointer):
+    if not _valid_ptr(pointer):
+        return 0
+    data_off = offs.get("TString.Data", 0x18)
+    head = mem.readbytes(pointer, data_off)
+    if len(head) < data_off or head[0] != LUA_TSTRING:
+        return 0
+    length = struct.unpack_from("<I", head, offs.get("TString.Length", 0x14))[0]
+    if length > 0x100000:
+        return 0
+    return pointer
+
+
+def _proto_codehash(mem, offs, proto, sizecode):
+    value = 2166136261
+    if sizecode > 0:
+        if sizecode > 0x100000:
+            raise ValueError("debug: invalid prototype code size")
+        code = mem.readptr(proto + offs.get("Proto.Code", 0x50))
+        if not _valid_ptr(code):
+            raise ValueError("debug: the prototype code could not be read")
+        blob = mem.readbytes(code, sizecode * 4)
+        if len(blob) < sizecode * 4:
+            raise ValueError("debug: the prototype code could not be read")
+        for byte in blob:
+            value ^= byte
+            value = (value * 16777619) & 0xFFFFFFFF
+    return value if value <= 0x7FFFFFFF else value - 0x100000000
+
+
+def _proto_meta(mem, offs, proto):
+    if not _valid_ptr(proto):
+        raise ValueError("debug: prototype is no longer available")
+    header_end = offs.get("Proto.SizeChildren", 0xB4) + 4
+    if header_end < 0xB8:
+        header_end = 0xB8
+    header = mem.readbytes(proto, header_end)
+    if len(header) < header_end or header[0] != LUA_TPROTO:
+        raise ValueError("debug: prototype is no longer available")
+    linedefined = struct.unpack_from("<i", header, offs.get("Proto.LineDefined", 0xA0))[0]
+    sizecode = struct.unpack_from("<i", header, offs.get("Proto.SizeCode", 0xB0))[0]
+    childcount = struct.unpack_from("<i", header, offs.get("Proto.SizeChildren", 0xB4))[0]
+    if sizecode < 0 or childcount < 0 or childcount > 0x10000:
+        raise ValueError("debug: the prototype could not be read")
+    debugname = _decode_pointer(mem, proto, offs.get("Proto.DebugName", 0x40), "add")
+    source = _decode_pointer(mem, proto, offs.get("Proto.Source", 0x68), "xor")
+    return {
+        "addr": proto,
+        "name_ptr": _string_pointer(mem, offs, debugname),
+        "source_ptr": _string_pointer(mem, offs, source),
+        "linedefined": linedefined,
+        "numparams": header[offs.get("Proto.NumParams", 0x7)],
+        "is_vararg": header[offs.get("Proto.IsVararg", 0x3)],
+        "nups": header[offs.get("Proto.Nups", 0x5)],
+        "codehash": _proto_codehash(mem, offs, proto, sizecode),
+        "childcount": childcount,
+    }
+
+
+def _meta_tvalues(meta):
+    return (
+        _number_tvalue(meta["addr"])
+        + _string_tvalue(meta["name_ptr"])
+        + _string_tvalue(meta["source_ptr"])
+        + _number_tvalue(meta["linedefined"])
+        + _number_tvalue(meta["numparams"])
+        + _number_tvalue(meta["is_vararg"])
+        + _number_tvalue(meta["nups"])
+        + _number_tvalue(meta["codehash"])
+        + _number_tvalue(meta["childcount"])
+    )
+
+
+def _write_meta_channel(mem, offs, guard, channel, metas):
+    needed = 1 + len(metas) * _PROTO_META_SLOTS
+    size_raw = mem.readbytes(channel["table"] + offs.get("LuaTable.SizeArray", 0x8), 4)
+    if len(size_raw) < 4:
+        raise ValueError("debug: the metadata buffer could not be read")
+    capacity = struct.unpack("<i", size_raw)[0]
+    array = channel["array"]
+    if not _valid_ptr(array) or capacity < needed or capacity <= 1:
+        raise ValueError("debug: the metadata buffer could not be read")
+    if not metas:
+        return
+    data = b"".join(_meta_tvalues(meta) for meta in metas)
+    if not mem.writebytes(array + 16, data):
+        raise ValueError("debug: the metadata could not be copied")
+    marked_off = offs.get("LuaObject.Marked", 0x2)
+    if not _write_barrier(
+        mem, offs, guard.global_state, channel["table"], marked_off, guard.gcstate
+    ):
+        raise ValueError("debug: the metadata could not be copied")
+
+
+def _requested_proto(mem, offs, body):
+    if "proto" not in body or body.get("proto") is None:
+        return None
+    value = body.get("proto")
+    if isinstance(value, bool):
+        raise ValueError("debug: prototype is no longer available")
+    if isinstance(value, float) and value.is_integer():
+        value = int(value)
+    if not isinstance(value, int) or not _valid_ptr(value):
+        raise ValueError("debug: prototype is no longer available")
+    head = mem.readbytes(value, 1)
+    if len(head) < 1 or head[0] != LUA_TPROTO:
+        raise ValueError("debug: prototype is no longer available")
+    return value
+
+
+def _target_proto(mem, offs, channels, body, context):
+    proto = _requested_proto(mem, offs, body)
+    if proto is not None:
+        return proto
+    raw = _channel_read(mem, channels[0])
+    payload, tag = _tvalue_parts(raw)
+    if tag != LUA_TFUNCTION or not _valid_ptr(payload):
+        raise ValueError(context + ": function expected")
+    return _closure_proto(mem, offs, payload)
+
+
+def _upvalue_target(mem, offs, slot_addr):
+    raw = mem.readbytes(slot_addr, 16)
+    if len(raw) < 16:
+        raise ValueError("debug: the upvalue could not be read")
+    payload, tag = _tvalue_parts(raw)
+    if tag < LUA_TPROTO or not _valid_ptr(payload):
+        return slot_addr, -1
+    object_tag = mem.readbytes(payload, 1)
+    if len(object_tag) < 1 or object_tag[0] != tag:
+        return slot_addr, -1
+    target = mem.readptr(payload + offs.get("UpVal.Value", 0x08))
+    if not _valid_ptr(target):
+        return 0, 0
+    own = payload + offs.get("UpVal.OwnValue", 0x10)
+    return target, payload if target == own else 0
+
+
+def _debug_index(body, message):
+    value = body.get("index")
+    if isinstance(value, bool):
+        raise ValueError(message)
+    if isinstance(value, int):
+        return value
+    if isinstance(value, float) and value.is_integer():
+        return int(value)
+    raise ValueError(message)
+
+
+def debug_nups(mem, root, offs, body):
+    def run(channels, vm, guard):
+        raw = _channel_read(mem, channels[0])
+        payload, tag = _tvalue_parts(raw)
+        if tag != LUA_TFUNCTION or not _valid_ptr(payload):
+            raise ValueError("debug: function expected")
+        _is_c, count = _closure_fields(mem, offs, payload)
+        return str(count)
+
+    return _debug_run(mem, root, offs, body, 1, run)
+
+
+def debug_upvalue(mem, root, offs, body):
+    mode = body.get("mode")
+    if mode not in ("get", "set"):
+        raise ValueError("debug: invalid upvalue request")
+    index = _debug_index(body, "debug: invalid upvalue index")
+
+    def run(channels, vm, guard):
+        raw = _channel_read(mem, channels[0])
+        payload, tag = _tvalue_parts(raw)
+        if tag != LUA_TFUNCTION or not _valid_ptr(payload):
+            raise ValueError("debug.getupvalue: function expected")
+        closure_addr = payload
+        is_c, count = _closure_fields(mem, offs, closure_addr)
+        if index < 1 or index > count:
+            return "0"
+        base_off = (
+            offs.get("Closure.CUpvalues", 0x30)
+            if is_c
+            else offs.get("Closure.UpRefs", 0x20)
+        )
+        slot = closure_addr + base_off + (index - 1) * 16
+        target, container = _upvalue_target(mem, offs, slot)
+        if target == 0:
+            return "0"
+        if mode == "get":
+            value = mem.readbytes(target, 16)
+            if len(value) < 16:
+                raise ValueError("debug.getupvalue: the value could not be read")
+            _channel_write(mem, offs, guard, channels[1], value)
+            return "1"
+        source = _channel_read(mem, channels[1])
+        if not mem.writebytes(target, source):
+            raise ValueError("debug.setupvalue: the value could not be written")
+        if not _barrier_upvalue(mem, offs, guard, closure_addr, container):
+            raise ValueError("debug.setupvalue: the value could not be written")
+        return "1"
+
+    return _debug_run(mem, root, offs, body, 2, run)
+
+
+def debug_constants(mem, root, offs, body):
+    def run(channels, vm, guard):
+        raw = _channel_read(mem, channels[0])
+        proto = _requested_proto(mem, offs, body)
+        if proto is None:
+            payload, tag = _tvalue_parts(raw)
+            if tag != LUA_TFUNCTION or not _valid_ptr(payload):
+                raise ValueError("debug.getconstants: function expected")
+            proto = _closure_proto(mem, offs, payload)
+        base, count = _proto_constants(mem, offs, proto)
+        buffer_addr = channels[1]["table"]
+        array = channels[1]["array"]
+        size_raw = mem.readbytes(buffer_addr + offs.get("LuaTable.SizeArray", 0x8), 4)
+        if len(size_raw) < 4:
+            raise ValueError("debug.getconstants: the buffer has no array part")
+        capacity = struct.unpack("<i", size_raw)[0]
+        if not _valid_ptr(array) or capacity <= 1:
+            raise ValueError("debug.getconstants: the buffer has no array part")
+        limit = capacity - 1
+        if limit > 256:
+            limit = 256
+        written = count if count < limit else limit
+        if written > 0:
+            blob = mem.readbytes(base, written * 16)
+            if len(blob) < written * 16:
+                raise ValueError("debug.getconstants: the constants could not be copied")
+            filtered = b"".join(
+                _constant_value(blob[position * 16:(position + 1) * 16])
+                for position in range(written)
+            )
+            if not mem.writebytes(array + 16, filtered):
+                raise ValueError("debug.getconstants: the constants could not be copied")
+            marked_off = offs.get("LuaObject.Marked", 0x2)
+            if not _write_barrier(
+                mem, offs, guard.global_state, buffer_addr, marked_off, guard.gcstate
+            ):
+                raise ValueError("debug.getconstants: the constants could not be copied")
+        return str(written)
+
+    return _debug_run(mem, root, offs, body, 2, run)
+
+
+def debug_constant(mem, root, offs, body):
+    mode = body.get("mode")
+    if mode not in ("get", "set"):
+        raise ValueError("debug: invalid constant request")
+    index = _debug_index(body, "debug.getconstant: invalid index")
+
+    def run(channels, vm, guard):
+        raw = _channel_read(mem, channels[0])
+        proto = _requested_proto(mem, offs, body)
+        if proto is None:
+            payload, tag = _tvalue_parts(raw)
+            if tag != LUA_TFUNCTION or not _valid_ptr(payload):
+                raise ValueError("debug.getconstant: function expected")
+            proto = _closure_proto(mem, offs, payload)
+        base, count = _proto_constants(mem, offs, proto)
+        if index < 1 or index > count:
+            if mode == "get":
+                raise ValueError("debug.getconstant: index out of range")
+            raise ValueError("debug.setconstant: index out of range")
+        slot = base + (index - 1) * 16
+        if mode == "get":
+            value = mem.readbytes(slot, 16)
+            if len(value) < 16:
+                raise ValueError("debug.getconstant: the constant could not be read")
+            _channel_write(mem, offs, guard, channels[1], _constant_value(value))
+            return "1"
+        old = mem.readbytes(slot, 16)
+        if len(old) < 16:
+            raise ValueError("debug.setconstant: the constant could not be read")
+        source = _channel_read(mem, channels[1])
+        _old_payload, old_tag = _tvalue_parts(old)
+        _new_payload, new_tag = _tvalue_parts(source)
+        if (
+            old_tag != new_tag
+            or old_tag == LUA_TFUNCTION
+            or old_tag == LUA_TTABLE
+        ):
+            raise ValueError("debug.setconstant: constant type must match")
+        if not mem.writebytes(slot, source):
+            raise ValueError("debug.setconstant: the constant could not be written")
+        if not _gray_container(mem, offs, guard, proto):
+            raise ValueError("debug.setconstant: the constant could not be written")
+        return "1"
+
+    return _debug_run(mem, root, offs, body, 2, run)
+
+
+def _collect_active_closures(mem, global_state, offs, proto, currentwhite, limit=256):
+    is_c_off = offs.get("Closure.IsC", 0x05)
+    preload_off = offs.get("Closure.Preload", 0x04)
+    proto_off = offs.get("Closure.Proto", 0x18)
+    marked_off = offs.get("LuaObject.Marked", 0x2)
+    other = (currentwhite ^ 3) & 3
+    result = []
+    for address, region, offset in _iter_gc_objects(mem, global_state, offs, 16384):
+        if len(result) >= limit:
+            break
+        if offset + proto_off + 8 > len(region):
+            continue
+        if region[offset] != LUA_TFUNCTION:
+            continue
+        if (region[offset + marked_off] & 0x0B) == other:
+            continue
+        if region[offset + preload_off] != 0 or region[offset + is_c_off] != 0:
+            continue
+        if struct.unpack_from("<Q", region, offset + proto_off)[0] == proto:
+            result.append(address)
+    return result
+
+
+def _write_functions_channel(mem, offs, guard, channel, addresses):
+    buffer_addr = channel["table"]
+    array = channel["array"]
+    raw = mem.readbytes(buffer_addr + offs.get("LuaTable.SizeArray", 0x8), 4)
+    if len(raw) < 4:
+        raise ValueError("debug.getproto: the result buffer could not be read")
+    capacity = struct.unpack("<i", raw)[0]
+    if not _valid_ptr(array) or capacity <= 1:
+        raise ValueError("debug.getproto: the result buffer has no array part")
+    limit = len(addresses)
+    if limit > capacity - 1:
+        limit = capacity - 1
+    if limit > 256:
+        limit = 256
+    if limit <= 0:
+        return 0
+    payload = b"".join(
+        struct.pack("<Q", address) + b"\x00" * 4 + struct.pack("<i", LUA_TFUNCTION)
+        for address in addresses[:limit]
+    )
+    if not mem.writebytes(array + 16, payload):
+        raise ValueError("debug.getproto: the active prototypes could not be copied")
+    marked_off = offs.get("LuaObject.Marked", 0x2)
+    if not _write_barrier(
+        mem, offs, guard.global_state, buffer_addr, marked_off, guard.gcstate
+    ):
+        raise ValueError("debug.getproto: the active prototypes could not be copied")
+    return limit
+
+
+def debug_proto(mem, root, offs, body):
+    mode = body.get("mode")
+    if mode not in (
+        "proto_count",
+        "proto_list",
+        "proto_inactive",
+        "proto_meta",
+        "proto_one",
+        "proto_active",
+    ):
+        raise ValueError("debug.getproto: unknown request " + str(mode))
+    index = 0
+    if mode in ("proto_one", "proto_inactive", "proto_active"):
+        index = _debug_index(body, "debug.getproto: the prototype index is out of range")
+    channel_count = 1 if mode == "proto_count" else 2
+
+    def run(channels, vm, guard):
+        proto = _target_proto(mem, offs, channels, body, "debug.getproto")
+        children, count = _proto_children(mem, offs, proto)
+        if mode == "proto_count":
+            return str(count)
+
+        def child_at(position):
+            child = mem.readptr(children + position * 8)
+            if not _valid_ptr(child):
+                raise ValueError("debug.getproto: the prototype could not be read")
+            return child
+
+        if mode == "proto_meta":
+            _write_meta_channel(
+                mem, offs, guard, channels[1], [_proto_meta(mem, offs, proto)]
+            )
+            return "1"
+
+        if mode == "proto_inactive":
+            if index < 1 or index > count:
+                raise ValueError("debug.getproto: the prototype index is out of range")
+            _write_meta_channel(
+                mem,
+                offs,
+                guard,
+                channels[1],
+                [_proto_meta(mem, offs, child_at(index - 1))],
+            )
+            return "1"
+
+        if mode == "proto_active":
+            if index < 1 or index > count:
+                raise ValueError("debug.getproto: the prototype index is out of range")
+            target = child_at(index - 1)
+            addresses = _collect_active_closures(
+                mem, guard.global_state, offs, target, guard.currentwhite
+            )
+            return str(_write_functions_channel(mem, offs, guard, channels[1], addresses))
+
+        if mode == "proto_list":
+            metas = []
+            for position in range(count):
+                metas.append(_proto_meta(mem, offs, child_at(position)))
+            _write_meta_channel(mem, offs, guard, channels[1], metas)
+            return str(count)
+
+        def attach(child, shell):
+            if not _valid_ptr(shell):
+                raise ValueError("debug.getproto: the shell is gone")
+            required = mem.readbytes(child + offs.get("Proto.Nups", 0x05), 1)
+            carried = mem.readbytes(shell + offs.get("Closure.NuPvalues", 0x06), 1)
+            if len(required) < 1 or len(carried) < 1:
+                raise ValueError("debug.getproto: the prototype could not be read")
+            if required[0] > carried[0]:
+                raise ValueError("debug.getproto: the prototype reads more upvalues than the shell carries")
+            stack_need = mem.readbytes(child + offs.get("Proto.MaxStackSize", 0x4), 1)
+            shell_stack = mem.readbytes(shell + offs.get("Closure.StackSize", 0x3), 1)
+            if len(stack_need) < 1 or len(shell_stack) < 1:
+                raise ValueError("debug.getproto: the prototype could not be read")
+            if stack_need[0] > shell_stack[0]:
+                if not mem.writeuint8(shell + offs.get("Closure.StackSize", 0x3), stack_need[0]):
+                    raise ValueError("debug.getproto: the prototype could not be attached")
+            if not mem.writeptr(shell + offs.get("Closure.Proto", 0x18), child):
+                raise ValueError("debug.getproto: the prototype could not be attached")
+            if not _gray_container(mem, offs, guard, shell):
+                raise ValueError("debug.getproto: the prototype could not be attached")
+
+        if index < 1 or index > count:
+            raise ValueError("debug.getproto: the prototype index is out of range")
+        shell_raw = _channel_read(mem, channels[1])
+        shell_addr, shell_tag = _tvalue_parts(shell_raw)
+        if shell_tag != LUA_TFUNCTION or not _valid_ptr(shell_addr):
+            raise ValueError("debug.getproto: the shell is gone")
+        attach(child_at(index - 1), shell_addr)
+        return "1"
+
+    return _debug_run(mem, root, offs, body, channel_count, run)
+
+
+def debug_source(mem, root, offs, body):
+    source_off = offs.get("Proto.Source", 0x68)
+
+    def run(channels, vm, guard):
+        raw = _channel_read(mem, channels[0], 2)
+        name_raw = _channel_read(mem, channels[0], 3)
+        payload, tag = _tvalue_parts(raw)
+        if tag != LUA_TFUNCTION or not _valid_ptr(payload):
+            raise ValueError("debug: function expected")
+        name_ptr, name_tag = _tvalue_parts(name_raw)
+        if name_tag != LUA_TSTRING or not _valid_ptr(name_ptr):
+            raise ValueError("debug: chunk name expected")
+        if not _string_pointer(mem, offs, name_ptr):
+            raise ValueError("debug: chunk name expected")
+        proto = _closure_proto(mem, offs, payload)
+        pending = [proto]
+        seen = set()
+        written = 0
+        while pending:
+            current = pending.pop()
+            if current in seen:
+                continue
+            seen.add(current)
+            if len(seen) > 0x10000:
+                raise ValueError("debug: too many prototypes")
+            head = mem.readbytes(current, 1)
+            if len(head) < 1 or head[0] != LUA_TPROTO:
+                raise ValueError("debug: the prototype could not be read")
+            stored = (name_ptr ^ (current + source_off)) & _MASK64
+            if not mem.writeptr(current + source_off, stored):
+                raise ValueError("debug: the prototype source could not be written")
+            if not _gray_container(mem, offs, guard, current):
+                raise ValueError("debug: the prototype source could not be written")
+            written += 1
+            children, count = _proto_children(mem, offs, current)
+            for position in range(count):
+                child = mem.readptr(children + position * 8)
+                if _valid_ptr(child):
+                    pending.append(child)
+        return str(written)
+
+    return _debug_run(mem, root, offs, body, 1, run)
+
+
+def _debug_integer(body, key, message, required=True):
+    if key not in body or body[key] is None:
+        if required:
+            raise ValueError(message)
+        return None
+    value = body[key]
+    if isinstance(value, bool):
+        raise ValueError(message)
+    if isinstance(value, int):
+        return value
+    if isinstance(value, float) and value.is_integer():
+        return int(value)
+    raise ValueError(message)
+
+
+def _frame_function(mem, offs, frame):
+    slot = mem.readptr(frame + offs.get("CallInfo.Func", 0x8))
+    if not _valid_ptr(slot):
+        return 0, -1
+    raw = mem.readbytes(slot, 16)
+    if len(raw) < 16:
+        return 0, -1
+    return _tvalue_parts(raw)
+
+
+def _is_lua_frame(mem, offs, frame):
+    payload, tag = _frame_function(mem, offs, frame)
+    if tag != LUA_TFUNCTION or not _valid_ptr(payload):
+        return False
+    raw = mem.readbytes(payload + offs.get("Closure.IsC", 0x05), 1)
+    return len(raw) == 1 and raw[0] == 0
+
+
+def _resolve_stack_frame(mem, offs, state, running_state, wrapper, level, context):
+    frame_size = offs.get("CallInfo.Size", 0x30)
+    ci = mem.readptr(state + offs.get("LuaState.Ci", 0x40))
+    base_ci = mem.readptr(state + offs.get("LuaState.BaseCi", 0x80))
+    end_ci = mem.readptr(state + offs.get("LuaState.EndCi", 0x78))
+    if not _valid_ptr(ci):
+        raise ValueError(context + ": the thread has no frame")
+    if (
+        not _valid_ptr(base_ci)
+        or ci < base_ci
+        or (ci - base_ci) % frame_size != 0
+        or (_valid_ptr(end_ci) and ci > end_ci)
+    ):
+        raise ValueError(context + ": invalid stack frame bounds")
+    depth = (ci - base_ci) // frame_size
+    if state == running_state:
+        if not _valid_ptr(wrapper):
+            raise ValueError(context + ": the Lua stack frame could not be resolved")
+        cursor = ci
+        found = 0
+        steps = 0
+        while cursor >= base_ci and steps <= depth and steps < 0x10000:
+            payload, tag = _frame_function(mem, offs, cursor)
+            if tag == LUA_TFUNCTION and payload == wrapper:
+                found = cursor
+                break
+            if cursor == base_ci:
+                break
+            cursor -= frame_size
+            steps += 1
+        if not found:
+            raise ValueError(context + ": the Lua stack frame could not be resolved")
+        wrapper_index = (found - base_ci) // frame_size
+        if level < 1 or level > wrapper_index - 1:
+            raise ValueError(context + ": invalid stack level")
+        frame = found - level * frame_size
+    else:
+        if level < 0 or level > depth - 1:
+            raise ValueError(context + ": invalid stack level")
+        frame = ci - level * frame_size
+    if not _is_lua_frame(mem, offs, frame):
+        raise ValueError(context + ": Lua stack frame expected")
+    base = mem.readptr(frame + offs.get("CallInfo.Base", 0x00))
+    top = mem.readptr(frame + offs.get("CallInfo.Top", 0x10))
+    stack = mem.readptr(state + offs.get("LuaState.Stack", 0x38))
+    stack_last = mem.readptr(state + offs.get("LuaState.StackLast", 0x28))
+    if (
+        not _valid_ptr(base)
+        or not _valid_ptr(top)
+        or not _valid_ptr(stack)
+        or not _valid_ptr(stack_last)
+        or base < stack
+        or top < base
+        or top > stack_last
+        or (top - base) % 16 != 0
+    ):
+        raise ValueError(context + ": invalid stack frame bounds")
+    count = (top - base) // 16
+    if count > 0x10000:
+        raise ValueError(context + ": invalid stack frame bounds")
+    return base, count
+
+
+def debug_stack(mem, root, offs, body):
+    mode = body.get("mode")
+    if mode not in ("get", "set"):
+        raise ValueError("debug.getstack: invalid stack index")
+    context = "debug.getstack" if mode == "get" else "debug.setstack"
+    level = _debug_integer(body, "level", context + ": invalid stack level")
+    index = _debug_integer(body, "index", context + ": invalid stack index", required=False)
+    if index is not None and index < 1:
+        raise ValueError(context + ": invalid stack index")
+
+    def run(channels, vm, guard):
+        thread_raw = _channel_read(mem, channels[0], 2)
+        wrapper_raw = _channel_read(mem, channels[0], 3)
+        running_raw = _channel_read(mem, channels[0], 4)
+        thread_payload, thread_tag = _tvalue_parts(thread_raw)
+        wrapper_payload, wrapper_tag = _tvalue_parts(wrapper_raw)
+        running_payload, running_tag = _tvalue_parts(running_raw)
+        default_state = vm.get("mainthread", 0) or vm.get("lua_state", 0)
+        if thread_tag == LUA_TTHREAD and _valid_ptr(thread_payload):
+            state = thread_payload
+        else:
+            state = default_state
+        if running_tag == LUA_TTHREAD and _valid_ptr(running_payload):
+            running_state = running_payload
+        else:
+            running_state = default_state
+        if not _valid_ptr(state):
+            raise ValueError(context + ": the thread has no frame")
+        thread_global = mem.readptr(state + offs.get("LuaState.Global", 0x20))
+        running_global = mem.readptr(running_state + offs.get("LuaState.Global", 0x20))
+        if (
+            _valid_ptr(thread_global)
+            and _valid_ptr(running_global)
+            and thread_global != running_global
+        ):
+            raise ValueError(context + ": thread belongs to a different VM")
+        wrapper = (
+            wrapper_payload
+            if wrapper_tag == LUA_TFUNCTION and _valid_ptr(wrapper_payload)
+            else 0
+        )
+        base, count = _resolve_stack_frame(
+            mem, offs, state, running_state, wrapper, level, context
+        )
+        if mode == "get":
+            if index is not None:
+                if index > count:
+                    raise ValueError("debug.getstack: invalid stack index")
+                value = mem.readbytes(base + (index - 1) * 16, 16)
+                if len(value) < 16:
+                    raise ValueError("debug.getstack: the value could not be read")
+                _channel_write(mem, offs, guard, channels[1], value)
+                return "1"
+            capacity_raw = mem.readbytes(
+                channels[1]["table"] + offs.get("LuaTable.SizeArray", 0x8), 4
+            )
+            if len(capacity_raw) < 4:
+                raise ValueError("debug.getstack: the buffer has no array part")
+            capacity = struct.unpack("<i", capacity_raw)[0]
+            array = channels[1]["array"]
+            if not _valid_ptr(array) or capacity <= 1:
+                raise ValueError("debug.getstack: the buffer has no array part")
+            if count > capacity - 1:
+                raise ValueError("debug.getstack: the stack frame is too large")
+            if count > 0:
+                blob = mem.readbytes(base, count * 16)
+                if len(blob) < count * 16 or not mem.writebytes(array + 16, blob):
+                    raise ValueError("debug.getstack: the stack could not be copied")
+                marked_off = offs.get("LuaObject.Marked", 0x2)
+                if not _write_barrier(
+                    mem,
+                    offs,
+                    guard.global_state,
+                    channels[1]["table"],
+                    marked_off,
+                    guard.gcstate,
+                ):
+                    raise ValueError("debug.getstack: the stack could not be copied")
+            return str(count)
+        if index is None:
+            raise ValueError("debug.setstack: invalid stack index")
+        if index > count:
+            raise ValueError("debug.setstack: invalid stack index")
+        slot = base + (index - 1) * 16
+        frame_size = offs.get("CallInfo.Size", 0x30)
+        ci = mem.readptr(state + offs.get("LuaState.Ci", 0x40))
+        base_ci = mem.readptr(state + offs.get("LuaState.BaseCi", 0x80))
+        if _valid_ptr(ci) and _valid_ptr(base_ci) and ci >= base_ci:
+            active = base_ci + frame_size
+            steps = 0
+            while active <= ci and steps < 0x10000:
+                func_slot = mem.readptr(active + offs.get("CallInfo.Func", 0x8))
+                if func_slot == slot:
+                    raise ValueError(
+                        "debug.setstack: cannot replace an active call frame function"
+                    )
+                active += frame_size
+                steps += 1
+        source = _channel_read(mem, channels[1])
+        if not mem.writebytes(slot, source):
+            raise ValueError("debug.setstack: the value could not be written")
+        if not _gray_container(mem, offs, guard, state):
+            raise ValueError("debug.setstack: the value could not be written")
+        return "1"
+
+    return _debug_run(mem, root, offs, body, 2, run)

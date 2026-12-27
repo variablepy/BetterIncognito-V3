@@ -198,6 +198,26 @@ def clear_teleport_queue():
         tp_queue.clear()
     return "ok"
 
+
+def debug_call(operation, body):
+    if not isinstance(body, dict):
+        raise ValueError("debug: invalid request")
+    runner = listener.get("runner")
+    if runner is None or not runner.usable() or runner.root is None:
+        raise ValueError("debug: the bridge is not attached")
+    mem = runner.mem
+    root = runner.root
+    offs = runner.offs
+    if mem is None or not mem.valid() or not getattr(root, "addr", 0):
+        raise ValueError("debug: the bridge is not attached")
+    with gc_collect_lock:
+        try:
+            return operation(mem, root, offs, body)
+        except ValueError:
+            raise
+        except Exception as problem:
+            raise ValueError("debug: " + str(problem)) from problem
+
 class workspace:
     def __init__(self, root=None):
         self.root = os.path.abspath(root or paths.workspacedir())
@@ -1620,6 +1640,13 @@ routes = {
     "gc_instances_init": lambda body: gc_instances_init(body),
     "gc_instances_batch": lambda body: gc_instances_batch(body),
     "getgc": lambda body: getgc_objects(body),
+    "debug_nups": lambda body: debug_call(luastate.debug_nups, body),
+    "debug_upvalue": lambda body: debug_call(luastate.debug_upvalue, body),
+    "debug_constants": lambda body: debug_call(luastate.debug_constants, body),
+    "debug_constant": lambda body: debug_call(luastate.debug_constant, body),
+    "debug_proto": lambda body: debug_call(luastate.debug_proto, body),
+    "debug_stack": lambda body: debug_call(luastate.debug_stack, body),
+    "debug_source": lambda body: debug_call(luastate.debug_source, body),
 }
 
 class handler(BaseHTTPRequestHandler):
@@ -1889,7 +1916,7 @@ class handler(BaseHTTPRequestHandler):
                     return
                 self.send(200, "ok")
                 return
-            raw = bytecode.compilewrapped(source, 0, 1)
+            raw = bytecode.compilewrapped(source, 2, 1)
             if not raw:
                 self.send(422, bytecode.formaterror("", name))
                 return
@@ -2113,7 +2140,7 @@ class bridge:
         parent = node.parent()
         if parent is None or parent.addr != holder.addr:
             return (False, "the listener slot has an invalid parent")
-        raw = bytecode.compilewrapped(source, 0, 1)
+        raw = bytecode.compilewrapped(source, 2, 1)
         if not raw:
             return (False, bytecode.formaterror(chunkname or "", name))
         blob = bytecode.buildblob(raw)

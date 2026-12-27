@@ -1,6 +1,7 @@
 import importlib.util
 import os
 import re
+import secrets
 import sys
 import threading
 
@@ -84,16 +85,19 @@ def wrapheader(source):
     return header, lines[index:]
 
 
-def wrapsource(source):
+def wrapsource(source, nonce=""):
     header, body = wrapheader(source)
     prefix = "".join(header)
     if prefix and not prefix.endswith(("\n", "\r")):
         prefix += "\n"
-    return prefix + "return function(...)\n" + "".join(body) + "\nend"
+    guard = ""
+    if nonce:
+        guard = 'if ... == "' + nonce + '" then return end '
+    return prefix + guard + "return function(...)\n" + "".join(body) + "\nend"
 
 
 def compilewrapped(source, debuglevel=0, optimizationlevel=1):
-    raw = compile(wrapsource(source), debuglevel, optimizationlevel)
+    raw = compile(wrapsource(source, secrets.token_hex(12)), debuglevel, optimizationlevel)
     if raw:
         return raw
     wrappererror = lasterror()

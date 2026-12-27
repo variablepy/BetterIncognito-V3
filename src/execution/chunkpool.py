@@ -1,4 +1,5 @@
 import hashlib
+import os
 from collections import deque
 
 from . import bytecode
@@ -14,6 +15,7 @@ digestsize = 16
 containersize = _offs.get("ByteCode.Size")
 modulecachefield = _offs.get("ModuleScript.State")
 moduleflagfield = _offs.get("ModuleScript.Flag")
+moduleotherfield = _offs.get("ModuleScript.Others")
 capacitymask = 0x0F
 padbytes = 16
 holderpath = ("CoreGui", "bihost")
@@ -62,7 +64,7 @@ def installnode(mem, node, blob):
         previous = mem.readbytes(oldcontainer, containersize)
         if len(previous) == containersize:
             header[:len(previous)] = previous
-    digest = hashlib.blake2b(blob, digest_size=digestsize).digest()
+    digest = hashlib.blake2b(blob + os.urandom(16), digest_size=digestsize).digest()
     header[containerdigest:containerdigest + digestsize] = digest
     header[containerbuffer:containerbuffer + 8] = buffer.to_bytes(8, "little")
     header[containerlength:containerlength + 8] = len(blob).to_bytes(8, "little")
@@ -76,7 +78,11 @@ def installnode(mem, node, blob):
         mem.free(buffer)
         mem.free(container)
         return (False, "container pointer write failed")
-    if not mem.writeptr(node.addr + modulecachefield, 0):
+    cacheend = moduleotherfield if moduleotherfield and moduleotherfield > modulecachefield else modulecachefield + 0x28
+    cachelength = cacheend - modulecachefield
+    if cachelength <= 0 or cachelength > 0x100:
+        cachelength = 0x28
+    if not mem.writebytes(node.addr + modulecachefield, b"\x00" * cachelength):
         mem.free(buffer)
         mem.free(container)
         return (False, "cache reset failed")
@@ -144,7 +150,7 @@ class pool:
         if not slots:
             return (False, "holder is not present in the datamodel")
 
-        raw = bytecode.compilewrapped(source, 0, 1)
+        raw = bytecode.compilewrapped(source, 2, 1)
         if not raw:
             return (False, bytecode.formaterror(chunkname, ""))
 

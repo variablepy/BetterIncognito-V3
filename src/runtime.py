@@ -883,6 +883,10 @@ class runtime:
                 return (False, f"missing ClickDetector.{name} for {CLIENT_VERSION}")
         if offs.get("ProximityPrompt.Fire") <= 0:
             return (False, f"missing ProximityPrompt.Fire for {CLIENT_VERSION}")
+        if offs.get("Instance.ReportTouch") <= 0:
+            return (False, f"missing Instance.ReportTouch for {CLIENT_VERSION}")
+        if offs.get("Instance.Primitive") <= 0 or offs.get("Instance.PrimitiveWorld") <= 0:
+            return (False, f"missing Instance physics offsets for {CLIENT_VERSION}")
 
         if self.runner is not None:
             runner_pid = getattr(getattr(self.runner, "mem", None), "pid", 0)

@@ -354,6 +354,73 @@ bi.addfunc("fireproximityprompt", function(prompt)
 	end
 end)
 
+bi.addfunc("firetouchinterest", function(part1, part2, toggle)
+	assert(typeof(part1) == "Instance" and part1:IsA("BasePart"),
+		"invalid argument #1 to 'firetouchinterest' (BasePart expected, got " .. typeof(part1) .. ")", 2)
+	assert(typeof(part2) == "Instance" and part2:IsA("BasePart"),
+		"invalid argument #2 to 'firetouchinterest' (BasePart expected, got " .. typeof(part2) .. ")", 2)
+	assert(toggle ~= nil, "missing argument #3 to 'firetouchinterest'", 2)
+
+	local state
+	if type(toggle) == "boolean" then
+		state = toggle and 1 or 0
+	elseif type(toggle) == "number" then
+		assert(toggle == 0 or toggle == 1,
+			"invalid argument #3 to 'firetouchinterest' (boolean or touch state 0 or 1 expected, got " .. type(toggle) .. ")", 2)
+		state = toggle
+	else
+		error("invalid argument #3 to 'firetouchinterest' (boolean or number expected, got " .. type(toggle) .. ")", 2)
+	end
+
+	local first = bi.unwrap(part1)
+	local second = bi.unwrap(part2)
+	assert(first ~= second, "firetouchinterest requires two different BaseParts", 2)
+
+	local id = bi.rawgame:GetService("HttpService"):GenerateGUID(false)
+	local folder = clickholder(id)
+	if folder == nil then
+		error("firetouchinterest: bridge unavailable", 2)
+	end
+	clickpending[id] = { part1 = part1, part2 = part2 }
+
+	local prepared, prepareproblem = pcall(function()
+		local a = native_new("ObjectValue")
+		a.Name = "part1"
+		a.Value = first
+		a.Parent = folder
+		local b = native_new("ObjectValue")
+		b.Name = "part2"
+		b.Value = second
+		b.Parent = folder
+	end)
+
+	local ok = false
+	local body = nil
+	if prepared then
+		ok, body = pcall(bi.bridgePost, "firetouchinterest", { id = id, state = state }, 15)
+	end
+	clickpending[id] = nil
+	clickcleanup(folder)
+
+	if not prepared then
+		error("firetouchinterest: pending BasePart reference unavailable (" .. tostring(prepareproblem) .. ")", 2)
+	end
+	if not ok then
+		error(body, 2)
+	end
+	if body ~= "1" then
+		error("firetouchinterest: native call failed", 2)
+	end
+end)
+
+bi.addfunc("compareinstances", function(left, right)
+	left = bi.unwrap(left)
+	right = bi.unwrap(right)
+	assert(typeof(left) == "Instance", "compareinstances: expected first Instance")
+	assert(typeof(right) == "Instance", "compareinstances: expected second Instance")
+	return left == right
+end)
+
 local function collectstates(mode, includeCore, candidates)
 	if type(candidates) ~= "table" or #candidates == 0 then
 		return {}

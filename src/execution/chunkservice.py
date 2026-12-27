@@ -457,6 +457,79 @@ class service:
             return ("fireproximityprompt: " + detail, True)
         return ("1", False)
 
+    def firetouchinterest(self, payload):
+        if not isinstance(payload, dict):
+            return ("firetouchinterest: invalid request", True)
+        ident = payload.get("id", "")
+        if not isinstance(ident, str) or not ident:
+            return ("firetouchinterest: pending request is missing", True)
+        raw_state = payload.get("state", 0)
+        if isinstance(raw_state, bool):
+            raw_state = int(raw_state)
+        if not isinstance(raw_state, int) or raw_state not in (0, 1):
+            return ("firetouchinterest: touch state must be 0 or 1", True)
+        offs = self.offs or getoffsets()
+        rva = offs.get("Instance.ReportTouch")
+        primitive_off = offs.get("Instance.Primitive")
+        world_off = offs.get("Instance.PrimitiveWorld")
+        if rva <= 0:
+            return ("missing Instance.ReportTouch offset", True)
+        if primitive_off <= 0 or world_off <= 0:
+            return ("missing Instance touch offsets", True)
+        if self.mem is None or not self.mem.valid():
+            return ("firetouchinterest: roblox is not attached", True)
+        base = getattr(self.mem, "base", 0) or 0
+        if not base:
+            return ("firetouchinterest: the Roblox module base is unavailable", True)
+        size = getattr(self.mem, "size", 0) or 0
+        if size and not (0 < rva < size):
+            return (
+                "firetouchinterest: the touch function offset is outside the module",
+                True,
+            )
+        refs = self._click_refs(ident, ("part1", "part2"))
+        first = refs.get("part1", 0)
+        second = refs.get("part2", 0)
+        if not first or not second:
+            return (
+                "firetouchinterest: pending BasePart reference is unavailable",
+                True,
+            )
+        if first == second:
+            return ("firetouchinterest: two different BaseParts are required", True)
+        if (
+            instance(self.mem, offs, first).classname() == ""
+            or instance(self.mem, offs, second).classname() == ""
+        ):
+            return ("firetouchinterest: BasePart is no longer available", True)
+        first_primitive = self.mem.readptr(first + primitive_off)
+        second_primitive = self.mem.readptr(second + primitive_off)
+        if not (
+            0x10000 <= first_primitive <= 0x7FFFFFFFFFFF
+            and 0x10000 <= second_primitive <= 0x7FFFFFFFFFFF
+        ):
+            return ("firetouchinterest: parts have no active physics primitive", True)
+        first_world = self.mem.readptr(first_primitive + world_off)
+        second_world = self.mem.readptr(second_primitive + world_off)
+        if not (
+            0x10000 <= first_world <= 0x7FFFFFFFFFFF
+            and 0x10000 <= second_world <= 0x7FFFFFFFFFFF
+        ):
+            return ("firetouchinterest: parts have no active physics world", True)
+        if first_world != second_world:
+            return ("firetouchinterest: parts belong to different physics worlds", True)
+        ok, detail = nativecall.calltouch(
+            self.mem,
+            base + rva,
+            first_world,
+            first_primitive,
+            second_primitive,
+            raw_state,
+        )
+        if not ok:
+            return ("firetouchinterest: " + detail, True)
+        return ("1", False)
+
     def runoperation(self, operation, payload):
         if operation == "request":
             try:

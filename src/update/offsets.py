@@ -21,6 +21,9 @@ OFFSETS = {
         "ChildrenStride": 0x10,
         "Name": 0x68,
         "Parent": 0x60,
+        "Primitive": 0x178,
+        "PrimitiveWorld": 0x200,
+        "ReportTouch": 0x155F570,
     },
     "ModuleScript": {
         "ByteCode": 0x120,

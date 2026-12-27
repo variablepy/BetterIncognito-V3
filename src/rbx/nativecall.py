@@ -200,10 +200,13 @@ def buildstub(target, mode="click", args=0, done=0):
         "click": b"\x41\x8B\x43\x08\x66\x0F\x6E\xC8\x4D\x8B\x43\x10",
         "hover": b"\x49\x8B\x53\x08",
         "prompt": b"",
+        "touch": b"\x49\x8B\x53\x08\x4D\x8B\x43\x10\x4D\x8B\x4B\x18",
     }[mode]
+    stack = b"\x48\xC7\x44\x24\x20\x01\x00\x00\x00" if mode == "touch" else b""
     return b"".join((
         b"\x49\xBB", _pack64(args), b"\x49\x8B\x0B", load, b"\x48\xB8", _pack64(target),
-        b"\x48\x83\xEC\x28\xFF\xD0\x48\x83\xC4\x28", b"\x49\xBB", _pack64(done),
+        b"\x48\x83\xEC\x28", stack, b"\xFF\xD0\x48\x83\xC4\x28",
+        b"\x49\xBB", _pack64(done),
         b"\x41\xC7\x03\x01\x00\x00\x00\xC3",
     ))
 
@@ -307,3 +310,12 @@ def callproximityprompt(mem, target, prompt, timeout=10000):
     if not target or not prompt:
         return (False, "native call arguments are unavailable")
     return _invoke(mem, target, "prompt", struct.pack("<Q", int(prompt)), timeout)
+
+
+def calltouch(mem, target, world, first, second, state, timeout=10000):
+    if mem is None or not mem.valid() or not _ptr(getattr(mem, "handle", 0)):
+        return (False, "roblox is not attached")
+    if not target or not world or not first or not second:
+        return (False, "native call arguments are unavailable")
+    block = struct.pack("<QQQQ", int(world), int(first), int(second), int(state))
+    return _invoke(mem, target, "touch", block, timeout)

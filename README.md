@@ -2,7 +2,7 @@
 
 This is the official and latest source code of **BetterIncognito**.
 
-<img width="1060" height="803" alt="image" src="https://github.com/user-attachments/assets/f1ce14ea-d202-44b7-aeba-d485b46477c6" />
+<img width="1465" height="891" alt="image" src="https://github.com/user-attachments/assets/6868babb-4fb1-4180-a1e4-c4fd7174de7f" />
 
 > [!WARNING]  
 > This method is detected, and users should proceed with caution.

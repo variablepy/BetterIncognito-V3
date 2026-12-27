@@ -81,6 +81,7 @@ class pending:
 queue = pending()
 listener = {"active": False, "port": port, "container": "", "generation": 0}
 servers = []
+gc_collect_lock = threading.Lock()
 tp_queue = deque()
 tp_lock = threading.Lock()
 
@@ -149,6 +150,44 @@ def gc_instances_batch(body):
     if end >= len(snapshot):
         runner.gc_snapshot = []
     return json.dumps({"filled": filled})
+
+
+def getgc_objects(body):
+    runner = listener.get("runner")
+    if runner is None or not runner.usable() or runner.root is None:
+        raise ValueError("getgc: the bridge is not attached")
+    try:
+        capacity = int(body.get("capacity", 0))
+    except (TypeError, ValueError):
+        raise ValueError("getgc: invalid buffer capacity") from None
+    if capacity <= 0 or capacity > 0x100000:
+        raise ValueError("getgc: invalid buffer capacity")
+    include_tables = bool(body.get("include_tables", False))
+    token = body.get("token", "")
+    if not isinstance(token, str):
+        raise ValueError("getgc: invalid buffer token")
+    compact = token.replace("-", "")
+    if len(compact) < 10:
+        raise ValueError("getgc: invalid buffer token")
+    try:
+        marker = int(compact[:5], 16) * (1 << 20) + int(compact[5:10], 16)
+    except ValueError:
+        raise ValueError("getgc: invalid buffer token") from None
+    mem = runner.mem
+    root = runner.root
+    offs = runner.offs
+    if mem is None or not mem.valid() or not getattr(root, "addr", 0):
+        raise ValueError("getgc: the bridge is not attached")
+    with gc_collect_lock:
+        try:
+            count = luastate.collect_gc_objects(
+                mem, root, offs, include_tables, capacity, marker
+            )
+        except ValueError:
+            raise
+        except Exception as problem:
+            raise ValueError("getgc: " + str(problem)) from problem
+    return str(count)
 
 
 def clear_teleport_queue():
@@ -1484,6 +1523,7 @@ routes = {
     "clear_teleport_queue": lambda body: clear_teleport_queue(),
     "gc_instances_init": lambda body: gc_instances_init(body),
     "gc_instances_batch": lambda body: gc_instances_batch(body),
+    "getgc": lambda body: getgc_objects(body),
 }
 
 class handler(BaseHTTPRequestHandler):

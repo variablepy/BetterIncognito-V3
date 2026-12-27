@@ -591,6 +591,36 @@ bi.addfunc("getclipboard", function()
 	return bi.bridgePost("getclipboard")
 end)
 
+local getgccapacity = 16384
+local getgcservice = bi.rawgame:GetService("HttpService")
+local getgcresultmt = table.freeze({ __mode = "v" })
+
+bi.addfunc("getgc", function(includetables)
+	if includetables ~= nil and type(includetables) ~= "boolean" then
+		error("invalid argument #1 to 'getgc' (boolean expected)", 2)
+	end
+	local include = includetables == true
+	local token = getgcservice:GenerateGUID(false)
+	local compact = string.gsub(token, "%-", "")
+	local marker = tonumber(string.sub(compact, 1, 5), 16) * 1048576 + tonumber(string.sub(compact, 6, 10), 16)
+	local buffer = table.create(getgccapacity)
+	buffer[1] = marker
+	local body = bi.bridgePost("getgc", {
+		capacity = getgccapacity,
+		include_tables = include,
+		token = token,
+	}, 15)
+	local count = tonumber(body)
+	if type(count) ~= "number" or count ~= count or count < 0 or count > getgccapacity or count ~= math.floor(count) then
+		error("getgc: invalid bridge response", 2)
+	end
+	local result = table.create(count)
+	if count > 0 then
+		table.move(buffer, 1, count, 1, result)
+	end
+	return setmetatable(result, getgcresultmt)
+end)
+
 bi.addfunc("queue_on_teleport", function(source)
 	if type(source) ~= "string" then
 		error("invalid argument #1 to 'queue_on_teleport' (string expected)", 2)

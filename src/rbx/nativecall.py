@@ -207,8 +207,12 @@ def _release_cell(state, address):
         state.cells.append(address)
 
 
-def buildstub(target, hover=False, args=0, done=0):
-    load = b"\x49\x8B\x53\x08" if hover else b"\x41\x8B\x43\x08\x66\x0F\x6E\xC8\x4D\x8B\x43\x10"
+def buildstub(target, mode="click", args=0, done=0):
+    load = {
+        "click": b"\x41\x8B\x43\x08\x66\x0F\x6E\xC8\x4D\x8B\x43\x10",
+        "hover": b"\x49\x8B\x53\x08",
+        "prompt": b"",
+    }[mode]
     return b"".join((
         b"\x49\xBB", _pack64(args), b"\x49\x8B\x0B", load, b"\x48\xB8", _pack64(target),
         b"\x48\x83\xEC\x28\xFF\xD0\x48\x83\xC4\x28", b"\x49\xBB", _pack64(done),
@@ -261,11 +265,7 @@ def _dispatch(mem, state, code):
     return slot, ""
 
 
-def callclick(mem, target, detector, distance, player, hover=False, timeout=10000):
-    if mem is None or not mem.valid() or not _ptr(getattr(mem, "handle", 0)):
-        return (False, "roblox is not attached")
-    if not target or not detector or not player:
-        return (False, "native call arguments are unavailable")
+def _invoke(mem, target, mode, block, timeout):
     with _lock:
         state = _get_pool(mem)
         args = 0
@@ -275,14 +275,9 @@ def callclick(mem, target, detector, distance, player, hover=False, timeout=1000
             if not args:
                 return (False, "could not allocate the native call data")
             done = args + done_offset
-            if hover:
-                block = struct.pack("<QQ", int(detector), int(player))
-            else:
-                bits = struct.unpack("<I", struct.pack("<f", ctypes.c_float(distance).value))[0]
-                block = struct.pack("<QQQ", int(detector), bits, int(player))
             if not mem.writebytes(args, block) or not mem.writebytes(done, b"\x00\x00\x00\x00"):
                 return (False, "could not write the native call data")
-            slot, detail = _dispatch(mem, state, buildstub(target, hover=hover, args=args, done=done))
+            slot, detail = _dispatch(mem, state, buildstub(target, mode, args, done))
             if not slot:
                 return (False, detail or "could not queue the native call stub")
             queued = True
@@ -305,3 +300,22 @@ def callclick(mem, target, detector, distance, player, hover=False, timeout=1000
         finally:
             if not queued:
                 _release_cell(state, args)
+
+
+def callclick(mem, target, detector, distance, player, hover=False, timeout=10000):
+    if mem is None or not mem.valid() or not _ptr(getattr(mem, "handle", 0)):
+        return (False, "roblox is not attached")
+    if not target or not detector or not player:
+        return (False, "native call arguments are unavailable")
+    if hover:
+        return _invoke(mem, target, "hover", struct.pack("<QQ", int(detector), int(player)), timeout)
+    bits = struct.unpack("<I", struct.pack("<f", ctypes.c_float(distance).value))[0]
+    return _invoke(mem, target, "click", struct.pack("<QQQ", int(detector), bits, int(player)), timeout)
+
+
+def callproximityprompt(mem, target, prompt, timeout=10000):
+    if mem is None or not mem.valid() or not _ptr(getattr(mem, "handle", 0)):
+        return (False, "roblox is not attached")
+    if not target or not prompt:
+        return (False, "native call arguments are unavailable")
+    return _invoke(mem, target, "prompt", struct.pack("<Q", int(prompt)), timeout)

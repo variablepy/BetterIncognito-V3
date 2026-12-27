@@ -98,6 +98,9 @@ OFFSETS = {
         "FireMouseHoverEnter": 0x47323B0,
         "FireMouseHoverLeave": 0x4732550,
     },
+    "ProximityPrompt": {
+        "Fire": 0x3B5C370,
+    },
 }
 
 

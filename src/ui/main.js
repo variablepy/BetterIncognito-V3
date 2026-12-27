@@ -424,7 +424,8 @@ const executorGlobalFunctions = [
     ['consolesettitle', 'consolesettitle(title)', 'Alias of `rconsolesettitle(title)`. Sets the console window title.'],
     ['consoleclear', 'consoleclear()', 'Alias of `rconsoleclear()`. Clears the console output.'],
     ['fireclickdetector', 'fireclickdetector(clickdetector, distance, eventName)', 'Fires a `ClickDetector` event. `distance` defaults to `0`, `eventName` defaults to `"MouseClick"`, and valid events are `MouseClick`, `RightMouseClick`, `MouseHoverEnter`, and `MouseHoverLeave`.'],
-    ['fire_click_detector', 'fire_click_detector(clickdetector, distance, eventName)', 'Alias of `fireclickdetector(...)`. Fires a `ClickDetector` event.']
+    ['fire_click_detector', 'fire_click_detector(clickdetector, distance, eventName)', 'Alias of `fireclickdetector(...)`. Fires a `ClickDetector` event.'],
+    ['fireproximityprompt', 'fireproximityprompt(prompt)', 'Triggers a `ProximityPrompt` natively for the local player.']
 ];
 
 function addGlobalName(name, kind, detail, doc, merge) {

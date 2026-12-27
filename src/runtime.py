@@ -881,6 +881,8 @@ class runtime:
             name = "Fire" + event
             if offs.get("ClickDetector." + name) <= 0:
                 return (False, f"missing ClickDetector.{name} for {CLIENT_VERSION}")
+        if offs.get("ProximityPrompt.Fire") <= 0:
+            return (False, f"missing ProximityPrompt.Fire for {CLIENT_VERSION}")
 
         if self.runner is not None:
             runner_pid = getattr(getattr(self.runner, "mem", None), "pid", 0)

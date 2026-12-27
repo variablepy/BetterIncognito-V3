@@ -1792,6 +1792,17 @@ class handler(BaseHTTPRequestHandler):
                     return
                 self.send(200, text)
                 return
+            if name == "fireproximityprompt":
+                runner = self.runner()
+                if runner is None:
+                    self.send(503, "the bridge has no memory access")
+                    return
+                text, failed = runner.fireproximityprompt(request)
+                if failed:
+                    self.send(400, text or "the native call failed")
+                    return
+                self.send(200, text)
+                return
             if name == "getcustomasset":
                 runner = self.runner()
                 pid = 0
@@ -1896,6 +1907,11 @@ class bridge:
         if self.service is None:
             return ("the bridge is not ready", True)
         return self.service.fireclickdetector(payload)
+
+    def fireproximityprompt(self, payload):
+        if self.service is None:
+            return ("the bridge is not ready", True)
+        return self.service.fireproximityprompt(payload)
 
     def fill(self, name, source, chunkname=None):
         if self.mem is None or not self.mem.valid():

@@ -330,7 +330,7 @@ class service:
             return (json.dumps({"ok": True, "indices": indices}), False)
         return ("unknown scriptstate mode", True)
 
-    def _click_refs(self, folder_name):
+    def _click_refs(self, folder_name, names=("detector", "player")):
         if not isinstance(folder_name, str) or not folder_name:
             return {}
         node = self.root
@@ -349,7 +349,7 @@ class service:
             if child.classname() != "ObjectValue":
                 continue
             name = child.name()
-            if name not in ("detector", "player"):
+            if name not in names:
                 continue
             target = self.mem.readptr(child.addr + value_off)
             if 0x10000 <= target <= 0x7FFFFFFFFFFF:
@@ -416,6 +416,45 @@ class service:
         )
         if not ok:
             return ("fireclickdetector: " + detail, True)
+        return ("1", False)
+
+    def fireproximityprompt(self, payload):
+        if not isinstance(payload, dict):
+            return ("fireproximityprompt: invalid request", True)
+        ident = payload.get("id", "")
+        if not isinstance(ident, str) or not ident:
+            return ("fireproximityprompt: pending request is missing", True)
+        offs = self.offs or getoffsets()
+        rva = offs.get("ProximityPrompt.Fire")
+        if rva <= 0:
+            return ("missing ProximityPrompt.Fire offset", True)
+        if self.mem is None or not self.mem.valid():
+            return ("fireproximityprompt: roblox is not attached", True)
+        base = getattr(self.mem, "base", 0) or 0
+        if not base:
+            return ("fireproximityprompt: the Roblox module base is unavailable", True)
+        size = getattr(self.mem, "size", 0) or 0
+        if size and not (0 < rva < size):
+            return (
+                "fireproximityprompt: the ProximityPrompt function offset is outside the module",
+                True,
+            )
+        refs = self._click_refs(ident, ("prompt",))
+        prompt = refs.get("prompt", 0)
+        if not prompt:
+            return (
+                "fireproximityprompt: pending ProximityPrompt reference is unavailable",
+                True,
+            )
+        if instance(self.mem, offs, prompt).classname() != "ProximityPrompt":
+            return ("fireproximityprompt: ProximityPrompt is no longer available", True)
+        ok, detail = nativecall.callproximityprompt(
+            self.mem,
+            base + rva,
+            prompt,
+        )
+        if not ok:
+            return ("fireproximityprompt: " + detail, True)
         return ("1", False)
 
     def runoperation(self, operation, payload):

@@ -317,6 +317,43 @@ bi.addfunc("fireclickdetector", function(detector, distance, event_name)
 	end
 end, "fire_click_detector")
 
+bi.addfunc("fireproximityprompt", function(prompt)
+	assert(typeof(prompt) == "Instance" and prompt:IsA("ProximityPrompt"),
+		"invalid argument #1 to 'fireproximityprompt' (ProximityPrompt expected)")
+
+	local id = bi.rawgame:GetService("HttpService"):GenerateGUID(false)
+	local folder = clickholder(id)
+	if folder == nil then
+		error("fireproximityprompt: bridge unavailable", 2)
+	end
+	clickpending[id] = { prompt = prompt }
+
+	local prepared, prepareproblem = pcall(function()
+		local value = native_new("ObjectValue")
+		value.Name = "prompt"
+		value.Value = bi.unwrap(prompt)
+		value.Parent = folder
+	end)
+
+	local ok = false
+	local body = nil
+	if prepared then
+		ok, body = pcall(bi.bridgePost, "fireproximityprompt", { id = id }, 15)
+	end
+	clickpending[id] = nil
+	clickcleanup(folder)
+
+	if not prepared then
+		error("fireproximityprompt: pending ProximityPrompt reference unavailable (" .. tostring(prepareproblem) .. ")", 2)
+	end
+	if not ok then
+		error(body, 2)
+	end
+	if body ~= "1" then
+		error("fireproximityprompt: native call failed", 2)
+	end
+end)
+
 local function collectstates(mode, includeCore, candidates)
 	if type(candidates) ~= "table" or #candidates == 0 then
 		return {}

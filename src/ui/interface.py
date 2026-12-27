@@ -28,7 +28,6 @@ from src.ui.filewatcher import DirectoryWatcher
 
 scripts_path = paths.scriptsdir()
 main_ui_path = os.path.join(basedir, "src", "ui", "main.html")
-console_ui_path = os.path.join(basedir, "src", "ui", "console.html")
 workspace_path = paths.workspacedir()
 save_path = os.path.join(paths.appdatadir(), "save.json")
 
@@ -93,13 +92,14 @@ def validate_file_piece(piece):
 class BetterIncognitoInterfaceAPI:
     MaxWidth = 800
     MaxHeight = 450
-    ConsoleWindowHidden = False
 
     def __init__(self):
         self._attached_window = None
         self._theme_path = os.path.join(os.path.dirname(save_path), "theme.json")
         self._theme_dir = os.path.join(os.path.dirname(save_path), "themes")
         self._theme_lock = threading.Lock()
+        self._settings_path = os.path.join(os.path.dirname(save_path), "settings.json")
+        self._settings_lock = threading.Lock()
         try:
             with open(self._theme_path, encoding="utf-8") as file:
                 self._theme = self._theme_entry(json.load(file))
@@ -112,6 +112,8 @@ class BetterIncognitoInterfaceAPI:
         self._console_messages = deque()
         self._console_timer = None
         self._console_ready = False
+        self._console_visible = self._console_preference()
+        self._console_title = "Console"
         self._closing = False
         self._file_watch_lock = threading.Lock()
         self._file_watcher = None
@@ -410,9 +412,6 @@ class BetterIncognitoInterfaceAPI:
     def ToggleMaximizeWindow(self):
         return self._toggleMaximize(self._attached_window)
 
-    def ToggleMaximizeConsole(self):
-        return self._toggleMaximize(getattr(BetterIncognitoInterface, 'console_window', None))
-
     def _toggleMaximize(self, window):
         if window is None:
             return False
@@ -469,12 +468,6 @@ class BetterIncognitoInterfaceAPI:
     def mainWindowRestored(self):
         self._syncMaximized(self._attached_window, False)
 
-    def consoleWindowMaximized(self):
-        self._syncMaximized(getattr(BetterIncognitoInterface, 'console_window', None), True)
-
-    def consoleWindowRestored(self):
-        self._syncMaximized(getattr(BetterIncognitoInterface, 'console_window', None), False)
-
     def CloseWindow(self):
         self.stopConsole()
         self.stopFileWatcher()
@@ -483,8 +476,6 @@ class BetterIncognitoInterfaceAPI:
         except Exception:
             pass
         self._attached_window.destroy()
-        if BetterIncognitoInterface.console_window is not None:
-            BetterIncognitoInterface.console_window.destroy()
 
     def FetchStoredScripts(self):
         scripts = []
@@ -944,8 +935,6 @@ class BetterIncognitoInterfaceAPI:
             else:
                 self._write_theme_json(self._theme_path, entry)
                 self._theme = entry
-        if not save_copy:
-            self._sync_console_theme()
         return "saved"
 
     def DeleteTheme(self, name):
@@ -969,81 +958,82 @@ class BetterIncognitoInterfaceAPI:
             return "exists"
         return "saved"
 
-    def _sync_console_theme(self):
-        window = BetterIncognitoInterface.console_window
-        if window and self._console_ready:
+    def _read_settings(self):
+        try:
+            with open(self._settings_path, encoding="utf-8") as file:
+                data = json.load(file)
+            return data if isinstance(data, dict) else {}
+        except (OSError, ValueError):
+            return {}
+
+    def _console_preference(self):
+        with self._settings_lock:
+            value = self._read_settings().get("showConsole", False)
+        return value if isinstance(value, bool) else False
+
+    def _save_console_preference(self, visible):
+        with self._settings_lock:
+            data = self._read_settings()
+            data["showConsole"] = bool(visible)
+            folder = os.path.dirname(self._settings_path)
+            os.makedirs(folder, exist_ok=True)
+            temporary = None
             try:
-                window.evaluate_js(f"applyConsoleTheme({json.dumps(self._theme['colors'])})")
+                with tempfile.NamedTemporaryFile(dir=folder, mode="w", encoding="utf-8", delete=False) as file:
+                    temporary = file.name
+                    json.dump(data, file, indent=2)
+                os.replace(temporary, self._settings_path)
+            finally:
+                if temporary and os.path.exists(temporary):
+                    try:
+                        os.unlink(temporary)
+                    except OSError:
+                        pass
+
+    def _set_console_visible(self, visible):
+        visible = bool(visible)
+        with self._console_lock:
+            changed = self._console_visible != visible
+            self._console_visible = visible
+            if changed:
+                try:
+                    self._save_console_preference(visible)
+                except OSError:
+                    pass
+        window = self._attached_window
+        if changed and window is not None and self._console_ready:
+            try:
+                window.evaluate_js(f"setConsoleVisible({'true' if visible else 'false'});")
             except Exception:
-                # The console may have closed while the theme was being saved.
+                # The main window may have closed while visibility was changing.
                 pass
+        return visible
+
+    def SetConsoleVisible(self, visible):
+        return self._set_console_visible(visible)
 
     def ConsoleWindow(self):
-        if getattr(BetterIncognitoInterface, 'console_window', None):
-            if not self.ConsoleWindowHidden:
-                BetterIncognitoInterface.console_window.hide()
-                self.ConsoleWindowHidden = True
-            else:
-                BetterIncognitoInterface.console_window.show()
-                self.ConsoleWindowHidden = False
-        else:
-            BetterIncognitoInterface.console_window = webview.create_window(
-                'Console',
-                url=console_ui_path,
-                height=400, width=700,
-                background_color='#242424',
-                on_top=False, frameless=True,
-                easy_drag=False, zoomable=False,
-                js_api=self
-            )
-            BetterIncognitoInterface.console_window.events.loaded += self.consoleLoaded
-            BetterIncognitoInterface.console_window.events.maximized += self.consoleWindowMaximized
-            BetterIncognitoInterface.console_window.events.restored += self.consoleWindowRestored
-
-    def MinimizeConsole(self):
-        console = getattr(BetterIncognitoInterface, 'console_window', None)
-        if console is not None:
-            try:
-                console.minimize()
-            except Exception:
-                pass
+        with self._console_lock:
+            visible = not self._console_visible
+        return self._set_console_visible(visible)
 
     def CloseConsole(self):
         self.ConsoleInputCancel()
-        console = getattr(BetterIncognitoInterface, 'console_window', None)
-        if console is not None:
-            try:
-                console.hide()
-            except Exception:
-                pass
-        self.ConsoleWindowHidden = True
+        return self._set_console_visible(False)
 
     def ConsoleCreate(self):
-        if getattr(BetterIncognitoInterface, 'console_window', None) is None:
-            self.ConsoleWindow()
-        else:
-            try:
-                BetterIncognitoInterface.console_window.show()
-            except Exception:
-                pass
-        self.ConsoleWindowHidden = False
+        return self._set_console_visible(True)
 
     def ConsoleDestroy(self):
         self.ConsoleInputCancel()
-        console = getattr(BetterIncognitoInterface, 'console_window', None)
-        if console is not None:
-            try:
-                console.hide()
-            except Exception:
-                pass
-        self.ConsoleWindowHidden = True
+        return self._set_console_visible(False)
 
     def ConsoleShow(self):
-        self.ConsoleCreate()
+        return self.ConsoleCreate()
 
     def ConsoleHidden(self):
-        console = getattr(BetterIncognitoInterface, 'console_window', None)
-        return console is None or self.ConsoleWindowHidden
+        with self._console_lock:
+            return not self._console_visible
 
     def ConsolePrint(self, text, kind="output"):
         self.ConsoleCreate()
@@ -1058,17 +1048,12 @@ class BetterIncognitoInterfaceAPI:
     def ConsoleSetTitle(self, title):
         title_text = str(title)
         self._console_title = title_text
-        console = getattr(BetterIncognitoInterface, 'console_window', None)
-        if console is not None:
+        window = self._attached_window
+        if window is not None and self._console_ready:
             try:
-                console.set_title(title_text)
+                window.evaluate_js(f"setConsoleTitle({json.dumps(title_text)});")
             except Exception:
                 pass
-            if self._console_ready:
-                try:
-                    console.evaluate_js(f"document.querySelector('.top-bar strong').textContent = {json.dumps(title_text)};")
-                except Exception:
-                    pass
 
     def ConsoleInputStart(self):
         with self._console_lock:
@@ -1123,15 +1108,15 @@ class BetterIncognitoInterfaceAPI:
     def ConsoleClear(self):
         with self._console_lock:
             self._console_messages.clear()
-        console = getattr(BetterIncognitoInterface, 'console_window', None)
-        if console is not None and self._console_ready:
+        window = self._attached_window
+        if window is not None and self._console_ready:
             try:
-                console.evaluate_js("document.querySelector('.output').innerHTML = '';")
+                window.evaluate_js("consoleClearOutput();")
             except Exception:
                 pass
 
     def messageHandler(self, data):
-        if not getattr(BetterIncognitoInterface, 'console_window', None):
+        if self._attached_window is None:
             return
         with self._console_lock:
             if self._closing:
@@ -1142,13 +1127,14 @@ class BetterIncognitoInterfaceAPI:
     def consoleLoaded(self):
         with self._console_lock:
             self._console_ready = True
+            visible = self._console_visible
+            title = self._console_title
             self._scheduleConsole()
-        self._sync_console_theme()
-        title = getattr(self, "_console_title", None)
-        console = getattr(BetterIncognitoInterface, 'console_window', None)
-        if title and console is not None:
+        window = self._attached_window
+        if window is not None:
             try:
-                console.evaluate_js(f"document.querySelector('.top-bar strong').textContent = {json.dumps(title)};")
+                window.evaluate_js(f"setConsoleVisible({'true' if visible else 'false'});")
+                window.evaluate_js(f"setConsoleTitle({json.dumps(title)});")
             except Exception:
                 pass
 
@@ -1166,9 +1152,11 @@ class BetterIncognitoInterfaceAPI:
                 return
             batch = [self._console_messages.popleft() for _ in range(min(256, len(self._console_messages)))]
         try:
-            window = BetterIncognitoInterface.console_window
+            window = self._attached_window
             if window is not None and batch:
                 window.evaluate_js(f'printMessages({json.dumps(batch)})')
+        except Exception:
+            pass
         finally:
             with self._console_lock:
                 self._console_timer = None
@@ -1241,7 +1229,6 @@ class BetterIncognitoInterfaceAPI:
 
 class BetterIncognitoInterface:
     main_window = None
-    console_window = None
     interface_api: BetterIncognitoInterfaceAPI = None
     instance = None
 
@@ -1259,6 +1246,7 @@ class BetterIncognitoInterface:
             min_size=(self.interface_api.MaxWidth, self.interface_api.MaxHeight)
         )
         self.interface_api._attached_window = self.main_window
+        self.main_window.events.loaded += self.interface_api.consoleLoaded
         self.main_window.events.closed += self.interface_api.stopConsole
         self.main_window.events.closed += self.interface_api.stopFileWatcher
         self.main_window.events.maximized += self.interface_api.mainWindowMaximized

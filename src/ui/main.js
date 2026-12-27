@@ -106,7 +106,6 @@ const minimize = document.querySelector('#minimize')
 const maximizeButton = document.querySelector('#maximize');
 const closeButton = document.querySelector('#close');
 const folderHeaders = document.querySelectorAll('.folder-header');
-const consoleButton = document.getElementById('console');
 const leftContainer = document.querySelector('.left-container');
 const resizeHandle = document.querySelector('.left-container-handle');
 const topIsland = document.querySelectorAll('.top-navigation > .icon-container')
@@ -4975,13 +4974,6 @@ if (closeButton) {
     });
 }
 
-if (consoleButton) {
-    consoleButton.addEventListener('click', function() {
-        consoleButton.blur();
-        pywebview.api.ConsoleWindow();
-    });
-}
-
 const folderAnimations = new WeakMap();
 
 function toggleFolder(header) {
@@ -5196,6 +5188,9 @@ settingsType2Buttons.forEach(button => {
             case 'reduceAnimations':
                 setAnimDuration(nextState ? '0.001s' : 'restore');
                 break;
+            case 'console':
+                window.setConsoleVisible(nextState, true);
+                break;
         }
     });
 });
@@ -5246,6 +5241,7 @@ if (resetEditorSettingsButton) {
         pywebview.api.topMost('disable');
         toggleWindowResize(false);
         setAnimDuration('restore');
+        window.setConsoleVisible(false, true);
         if (fontSizeSlider) {
             fontSizeSlider.value = String(editorSettingDefaults.fontSize);
             syncFontSizeSlider(true);
@@ -5395,16 +5391,16 @@ function initializeWorkspace() {
     toolsMain.className = 'workspace-tools-main';
     const toolsStatus = document.createElement('div');
     toolsStatus.className = 'workspace-tools-status';
-    toolsMain.append(executeButton, document.getElementById('clear'), document.getElementById('console'));
+    toolsMain.append(executeButton, document.getElementById('clear'));
     toolsStatus.append(document.querySelector('.holder'), attachButton);
     tools.append(toolsMain, toolsStatus);
     editorContainer.before(workspace);
-    workspace.append(editorContainer, tools);
+    const consolePanel = document.getElementById('consolePanel');
+    workspace.append(editorContainer, consolePanel, tools);
     toolbar.append(filesToggle);
     document.querySelector('.actions').remove();
     executeButton.title = 'Run script';
     document.getElementById('clear').title = 'Clear editor';
-    document.getElementById('console').title = 'Toggle console';
     document.getElementById('windowPanel').hidden = false;
     document.getElementById('editorPanel').hidden = true;
     themePanel.hidden = true;
@@ -5553,3 +5549,425 @@ resizeHandle.addEventListener('mousedown', initResize, false);
         if (event.key === 'Escape') hideTip(true);
     });
 })();
+
+/* Embedded console */
+const consoleController = (() => {
+    const panel = document.getElementById('consolePanel');
+    if (!panel) return null;
+    const titleElement = document.getElementById('consoleTitle');
+    const metaElement = document.getElementById('consoleMeta');
+    const consoleToggle = document.getElementById('consoleToggle');
+    const resizer = document.getElementById('consoleResizer');
+    const clearButton = document.getElementById('consoleClearButton');
+    const copyButton = document.getElementById('consoleCopyButton');
+    const output = document.getElementById('consoleOutput');
+    const jumpButton = document.getElementById('consoleJump');
+    const searchInput = document.getElementById('consoleFilter');
+    const searchClear = document.getElementById('consoleSearchClear');
+    const levelDropdown = document.getElementById('consoleLevelDropdown');
+    const levelTrigger = document.getElementById('consoleLevelTrigger');
+    const levelTriggerLabel = document.getElementById('consoleLevelTriggerLabel');
+    const levelTriggerCount = document.getElementById('consoleLevelTriggerCount');
+    const levelMenu = document.getElementById('consoleLevelMenu');
+    const filterOptions = Array.from(levelMenu.querySelectorAll('.console-level-option'));
+    const inputForm = document.getElementById('consoleInputForm');
+    const inputField = document.getElementById('consoleInput');
+    const inputSubmit = document.getElementById('consoleInputSubmit');
+    const levelLabels = { all: 'All', warning: 'Warnings', error: 'Errors' };
+    const messageTypeMapping = {
+        'Enum.MessageType.MessageOutput': 'message',
+        'Enum.MessageType.MessageInfo': 'info',
+        'Enum.MessageType.MessageError': 'error',
+        'Enum.MessageType.MessageWarning': 'warning'
+    };
+    const CLOSE_MARGIN = 28;
+    const CONSOLE_MIN_HEIGHT = 110;
+    const CONSOLE_DEFAULT_HEIGHT = 204;
+    const CONSOLE_EDITOR_RESERVE = 180;
+    const consoleReduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    let activeLevel = 'all';
+    let copyResetTimer = 0;
+    let updateQueued = false;
+    let inputRequest = null;
+    let checkingInput = false;
+
+    function isNearBottom() {
+        return output.scrollHeight - output.scrollTop - output.clientHeight <= CLOSE_MARGIN;
+    }
+    function scrollToLatest(behavior) {
+        output.scrollTo({
+            top: output.scrollHeight,
+            behavior: behavior || (consoleReduceMotion.matches ? 'auto' : 'smooth')
+        });
+    }
+    function updateJump() {
+        const canScroll = output.scrollHeight > output.clientHeight + 1;
+        jumpButton.hidden = !canScroll || isNearBottom();
+    }
+    function rowType(row) {
+        const type = row.dataset.type;
+        if (type) return type;
+        if (row.classList.contains('error')) return 'error';
+        if (row.classList.contains('warning')) return 'warning';
+        if (row.classList.contains('info')) return 'info';
+        return 'message';
+    }
+    function matchesFilters(row) {
+        if (activeLevel === 'warning' && rowType(row) !== 'warning') return false;
+        if (activeLevel === 'error' && rowType(row) !== 'error') return false;
+        const query = searchInput.value.trim().toLowerCase();
+        if (query && !(row.dataset.search || '').includes(query)) return false;
+        return true;
+    }
+    function applyFilters() {
+        const rows = Array.from(output.children);
+        let warnings = 0;
+        let errors = 0;
+        for (const row of rows) {
+            const type = rowType(row);
+            if (type === 'warning') warnings += 1;
+            if (type === 'error') errors += 1;
+            row.hidden = !matchesFilters(row);
+        }
+        const total = rows.length;
+        const counts = { all: total, warning: warnings, error: errors };
+        for (const option of filterOptions) {
+            const key = option.dataset.filter;
+            const badge = option.querySelector('.console-count');
+            if (badge) badge.textContent = String(counts[key] || 0);
+            option.dataset.nonzero = String((counts[key] || 0) > 0);
+            option.setAttribute('aria-selected', String(key === activeLevel));
+        }
+        levelTriggerLabel.textContent = levelLabels[activeLevel];
+        const activeCount = counts[activeLevel] || 0;
+        levelTriggerCount.textContent = String(activeCount);
+        levelTriggerCount.hidden = activeCount === 0;
+        levelTrigger.dataset.level = activeLevel;
+        if (metaElement) {
+            if (total === 0) metaElement.textContent = '0 lines';
+            else if (activeLevel === 'all') metaElement.textContent = total === 1 ? '1 line' : total + ' lines';
+            else metaElement.textContent = activeCount + ' of ' + total;
+        }
+        searchClear.hidden = searchInput.value === '';
+        updateJump();
+    }
+    function scheduleUpdate() {
+        if (updateQueued) return;
+        updateQueued = true;
+        requestAnimationFrame(() => {
+            updateQueued = false;
+            applyFilters();
+        });
+    }
+
+    const observer = new MutationObserver(scheduleUpdate);
+    observer.observe(output, { childList: true });
+
+    searchInput.addEventListener('input', () => {
+        applyFilters();
+        if (isNearBottom()) scrollToLatest('auto');
+    });
+    searchInput.addEventListener('keydown', event => {
+        if (event.key === 'Escape') {
+            if (searchInput.value) {
+                searchInput.value = '';
+                applyFilters();
+            } else {
+                searchInput.blur();
+            }
+            event.stopPropagation();
+        }
+    });
+    searchClear.addEventListener('click', () => {
+        searchInput.value = '';
+        applyFilters();
+        searchInput.focus();
+    });
+
+    function setLevelMenu(open, focusSelected = false) {
+        levelMenu.hidden = !open;
+        levelTrigger.setAttribute('aria-expanded', String(open));
+        if (open && focusSelected) {
+            const selected = filterOptions.find(option => option.dataset.filter === activeLevel);
+            (selected || filterOptions[0]).focus();
+        }
+    }
+    levelTrigger.addEventListener('click', () => setLevelMenu(levelMenu.hidden, true));
+    levelTrigger.addEventListener('keydown', event => {
+        if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+            event.preventDefault();
+            setLevelMenu(true, true);
+        }
+    });
+    filterOptions.forEach(option => {
+        option.addEventListener('click', () => {
+            activeLevel = option.dataset.filter;
+            setLevelMenu(false);
+            levelTrigger.focus();
+            applyFilters();
+            if (isNearBottom()) scrollToLatest('auto');
+        });
+    });
+    levelMenu.addEventListener('keydown', event => {
+        if (event.key === 'Escape') {
+            event.preventDefault();
+            event.stopPropagation();
+            setLevelMenu(false);
+            levelTrigger.focus();
+            return;
+        }
+        if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+        event.preventDefault();
+        const index = filterOptions.indexOf(document.activeElement);
+        const step = event.key === 'ArrowDown' ? 1 : -1;
+        const next = (index + step + filterOptions.length) % filterOptions.length;
+        filterOptions[next].focus();
+    });
+    document.addEventListener('pointerdown', event => {
+        if (!levelDropdown.contains(event.target)) setLevelMenu(false);
+    });
+    panel.addEventListener('keydown', event => {
+        if (!(event.ctrlKey || event.metaKey) || event.altKey || event.key.toLowerCase() !== 'f') return;
+        if (event.target === inputField) return;
+        event.preventDefault();
+        event.stopPropagation();
+        searchInput.focus();
+        searchInput.select();
+    });
+    output.addEventListener('scroll', updateJump, { passive: true });
+    jumpButton.addEventListener('click', () => scrollToLatest());
+
+    setInterval(async () => {
+        if (panel.hidden || document.hidden || checkingInput || !window.pywebview || !window.pywebview.api) return;
+        checkingInput = true;
+        try {
+            const id = await window.pywebview.api.ConsoleInputPending();
+            inputForm.hidden = !id;
+            if (id !== inputRequest) {
+                inputRequest = id;
+                inputField.value = '';
+                if (id && !panel.hidden) {
+                    inputField.focus();
+                    scrollToLatest('auto');
+                }
+            }
+        } catch (error) {
+            inputForm.hidden = true;
+        } finally {
+            checkingInput = false;
+        }
+    }, 100);
+    inputForm.addEventListener('submit', async event => {
+        event.preventDefault();
+        if (!inputRequest || inputField.disabled) return;
+        inputField.disabled = true;
+        if (inputSubmit) inputSubmit.disabled = true;
+        try {
+            if (await window.pywebview.api.ConsoleInputSubmit(inputRequest, inputField.value)) {
+                inputField.value = '';
+                inputForm.hidden = true;
+                inputRequest = null;
+            }
+        } catch (error) {
+        } finally {
+            inputField.disabled = false;
+            if (inputSubmit) inputSubmit.disabled = false;
+        }
+    });
+
+    function syncVisibilityState(open) {
+        if (!consoleToggle) return;
+        consoleToggle.setAttribute('data-enabled', String(open));
+        consoleToggle.setAttribute('aria-pressed', String(open));
+        consoleToggle.classList.toggle('on', open);
+    }
+    function setVisible(open, syncBackend = false) {
+        const next = Boolean(open);
+        if (panel.hidden === !next) {
+            syncVisibilityState(next);
+        } else {
+            panel.hidden = !next;
+            syncVisibilityState(next);
+            if (next) {
+                applyFilters();
+                scrollToLatest('auto');
+                if (!inputForm.hidden) inputField.focus();
+                requestAnimationFrame(() => {
+                    layoutActiveEditor();
+                    scrollToLatest('auto');
+                });
+            } else {
+                setLevelMenu(false);
+                layoutActiveEditor();
+                if (panel.contains(document.activeElement) && typeof document.activeElement.blur === 'function') {
+                    document.activeElement.blur();
+                }
+            }
+        }
+        if (syncBackend && window.pywebview && window.pywebview.api && pywebview.api.SetConsoleVisible) {
+            try {
+                const result = pywebview.api.SetConsoleVisible(next);
+                if (result && typeof result.catch === 'function') result.catch(() => {});
+            } catch (error) {}
+        }
+    }
+    function setTitle(title) {
+        if (titleElement) titleElement.textContent = String(title ?? 'Console');
+    }
+    function clear() {
+        output.innerHTML = '';
+        output.scrollTop = 0;
+        applyFilters();
+    }
+    function printMessages(messages) {
+        if (!Array.isArray(messages) || !messages.length) return;
+        const nearBottom = isNearBottom();
+        const fragment = document.createDocumentFragment();
+        for (const entry of messages) {
+            if (!Array.isArray(entry)) continue;
+            const message = entry[0];
+            const type = entry[1] || 'Enum.MessageType.MessageOutput';
+            const kind = messageTypeMapping[type] || 'message';
+            const now = new Date();
+            const hours = now.getHours().toString().padStart(2, '0');
+            const minutes = now.getMinutes().toString().padStart(2, '0');
+            const seconds = now.getSeconds().toString().padStart(2, '0');
+            const row = document.createElement('div');
+            row.className = 'console-log-row ' + kind;
+            row.dataset.type = kind;
+            const text = String(message);
+            row.dataset.search = text.toLowerCase();
+            const time = document.createElement('span');
+            time.className = 'console-log-time';
+            time.textContent = hours + ':' + minutes + ':' + seconds;
+            const mark = document.createElement('span');
+            mark.className = 'console-log-mark';
+            mark.setAttribute('aria-hidden', 'true');
+            const body = document.createElement('span');
+            body.className = 'console-log-message';
+            body.textContent = text;
+            row.append(time, mark, body);
+            fragment.appendChild(row);
+        }
+        if (!fragment.childNodes.length) return;
+        output.appendChild(fragment);
+        applyFilters();
+        if (nearBottom) scrollToLatest('auto');
+        else updateJump();
+    }
+
+    function consoleMaxHeight() {
+        const workspace = panel.parentElement;
+        const available = workspace ? workspace.clientHeight : window.innerHeight;
+        return Math.max(CONSOLE_MIN_HEIGHT, available - CONSOLE_EDITOR_RESERVE);
+    }
+    function setConsoleHeight(height) {
+        const next = Math.round(Math.min(Math.max(height, CONSOLE_MIN_HEIGHT), consoleMaxHeight()));
+        panel.style.height = next + 'px';
+        resizer.setAttribute('aria-valuenow', String(next));
+    }
+    let resizingConsole = false;
+    let resizeStartY = 0;
+    let resizeStartHeight = 0;
+    resizer.addEventListener('pointerdown', event => {
+        if (event.button !== 0) return;
+        event.preventDefault();
+        resizingConsole = true;
+        resizeStartY = event.clientY;
+        resizeStartHeight = panel.getBoundingClientRect().height;
+        panel.classList.add('resizing');
+        document.body.classList.add('console-resizing');
+        if (resizer.setPointerCapture) resizer.setPointerCapture(event.pointerId);
+    });
+    resizer.addEventListener('pointermove', event => {
+        if (!resizingConsole) return;
+        setConsoleHeight(resizeStartHeight + (resizeStartY - event.clientY));
+    });
+    function finishConsoleResize(event) {
+        if (!resizingConsole) return;
+        resizingConsole = false;
+        panel.classList.remove('resizing');
+        document.body.classList.remove('console-resizing');
+        if (event && resizer.hasPointerCapture && resizer.hasPointerCapture(event.pointerId)) {
+            resizer.releasePointerCapture(event.pointerId);
+        }
+        layoutActiveEditor();
+    }
+    resizer.addEventListener('pointerup', finishConsoleResize);
+    resizer.addEventListener('pointercancel', finishConsoleResize);
+    resizer.addEventListener('lostpointercapture', () => {
+        if (resizingConsole) finishConsoleResize(null);
+    });
+    resizer.addEventListener('dblclick', () => setConsoleHeight(CONSOLE_DEFAULT_HEIGHT));
+    resizer.addEventListener('keydown', event => {
+        let delta = null;
+        if (event.key === 'ArrowUp') delta = 16;
+        else if (event.key === 'ArrowDown') delta = -16;
+        else if (event.key === 'Home') delta = CONSOLE_MIN_HEIGHT - panel.getBoundingClientRect().height;
+        else if (event.key === 'End') delta = consoleMaxHeight() - panel.getBoundingClientRect().height;
+        if (delta === null) return;
+        event.preventDefault();
+        setConsoleHeight(panel.getBoundingClientRect().height + delta);
+    });
+    window.addEventListener('resize', () => {
+        const max = consoleMaxHeight();
+        resizer.setAttribute('aria-valuemax', String(max));
+        if (!panel.hidden && panel.getBoundingClientRect().height > max) setConsoleHeight(max);
+    });
+
+    function flashCopy(state, message) {
+        if (!copyButton) return;
+        clearTimeout(copyResetTimer);
+        copyButton.classList.remove('copied', 'failed');
+        if (state) copyButton.classList.add(state);
+        copyButton.dataset.tooltip = message;
+        copyResetTimer = setTimeout(() => {
+            copyButton.classList.remove('copied', 'failed');
+            copyButton.dataset.tooltip = 'Copy visible output';
+        }, 1300);
+    }
+    clearButton.addEventListener('click', () => {
+        clear();
+        if (window.pywebview && window.pywebview.api && pywebview.api.ConsoleClear) {
+            pywebview.api.ConsoleClear().catch(() => {});
+        }
+    });
+    copyButton.addEventListener('click', async () => {
+        const rows = Array.from(output.children).filter(row => !row.hidden);
+        const text = rows.map(row => {
+            const body = row.querySelector('.console-log-message');
+            return body ? body.textContent : row.textContent;
+        }).join('\n');
+        if (!text) {
+            flashCopy('failed', 'Nothing to copy');
+            return;
+        }
+        let copied = false;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            try {
+                await navigator.clipboard.writeText(text);
+                copied = true;
+            } catch (error) {}
+        }
+        if (!copied) {
+            const textarea = document.createElement('textarea');
+            textarea.value = text;
+            textarea.style.position = 'fixed';
+            textarea.style.opacity = '0';
+            document.body.appendChild(textarea);
+            textarea.select();
+            try {
+                copied = document.execCommand('copy');
+            } catch (error) {}
+            document.body.removeChild(textarea);
+        }
+        flashCopy(copied ? 'copied' : 'failed', copied ? 'Copied' : 'Copy failed');
+    });
+    applyFilters();
+    resizer.setAttribute('aria-valuemax', String(consoleMaxHeight()));
+    return { setVisible, setTitle, printMessages, clear };
+})();
+window.setConsoleVisible = (open, syncBackend = false) => consoleController?.setVisible(open, syncBackend);
+window.setConsoleTitle = title => consoleController?.setTitle(title);
+window.printMessages = messages => consoleController?.printMessages(messages);
+window.consoleClearOutput = () => consoleController?.clear();

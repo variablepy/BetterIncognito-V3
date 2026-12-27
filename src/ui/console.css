@@ -143,6 +143,9 @@ button { font-family: inherit; }
 }
 .window-button svg { width: 15px; height: 15px; stroke-width: 2; }
 .window-button:hover { background: var(--hover, #454545); color: var(--text, #e2e2e2); }
+.window-button .icon-restore { display: none; }
+.window-button[data-maximized="true"] .icon-maximize { display: none; }
+.window-button[data-maximized="true"] .icon-restore { display: block; }
 #close:hover { background: var(--accent, #cfa77e); color: var(--accentText, #1f1711); }
 
 /* Filtering */

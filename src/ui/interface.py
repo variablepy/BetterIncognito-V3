@@ -58,15 +58,27 @@ def workspace_target(file_name):
 
 
 def script_target(file_name):
-    name = str(file_name or "")
-    if not name or os.path.basename(name) != name or ":" in name or name in (".", ".."):
+    text = str(file_name or "").replace("\\", "/").strip()
+    if not text or text.startswith("/") or text.startswith("~"):
         raise ValueError("Invalid script filename")
-    path = os.path.join(scripts_path, name)
+    parts = []
+    for piece in text.split("/"):
+        if not piece or piece == ".":
+            continue
+        if piece == ".." or ":" in piece:
+            raise ValueError("Invalid script filename")
+        parts.append(validate_file_piece(piece))
+    if not parts:
+        raise ValueError("Invalid script filename")
     root = os.path.realpath(scripts_path)
-    target = os.path.realpath(path)
-    if os.path.normcase(os.path.commonpath([root, target])) != os.path.normcase(root):
+    target = os.path.realpath(os.path.join(root, *parts))
+    try:
+        inside = os.path.normcase(os.path.commonpath([root, target])) == os.path.normcase(root)
+    except ValueError:
+        inside = False
+    if not inside:
         raise ValueError("Invalid script filename")
-    return path
+    return target
 
 
 def validate_file_piece(piece):
@@ -395,6 +407,74 @@ class BetterIncognitoInterfaceAPI:
     def MinimizeWindow(self):
         self._attached_window.minimize()
 
+    def ToggleMaximizeWindow(self):
+        return self._toggleMaximize(self._attached_window)
+
+    def ToggleMaximizeConsole(self):
+        return self._toggleMaximize(getattr(BetterIncognitoInterface, 'console_window', None))
+
+    def _toggleMaximize(self, window):
+        if window is None:
+            return False
+        native = getattr(window, 'native', None)
+        if native is not None:
+            try:
+                import clr
+                clr.AddReference('System.Windows.Forms')
+                from System import Action
+                from System.Windows.Forms import FormWindowState, Screen
+            except Exception:
+                native = None
+            else:
+                result = {}
+
+                def toggle():
+                    try:
+                        form = window.native
+                        if form.WindowState == FormWindowState.Maximized:
+                            form.WindowState = FormWindowState.Normal
+                            result['maximized'] = False
+                        else:
+                            form.MaximizedBounds = Screen.FromControl(form).WorkingArea
+                            form.WindowState = FormWindowState.Maximized
+                            result['maximized'] = True
+                    except Exception:
+                        result['maximized'] = False
+
+                try:
+                    native.Invoke(Action(toggle))
+                    return result.get('maximized', False)
+                except Exception:
+                    return False
+        try:
+            if bool(getattr(window, 'maximized', False)):
+                window.restore()
+                return False
+            window.maximize()
+            return True
+        except Exception:
+            return False
+
+    def _syncMaximized(self, window, maximized):
+        if window is None:
+            return
+        try:
+            window.evaluate_js(f"setWindowMaximized({'true' if maximized else 'false'});")
+        except Exception:
+            pass
+
+    def mainWindowMaximized(self):
+        self._syncMaximized(self._attached_window, True)
+
+    def mainWindowRestored(self):
+        self._syncMaximized(self._attached_window, False)
+
+    def consoleWindowMaximized(self):
+        self._syncMaximized(getattr(BetterIncognitoInterface, 'console_window', None), True)
+
+    def consoleWindowRestored(self):
+        self._syncMaximized(getattr(BetterIncognitoInterface, 'console_window', None), False)
+
     def CloseWindow(self):
         self.stopConsole()
         self.stopFileWatcher()
@@ -409,12 +489,19 @@ class BetterIncognitoInterfaceAPI:
     def FetchStoredScripts(self):
         scripts = []
         if os.path.isdir(scripts_path):
-            for directory in sorted(os.listdir(scripts_path)):
-                if directory.endswith(('.lua', '.luau', '.txt')):
-                    filePath = os.path.join(scripts_path, directory)
+            for root, dirs, names in os.walk(scripts_path):
+                dirs.sort()
+                relative_root = os.path.relpath(root, scripts_path).replace(os.sep, '/')
+                if relative_root != '.':
+                    scripts.append({'name': relative_root, 'type': 'folder'})
+                for name in sorted(names):
+                    if not name.lower().endswith(('.lua', '.luau', '.txt')):
+                        continue
+                    file_path = os.path.join(root, name)
+                    relative = os.path.relpath(file_path, scripts_path).replace(os.sep, '/')
                     try:
-                        with open(filePath, 'r', encoding='utf-8') as file:
-                            scripts.append({'name': directory, 'content': file.read()})
+                        with open(file_path, 'r', encoding='utf-8') as file:
+                            scripts.append({'name': relative, 'content': file.read()})
                     except (OSError, UnicodeDecodeError):
                         continue
         return json.dumps(scripts)
@@ -459,16 +546,12 @@ class BetterIncognitoInterfaceAPI:
             return target, "/".join(parts)
         if root == 'scripts':
             target = script_target(file_name)
-            return target, os.path.basename(target)
+            relative = os.path.relpath(target, os.path.realpath(scripts_path)).replace(os.sep, "/")
+            return target, relative
         raise ValueError("Invalid file root")
 
     def _cleanNewRelativeName(self, new_name, root):
         text = str(new_name or "").replace("\\", "/").strip()
-        if root == 'scripts':
-            piece = validate_file_piece(text)
-            if not piece.lower().endswith(('.lua', '.luau', '.txt')):
-                piece += '.lua'
-            return piece
         pieces = text.split("/")
         clean = []
         for piece in pieces:
@@ -478,6 +561,8 @@ class BetterIncognitoInterfaceAPI:
             clean.append(validate_file_piece(stripped))
         if not clean:
             raise ValueError("Invalid filename")
+        if root == 'scripts' and not clean[-1].lower().endswith(('.lua', '.luau', '.txt')):
+            clean[-1] += '.lua'
         return "/".join(clean)
 
     def RenameStoredFile(self, file_name, new_name, root):
@@ -527,10 +612,8 @@ class BetterIncognitoInterfaceAPI:
                     break
                 except FileExistsError:
                     counter += 1
-            if root == 'workspace':
-                folder = relative.rsplit("/", 1)[0] + "/" if "/" in relative else ""
-                return folder + candidate_name
-            return candidate_name
+            folder = relative.rsplit("/", 1)[0] + "/" if "/" in relative else ""
+            return folder + candidate_name
 
     def RevealStoredFile(self, file_name, root):
         if root not in ('scripts', 'workspace'):
@@ -572,6 +655,9 @@ class BetterIncognitoInterfaceAPI:
         if os.path.isdir(workspace_path):
             for root, dirs, names in os.walk(workspace_path):
                 dirs.sort()
+                relative_root = os.path.relpath(root, workspace_path).replace(os.sep, '/')
+                if relative_root != '.':
+                    files.append({'name': relative_root, 'type': 'folder'})
                 for name in sorted(names):
                     path = os.path.join(root, name)
                     relative = os.path.relpath(path, workspace_path).replace(os.sep, "/")
@@ -643,9 +729,10 @@ class BetterIncognitoInterfaceAPI:
             if file.get('root') == 'workspace':
                 self.SaveWorkspaceFile(file_name, content)
                 continue
-            if not file_name.endswith(('.lua', '.luau', '.txt')):
+            if not file_name.lower().endswith(('.lua', '.luau', '.txt')):
                 file_name += '.lua'
-            file_path = os.path.join(scripts_path, file_name)
+            file_path = script_target(file_name)
+            os.makedirs(os.path.dirname(file_path), exist_ok=True)
             with open(file_path, 'w', encoding='utf-8') as f:
                 f.write(content)
 
@@ -698,10 +785,10 @@ class BetterIncognitoInterfaceAPI:
 
     def CreateScriptFile(self, file_name):
         file_path = script_target(file_name)
-        if not file_name.endswith(('.lua', '.luau', '.txt')):
+        if not os.path.basename(file_path).lower().endswith(('.lua', '.luau', '.txt')):
             raise ValueError("Use a .lua, .luau or .txt filename")
-        os.makedirs(scripts_path, exist_ok=True)
-        content = '' if file_name.endswith('.txt') else 'print("BetterIncognito-V3 On Top!")'
+        os.makedirs(os.path.dirname(file_path), exist_ok=True)
+        content = '' if file_path.lower().endswith('.txt') else 'print("BetterIncognito-V3 On Top!")'
         with open(file_path, 'x', encoding='utf-8') as file:
             file.write(content)
         return content
@@ -757,10 +844,10 @@ class BetterIncognitoInterfaceAPI:
         return json.dumps({'status': 'saved', 'name': name})
 
     def SaveScriptFile(self, file_name, content):
-        if not file_name.endswith(('.lua', '.luau', '.txt')):
-            file_name += '.lua'
-        os.makedirs(scripts_path, exist_ok=True)
-        file_path = os.path.join(scripts_path, file_name)
+        file_path = script_target(file_name)
+        if not os.path.basename(file_path).lower().endswith(('.lua', '.luau', '.txt')):
+            file_path = script_target(file_name + '.lua')
+        os.makedirs(os.path.dirname(file_path), exist_ok=True)
         with open(file_path, 'w', encoding='utf-8') as file:
             file.write(content)
 
@@ -910,6 +997,8 @@ class BetterIncognitoInterfaceAPI:
                 js_api=self
             )
             BetterIncognitoInterface.console_window.events.loaded += self.consoleLoaded
+            BetterIncognitoInterface.console_window.events.maximized += self.consoleWindowMaximized
+            BetterIncognitoInterface.console_window.events.restored += self.consoleWindowRestored
 
     def MinimizeConsole(self):
         console = getattr(BetterIncognitoInterface, 'console_window', None)
@@ -1172,6 +1261,8 @@ class BetterIncognitoInterface:
         self.interface_api._attached_window = self.main_window
         self.main_window.events.closed += self.interface_api.stopConsole
         self.main_window.events.closed += self.interface_api.stopFileWatcher
+        self.main_window.events.maximized += self.interface_api.mainWindowMaximized
+        self.main_window.events.restored += self.interface_api.mainWindowRestored
 
         EventManager.subscribe('error_message', lambda data: self.interface_api.messageHandler(data))
         EventManager.subscribe("notification", lambda data: self.interface_api.Notify(data.get("type", "info"), data.get("message", "")))

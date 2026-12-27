@@ -1709,9 +1709,9 @@ class handler(BaseHTTPRequestHandler):
                     return
                 self.send(200, "ok")
                 return
-            raw = bytecode.compile(bytecode.wrapsource(source), 0, 1)
+            raw = bytecode.compilewrapped(source, 0, 1)
             if not raw:
-                self.send(422, bytecode.error or "compile failed")
+                self.send(422, bytecode.formaterror("", name))
                 return
             blob = bytecode.buildblob(raw)
             if not blob:
@@ -1878,11 +1878,9 @@ class bridge:
         node = holder.findchild(name)
         if node is None or not node.addr:
             return (False, "the listener did not create " + name)
-        wrapped = bytecode.wrapsource(source)
-        raw = bytecode.compile(wrapped, 0, 1)
+        raw = bytecode.compilewrapped(source, 0, 1)
         if not raw:
-            label = chunkname if chunkname else name
-            return (False, "compile failed: " + label + ": " + bytecode.lasterror())
+            return (False, bytecode.formaterror(chunkname or "", name))
         blob = bytecode.buildblob(raw)
         if not blob:
             return (False, "sign failed")

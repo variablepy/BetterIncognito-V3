@@ -103,6 +103,7 @@ setInterval(() => {
     if (!injecting && !document.hidden) refreshStatus();
 }, 3000);
 const minimize = document.querySelector('#minimize')
+const maximizeButton = document.querySelector('#maximize');
 const closeButton = document.querySelector('#close');
 const folderHeaders = document.querySelectorAll('.folder-header');
 const consoleButton = document.getElementById('console');
@@ -121,6 +122,18 @@ function setToggleVisual(button, enabled) {
     button.setAttribute('aria-pressed', String(enabled));
     button.classList.toggle('on', enabled);
 }
+
+function setRangeProgress(input) {
+    if (!input) return;
+    const min = Number(input.min || 0);
+    const max = Number(input.max || 100);
+    const value = Number(input.value || 0);
+    const ratio = max > min ? (value - min) / (max - min) : 0;
+    const clamped = Math.min(1, Math.max(0, ratio));
+    input.style.setProperty('--range-progress', (clamped * 100).toFixed(2) + '%');
+}
+
+document.querySelectorAll('.settings-page input[type="range"]').forEach(setRangeProgress);
 
 const mainBackground = document.querySelector('.main-background');
 const settingsBackground = document.querySelector('.settings-background');
@@ -1811,6 +1824,7 @@ function displayImage(image, dim) {
     imageData = image;
     dimming = dim;
     imageDim.value = dim;
+    setRangeProgress(imageDim);
     document.getElementById('dimValue').value = dim + '%';
     const root = document.documentElement;
     root.classList.toggle('with-wallpaper', !!image);
@@ -1997,6 +2011,7 @@ imageFile.addEventListener('change', () => {
 });
 imageDim.addEventListener('input', () => {
     dimming = Number(imageDim.value);
+    setRangeProgress(imageDim);
     document.getElementById('dimValue').value = dimming + '%';
     document.documentElement.style.setProperty('--image-opacity', String(1 - dimming / 100));
     updateThemeActions();
@@ -3610,7 +3625,7 @@ function registerEditorActions(editor) {
     });
 }
 
-function beginNewFile(root = 'scripts') {
+function beginNewFile(root = 'scripts', folderPath = '') {
     if (activeFileInput && activeFileInput.isConnected) {
         activeFileInput.focus();
         return;
@@ -3629,6 +3644,7 @@ function beginNewFile(root = 'scripts') {
     const input = document.createElement('input');
     input.className = 'file-name-input';
     input.placeholder = root === 'workspace' ? 'Filename or folder/file.lua' : 'New script.lua';
+    if (folderPath) input.value = folderPath + '/';
     input.setAttribute('aria-label', 'New filename; Enter to create, Escape to cancel');
     activeFileInput = input;
     file.appendChild(input);
@@ -3875,6 +3891,8 @@ leftContainer.addEventListener('contextmenu', event => {
     const root = explorerRootAt(event);
     const container = event.target.closest('.files-container');
     const row = event.target.closest('.file');
+    const folderRow = event.target.closest('.folder-row');
+    const folderPath = folderRow && folderRow.getAttribute('data-folder-path');
     const data = container && fileContainers.get(container);
     const file = data && row && data.get(row);
     const name = file && tabFileName(root, file.name);
@@ -3892,8 +3910,16 @@ leftContainer.addEventListener('contextmenu', event => {
             { label: 'Delete', danger: true, run: () => deleteStoredFile(file, root) },
             { separator: true }
         );
+    } else if (folderPath) {
+        items.push(
+            { label: root === 'workspace' ? 'New File' : 'New Script', run: () => beginNewFile(root, folderPath) },
+            { label: 'Reveal in Explorer', run: () => revealStoredFile(folderPath, root) },
+            { separator: true }
+        );
     }
-    items.push({ label: root === 'workspace' ? 'New File' : 'New Script', run: () => beginNewFile(root) });
+    if (!folderPath) {
+        items.push({ label: root === 'workspace' ? 'New File' : 'New Script', run: () => beginNewFile(root) });
+    }
     if (root !== 'workspace') {
         items.push({ label: 'New Tab', shortcut: 'Ctrl+N', run: () => createTab() });
     }
@@ -3906,6 +3932,27 @@ leftContainer.addEventListener('contextmenu', event => {
 });
 
 const fileContainers = new WeakMap();
+const expandedExplorerFolders = new WeakMap();
+
+function explorerExpandedSet(container) {
+    let expanded = expandedExplorerFolders.get(container);
+    if (!expanded) {
+        expanded = new Set();
+        expandedExplorerFolders.set(container, expanded);
+    }
+    return expanded;
+}
+
+function toggleExplorerFolder(row, container) {
+    const item = row.closest('.folder-item');
+    const path = row.getAttribute('data-folder-path');
+    if (!item || !path) return;
+    const expanded = !item.classList.toggle('collapsed');
+    row.setAttribute('aria-expanded', String(expanded));
+    const set = explorerExpandedSet(container);
+    if (expanded) set.add(path);
+    else set.delete(path);
+}
 
 function openStoredFile(file, source) {
     if (source === 'workspace' && file.binary) {
@@ -3923,13 +3970,121 @@ function bindFileContainer(container, source) {
     fileContainers.set(container, fileData);
     container.addEventListener('click', function(event) {
         const target = event.target;
+        const folderRow = target && target.closest ? target.closest('.folder-row') : null;
+        if (folderRow && container.contains(folderRow)) {
+            toggleExplorerFolder(folderRow, container);
+            return;
+        }
         const fileDiv = target && target.closest ? target.closest('.file') : null;
         if (!fileDiv || !container.contains(fileDiv)) return;
         const fileObj = fileData.get(fileDiv);
         if (!fileObj) return;
         openStoredFile(fileObj, source);
     });
+    container.addEventListener('keydown', function(event) {
+        if (event.key !== 'Enter' && event.key !== ' ') return;
+        const folderRow = event.target && event.target.closest ? event.target.closest('.folder-row') : null;
+        if (!folderRow || !container.contains(folderRow)) return;
+        event.preventDefault();
+        toggleExplorerFolder(folderRow, container);
+    });
     return fileData;
+}
+
+function compareExplorerNames(a, b) {
+    return a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
+}
+
+function buildExplorerTree(filesArray) {
+    const root = { folders: new Map(), files: [] };
+    const ensureFolder = path => {
+        let node = root;
+        let built = '';
+        for (const part of path.split('/').filter(Boolean)) {
+            built = built ? built + '/' + part : part;
+            let child = node.folders.get(part);
+            if (!child) {
+                child = { name: part, path: built, folders: new Map(), files: [] };
+                node.folders.set(part, child);
+            }
+            node = child;
+        }
+        return node;
+    };
+    filesArray.forEach(entry => {
+        if (!entry || typeof entry.name !== 'string') return;
+        const normalized = entry.name.replace(/\\/g, '/').replace(/^\/+|\/+$/g, '');
+        if (!normalized) return;
+        if (entry.type === 'folder') {
+            ensureFolder(normalized);
+            return;
+        }
+        const slash = normalized.lastIndexOf('/');
+        const parentPath = slash >= 0 ? normalized.slice(0, slash) : '';
+        const displayName = slash >= 0 ? normalized.slice(slash + 1) : normalized;
+        ensureFolder(parentPath).files.push({ entry: entry, displayName: displayName, path: normalized });
+    });
+    return root;
+}
+
+const explorerFolderIcon = '<svg class="folder-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>' +
+    '<svg class="folder-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>';
+
+function renderExplorerBranch(node, depth, parent, fileData, expandedSet) {
+    const folders = Array.from(node.folders.values()).sort((a, b) => compareExplorerNames(a.name, b.name));
+    const files = node.files.slice().sort((a, b) => compareExplorerNames(a.displayName, b.displayName));
+    for (const folder of folders) {
+        const folderItem = document.createElement('div');
+        folderItem.className = 'folder-item';
+        const isExpanded = expandedSet.has(folder.path);
+        if (!isExpanded) folderItem.classList.add('collapsed');
+
+        const row = document.createElement('div');
+        row.className = 'folder-row';
+        row.setAttribute('role', 'button');
+        row.setAttribute('tabindex', '0');
+        row.setAttribute('aria-expanded', String(isExpanded));
+        row.setAttribute('data-folder-path', folder.path);
+        row.title = folder.path;
+        row.style.setProperty('--indent', (depth * 12) + 'px');
+        row.innerHTML = explorerFolderIcon;
+
+        const label = document.createElement('span');
+        label.className = 'folder-name';
+        label.textContent = folder.name;
+        row.appendChild(label);
+
+        const children = document.createElement('div');
+        children.className = 'folder-children';
+        renderExplorerBranch(folder, depth + 1, children, fileData, expandedSet);
+
+        folderItem.appendChild(row);
+        folderItem.appendChild(children);
+        parent.appendChild(folderItem);
+    }
+    for (const item of files) {
+        const fileObj = item.entry;
+        const fileWrapper = document.createElement('div');
+        fileWrapper.className = 'file-wrapper';
+
+        const fileDiv = document.createElement('div');
+        fileDiv.className = 'file';
+        fileDiv.title = fileObj.name;
+        fileDiv.style.setProperty('--indent', (depth * 12) + 'px');
+        fileData.set(fileDiv, fileObj);
+
+        const icon = document.createElement('span');
+        icon.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/></svg>';
+        fileDiv.appendChild(icon);
+
+        const textNode = document.createElement('span');
+        textNode.className = 'file-name';
+        textNode.textContent = item.displayName;
+        fileDiv.appendChild(textNode);
+
+        fileWrapper.appendChild(fileDiv);
+        parent.appendChild(fileWrapper);
+    }
 }
 
 function renderFiles(filesArray, container, source) {
@@ -3944,27 +4099,8 @@ function renderFiles(filesArray, container, source) {
         return true;
     }
     const fragment = document.createDocumentFragment();
-    filesArray.forEach(fileObj => {
-        const fileWrapper = document.createElement('div');
-        fileWrapper.className = 'file-wrapper';
-
-        const fileDiv = document.createElement('div');
-        fileDiv.className = 'file';
-        fileDiv.title = fileObj.name;
-        fileData.set(fileDiv, fileObj);
-
-        const icon = document.createElement('span');
-        icon.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/></svg>';
-        fileDiv.appendChild(icon);
-
-        const textNode = document.createElement('span');
-        textNode.className = 'file-name';
-        textNode.textContent = fileObj.name;
-        fileDiv.appendChild(textNode);
-
-        fileWrapper.appendChild(fileDiv);
-        fragment.appendChild(fileWrapper);
-    });
+    const tree = buildExplorerTree(filesArray);
+    renderExplorerBranch(tree, 0, fragment, fileData, explorerExpandedSet(container));
     container.appendChild(fragment);
     return true;
 }
@@ -4818,6 +4954,21 @@ if (minimize) {
     });
 }
 
+function setWindowMaximized(maximized) {
+    if (!maximizeButton) return;
+    const active = Boolean(maximized);
+    maximizeButton.dataset.maximized = String(active);
+    const label = active ? 'Restore' : 'Maximize';
+    maximizeButton.setAttribute('aria-label', label);
+    maximizeButton.dataset.tooltip = label;
+}
+
+if (maximizeButton) {
+    maximizeButton.addEventListener('click', function() {
+        pywebview.api.ToggleMaximizeWindow()
+    });
+}
+
 if (closeButton) {
     closeButton.addEventListener('click', function() {
         pywebview.api.CloseWindow()
@@ -4870,7 +5021,12 @@ function toggleFolder(header) {
 }
 
 folderHeaders.forEach(header => {
-    header.setAttribute('aria-expanded', 'true');
+    const wrapper = header.parentElement.querySelector('.files-container-wrapper');
+    const collapsed = Boolean(wrapper && wrapper.classList.contains('collapsed'));
+    if (wrapper) wrapper.inert = collapsed;
+    header.setAttribute('aria-expanded', String(!collapsed));
+    const arrow = header.querySelector('.folder-arrow');
+    if (arrow) arrow.classList.toggle('rotated', !collapsed);
     header.addEventListener('click', () => toggleFolder(header));
 });
 
@@ -5044,13 +5200,40 @@ settingsType2Buttons.forEach(button => {
     });
 });
 
-if (fontSizeSlider) {
-    fontSizeSlider.addEventListener('input', () => {
-        const size = Math.min(28, Math.max(10, Number(fontSizeSlider.value) || editorSettingDefaults.fontSize));
-        const valueLabel = fontSizeSlider.parentElement.querySelector('.slider-value');
-        if (valueLabel) valueLabel.textContent = `${size}px`;
+let appliedFontSize = editorSettingDefaults.fontSize;
+
+function syncFontSizeSlider(snap = false) {
+    if (!fontSizeSlider) return;
+    const raw = Math.min(28, Math.max(10, Number(fontSizeSlider.value) || editorSettingDefaults.fontSize));
+    const size = Math.round(raw);
+    if (snap) fontSizeSlider.value = String(size);
+    setRangeProgress(fontSizeSlider);
+    fontSizeSlider.setAttribute('aria-valuetext', `${size} pixels`);
+    const valueLabel = fontSizeSlider.parentElement.querySelector('.slider-value');
+    if (valueLabel) valueLabel.textContent = `${size}px`;
+    if (appliedFontSize !== size) {
+        appliedFontSize = size;
         if (sharedEditor) sharedEditor.updateOptions({ fontSize: size });
+    }
+}
+
+if (fontSizeSlider) {
+    fontSizeSlider.addEventListener('input', () => syncFontSizeSlider());
+    fontSizeSlider.addEventListener('change', () => syncFontSizeSlider(true));
+    fontSizeSlider.addEventListener('keydown', event => {
+        const keys = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End'];
+        if (!keys.includes(event.key)) return;
+        event.preventDefault();
+        const current = Math.round(Number(fontSizeSlider.value) || editorSettingDefaults.fontSize);
+        let next = current;
+        if (event.key === 'ArrowLeft' || event.key === 'ArrowDown' || event.key === 'PageDown') next = current - (event.key === 'PageDown' ? 2 : 1);
+        else if (event.key === 'ArrowRight' || event.key === 'ArrowUp' || event.key === 'PageUp') next = current + (event.key === 'PageUp' ? 2 : 1);
+        else if (event.key === 'Home') next = 10;
+        else if (event.key === 'End') next = 28;
+        fontSizeSlider.value = String(Math.min(28, Math.max(10, next)));
+        syncFontSizeSlider(true);
     });
+    syncFontSizeSlider(true);
 }
 
 if (resetEditorSettingsButton) {
@@ -5065,9 +5248,7 @@ if (resetEditorSettingsButton) {
         setAnimDuration('restore');
         if (fontSizeSlider) {
             fontSizeSlider.value = String(editorSettingDefaults.fontSize);
-            const valueLabel = fontSizeSlider.parentElement.querySelector('.slider-value');
-            if (valueLabel) valueLabel.textContent = `${editorSettingDefaults.fontSize}px`;
-            if (sharedEditor) sharedEditor.updateOptions({ fontSize: editorSettingDefaults.fontSize });
+            syncFontSizeSlider(true);
         }
         notify('info', 'Window and editor preferences reset.');
     });
@@ -5128,7 +5309,7 @@ let dragRequestPending = false;
 
 function beginWindowDrag(event) {
     if (event.button !== 0 || activeFileConfirmation || dragRequestPending) return;
-    if (event.target.closest('#minimize, #close, .top-navigation, button, input, textarea, select, a, [role="button"]')) return;
+    if (event.target.closest('#minimize, #maximize, #close, .top-navigation, button, input, textarea, select, a, [role="button"]')) return;
     if (!window.pywebview || !window.pywebview.api) return;
     event.preventDefault();
     event.stopPropagation();

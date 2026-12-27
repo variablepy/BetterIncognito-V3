@@ -46,6 +46,7 @@ function applyConsoleTheme(colors) {
 }
 
 const minimize = document.getElementById('minimize');
+const maximizeButton = document.getElementById('maximize');
 const closeButton = document.getElementById('close');
 const clearButton = document.getElementById('clear');
 const copyButton = document.getElementById('copy');
@@ -265,6 +266,19 @@ function printMessages(messages) {
 
 if (minimize) {
     minimize.addEventListener('click', () => window.pywebview.api.MinimizeConsole());
+}
+
+function setWindowMaximized(maximized) {
+    if (!maximizeButton) return;
+    const active = Boolean(maximized);
+    maximizeButton.dataset.maximized = String(active);
+    const label = active ? 'Restore' : 'Maximize';
+    maximizeButton.setAttribute('aria-label', label);
+    maximizeButton.dataset.tooltip = label;
+}
+
+if (maximizeButton) {
+    maximizeButton.addEventListener('click', () => window.pywebview.api.ToggleMaximizeConsole());
 }
 
 if (closeButton) {

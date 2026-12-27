@@ -1,5 +1,7 @@
 import ctypes
 import os
+import re
+import threading
 
 from ..update import paths
 
@@ -14,6 +16,14 @@ vectortype = b"Vector3"
 
 library = None
 error = ""
+_state = threading.local()
+
+def seterror(message, wrapped=False, source=None):
+    global error
+    error = message
+    _state.error = message
+    _state.wrapped = wrapped
+    _state.source = source
 
 def dllpath():
     return paths.compilepath()
@@ -53,7 +63,23 @@ def loadlibrary():
         ctypes.POINTER(ctypes.c_char_p),
         ctypes.POINTER(ctypes.c_uint),
     ]
+    try:
+        library.ezlasterror.restype = ctypes.c_char_p
+        library.ezlasterror.argtypes = []
+    except AttributeError:
+        pass
     return library
+
+def readlasterror(active):
+    try:
+        message = active.ezlasterror()
+    except Exception:
+        return ""
+    if not message:
+        return ""
+    if isinstance(message, bytes):
+        message = message.decode("utf-8", "replace")
+    return message.replace("\x00", "").strip()
 
 def compile(source, debuglevel=0, optimizationlevel=1):
     global error
@@ -78,14 +104,17 @@ def compile(source, debuglevel=0, optimizationlevel=1):
         ctypes.byref(length),
     )
     if status != 0 or not out:
-        error = "luau compilation failed with status " + str(status)
+        message = readlasterror(active)
+        seterror(message or ("luau compilation failed with status " + str(status)))
+        if out:
+            active.ezfree(out)
         return b""
     blob = ctypes.string_at(out, length.value)
     active.ezfree(out)
-    error = ""
+    seterror("")
     return blob
 
-def wrapsource(source):
+def wrapheader(source):
     source = source.removeprefix("\ufeff")
     lines = source.splitlines(keepends=True)
     header = []
@@ -96,13 +125,55 @@ def wrapsource(source):
             break
         header.append(line)
         index += 1
+    return header, lines[index:]
+
+def wrapsource(source):
+    header, body = wrapheader(source)
     prefix = "".join(header)
     if prefix and not prefix.endswith(("\n", "\r")):
         prefix += "\n"
-    return prefix + "return function(...)\n" + "".join(lines[index:]) + "\nend"
+    return prefix + "return function(...)\n" + "".join(body) + "\nend"
+
+def compilewrapped(source, debuglevel=0, optimizationlevel=1):
+    raw = compile(wrapsource(source), debuglevel, optimizationlevel)
+    if raw:
+        return raw
+    wrappererror = lasterror()
+    fallback = compile(source, debuglevel, optimizationlevel)
+    if not fallback:
+        return b""
+    seterror(wrappererror, True, source)
+    return b""
+
+def formaterror(chunkname="", fallback=""):
+    source = getattr(_state, "source", None) if getattr(_state, "wrapped", False) else None
+    return formatdiagnostic(lasterror(), chunkname, fallback, source)
+
+def formatdiagnostic(message, chunkname="", fallback="", source=None):
+    text = (message or "").replace("\x00", "").strip()
+    if not text:
+        text = "luau compilation failed"
+    name = chunkname[1:] if chunkname.startswith("=") else chunkname
+    if not name:
+        name = fallback or ""
+    match = re.match(r"^:(\d+):\s*(.*)$", text, re.S)
+    if match:
+        line = int(match.group(1))
+        detail = match.group(2).strip()
+        if source is not None:
+            header, _ = wrapheader(source)
+            if line > len(header):
+                line -= 1
+        if line < 1:
+            line = 1
+        if name:
+            return f"{name}:{line}: {detail}"
+        return f"{line}: {detail}"
+    if name and not re.match(r"^[^:\s]+:\d+:", text):
+        return f"{name}: {text}"
+    return text
 
 def sign(bytecodeblob):
-    global error
     if not bytecodeblob:
         return b""
     active = loadlibrary()
@@ -117,11 +188,11 @@ def sign(bytecodeblob):
         ctypes.byref(length),
     )
     if status != 0 or not out:
-        error = "signing failed with status " + str(status)
+        seterror("signing failed with status " + str(status))
         return b""
     signed = ctypes.string_at(out, length.value)
     active.ezfree(out)
-    error = ""
+    seterror("")
     return signed
 
 def buildblob(bytecodeblob):
@@ -140,24 +211,16 @@ def unpack(blob):
 
 def lasterror():
     active = loadlibrary()
-    if active is None:
-        return error or "luau compilation failed"
-    try:
-        active.ezlasterror.restype = ctypes.c_char_p
-        active.ezlasterror.argtypes = []
-        message = active.ezlasterror()
+    if active is not None:
+        message = readlasterror(active)
         if message:
-            text = message.decode("utf-8", "replace").strip()
-            if text:
-                return text
-    except Exception:
-        pass
-    return error or "luau compilation failed"
+            return message
+    return getattr(_state, "error", "") or error or "luau compilation failed"
 
 
 def verify_bytecode(raw):
     if not raw:
-        return (False, error or "compile failed")
+        return (False, lasterror())
     if raw[0] != 0x0E:
         return (False, "unexpected bytecode version")
     from . import opcode

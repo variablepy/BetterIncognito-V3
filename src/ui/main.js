@@ -5819,7 +5819,7 @@ const consoleController = (() => {
         output.scrollTop = 0;
         applyFilters();
     }
-    function printMessages(messages) {
+    function consolePrintMessages(messages) {
         if (!Array.isArray(messages) || !messages.length) return;
         const nearBottom = isNearBottom();
         const fragment = document.createDocumentFragment();
@@ -5851,6 +5851,7 @@ const consoleController = (() => {
         }
         if (!fragment.childNodes.length) return;
         output.appendChild(fragment);
+        while (output.childElementCount > 2000) output.firstElementChild.remove();
         applyFilters();
         if (nearBottom) scrollToLatest('auto');
         else updateJump();
@@ -5965,9 +5966,9 @@ const consoleController = (() => {
     });
     applyFilters();
     resizer.setAttribute('aria-valuemax', String(consoleMaxHeight()));
-    return { setVisible, setTitle, printMessages, clear };
+    return { setVisible, setTitle, consolePrintMessages, clear };
 })();
 window.setConsoleVisible = (open, syncBackend = false) => consoleController?.setVisible(open, syncBackend);
 window.setConsoleTitle = title => consoleController?.setTitle(title);
-window.printMessages = messages => consoleController?.printMessages(messages);
+window.consolePrintMessages = messages => consoleController?.consolePrintMessages(messages);
 window.consoleClearOutput = () => consoleController?.clear();

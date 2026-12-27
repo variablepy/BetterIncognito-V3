@@ -28,6 +28,7 @@ from src.ui.filewatcher import DirectoryWatcher
 
 scripts_path = paths.scriptsdir()
 main_ui_path = os.path.join(basedir, "src", "ui", "main.html")
+rconsole_ui_path = os.path.join(basedir, "src", "ui", "rconsole.html")
 workspace_path = paths.workspacedir()
 save_path = os.path.join(paths.appdatadir(), "save.json")
 
@@ -109,11 +110,21 @@ class BetterIncognitoInterfaceAPI:
         self._console_lock = threading.Lock()
         self._console_input = None
         self._console_input_counter = 0
-        self._console_messages = deque()
+        self._console_messages = deque(maxlen=2000)
         self._console_timer = None
         self._console_ready = False
         self._console_visible = self._console_preference()
         self._console_title = "Console"
+        self._rconsole_lock = threading.Lock()
+        self._rconsole_window_lock = threading.RLock()
+        self._rconsole_window = None
+        self._rconsole_input = None
+        self._rconsole_input_counter = 0
+        self._rconsole_messages = deque(maxlen=2000)
+        self._rconsole_timer = None
+        self._rconsole_ready = False
+        self._rconsole_visible = False
+        self._rconsole_title = "RConsole"
         self._closing = False
         self._file_watch_lock = threading.Lock()
         self._file_watcher = None
@@ -467,6 +478,28 @@ class BetterIncognitoInterfaceAPI:
 
     def mainWindowRestored(self):
         self._syncMaximized(self._attached_window, False)
+
+    def mainLoaded(self):
+        with self._console_lock:
+            self._console_ready = True
+            visible = self._console_visible
+            title = self._console_title
+            closing = self._closing
+            self._scheduleConsole()
+        window = self._attached_window
+        if window is None or closing:
+            return
+        try:
+            window.evaluate_js(f"setConsoleVisible({'true' if visible else 'false'}, false);")
+            window.evaluate_js(f"setConsoleTitle({json.dumps(title)});")
+        except Exception:
+            pass
+
+    def rconsoleWindowMaximized(self, window=None):
+        self._syncMaximized(window if window is not None else self._live_rconsole_window(), True)
+
+    def rconsoleWindowRestored(self, window=None):
+        self._syncMaximized(window if window is not None else self._live_rconsole_window(), False)
 
     def CloseWindow(self):
         self.stopConsole()
@@ -935,6 +968,8 @@ class BetterIncognitoInterfaceAPI:
             else:
                 self._write_theme_json(self._theme_path, entry)
                 self._theme = entry
+        if not save_copy:
+            self._sync_rconsole_theme()
         return "saved"
 
     def DeleteTheme(self, name):
@@ -990,23 +1025,132 @@ class BetterIncognitoInterfaceAPI:
                     except OSError:
                         pass
 
+    def _live_rconsole_window(self):
+        with self._rconsole_window_lock:
+            window = self._rconsole_window
+        if window is None:
+            return None
+        try:
+            windows = getattr(webview, "windows", None)
+            if isinstance(windows, list) and window not in windows:
+                with self._rconsole_window_lock:
+                    if self._rconsole_window is window:
+                        self._rconsole_window = None
+                with self._rconsole_lock:
+                    self._rconsole_ready = False
+                return None
+        except Exception:
+            pass
+        return window
+
+    def _create_rconsole_window(self):
+        with self._rconsole_window_lock:
+            if self._closing:
+                return None
+            if self._rconsole_window is not None:
+                return self._rconsole_window
+            with self._rconsole_lock:
+                title = self._rconsole_title
+            window = webview.create_window(
+                title,
+                url=rconsole_ui_path,
+                height=400, width=700,
+                background_color='#242424',
+                on_top=False, frameless=True,
+                easy_drag=False, zoomable=False,
+                js_api=self
+            )
+            if window is None:
+                return None
+            self._rconsole_window = window
+            with self._rconsole_lock:
+                self._rconsole_ready = False
+            window.events.loaded += self.rconsoleLoaded
+            window.events.maximized += self.rconsoleWindowMaximized
+            window.events.restored += self.rconsoleWindowRestored
+            window.events.closed += self.rconsoleWindowClosed
+            return window
+
+    def _show_rconsole_window(self):
+        window = self._live_rconsole_window()
+        if window is not None:
+            try:
+                window.show()
+                return window
+            except Exception:
+                with self._rconsole_window_lock:
+                    if self._rconsole_window is window:
+                        self._rconsole_window = None
+                with self._rconsole_lock:
+                    self._rconsole_ready = False
+        try:
+            return self._create_rconsole_window()
+        except Exception:
+            return None
+
+    def _hide_rconsole_window(self):
+        window = self._live_rconsole_window()
+        if window is not None:
+            try:
+                window.hide()
+            except Exception:
+                pass
+
+    def _destroy_rconsole_window(self):
+        self.RConsoleInputCancel()
+        with self._rconsole_window_lock:
+            window = self._rconsole_window
+            self._rconsole_window = None
+        with self._rconsole_lock:
+            self._rconsole_ready = False
+            if self._rconsole_timer is not None:
+                self._rconsole_timer.cancel()
+                self._rconsole_timer = None
+            self._rconsole_messages.clear()
+            self._rconsole_visible = False
+        if window is not None:
+            try:
+                window.destroy()
+            except Exception:
+                pass
+
+    def _sync_main_console_state(self):
+        window = self._attached_window
+        with self._console_lock:
+            visible = self._console_visible
+            ready = self._console_ready
+        if window is None or not ready:
+            return
+        try:
+            window.evaluate_js(f"setConsoleVisible({'true' if visible else 'false'}, false);")
+        except Exception:
+            pass
+
+    def _sync_rconsole_theme(self):
+        window = self._live_rconsole_window()
+        with self._rconsole_lock:
+            ready = self._rconsole_ready
+            colors = self._theme.get("colors", {}) if isinstance(self._theme, dict) else {}
+        if window is None or not ready:
+            return
+        try:
+            window.evaluate_js(f"rconsoleApplyTheme({json.dumps(colors)});")
+        except Exception:
+            pass
+
     def _set_console_visible(self, visible):
         visible = bool(visible)
         with self._console_lock:
             changed = self._console_visible != visible
             self._console_visible = visible
-            if changed:
-                try:
-                    self._save_console_preference(visible)
-                except OSError:
-                    pass
-        window = self._attached_window
-        if changed and window is not None and self._console_ready:
+        if changed:
             try:
-                window.evaluate_js(f"setConsoleVisible({'true' if visible else 'false'});")
-            except Exception:
-                # The main window may have closed while visibility was changing.
+                self._save_console_preference(visible)
+            except OSError:
                 pass
+            self._sync_main_console_state()
+        if not visible:
+            self.ConsoleInputCancel()
         return visible
 
     def SetConsoleVisible(self, visible):
@@ -1017,59 +1161,131 @@ class BetterIncognitoInterfaceAPI:
             visible = not self._console_visible
         return self._set_console_visible(visible)
 
-    def CloseConsole(self):
-        self.ConsoleInputCancel()
-        return self._set_console_visible(False)
+    def RConsoleHide(self):
+        self.RConsoleInputCancel()
+        with self._rconsole_lock:
+            self._rconsole_visible = False
+        self._hide_rconsole_window()
+        return False
 
-    def ConsoleCreate(self):
-        return self._set_console_visible(True)
+    def RConsoleCreate(self):
+        with self._rconsole_lock:
+            if self._closing:
+                return False
+            self._rconsole_visible = True
+        return self._show_rconsole_window() is not None
 
-    def ConsoleDestroy(self):
-        self.ConsoleInputCancel()
-        return self._set_console_visible(False)
+    def RConsoleDestroy(self):
+        with self._rconsole_lock:
+            closing = self._closing
+        if not closing:
+            self._destroy_rconsole_window()
+        else:
+            with self._rconsole_lock:
+                self._rconsole_messages.clear()
+                self._rconsole_visible = False
+        return False
 
-    def ConsoleShow(self):
-        return self.ConsoleCreate()
+    def RConsoleShow(self):
+        return self.RConsoleCreate()
 
-    def ConsoleHidden(self):
-        with self._console_lock:
-            return not self._console_visible
+    def RConsoleHidden(self):
+        with self._rconsole_lock:
+            visible = self._rconsole_visible
+        return not visible or self._live_rconsole_window() is None
 
-    def ConsolePrint(self, text, kind="output"):
-        self.ConsoleCreate()
+    def RConsoleMinimize(self):
+        window = self._live_rconsole_window()
+        if window is not None:
+            try:
+                window.minimize()
+            except Exception:
+                pass
+
+    def RConsoleToggleMaximize(self):
+        window = self._live_rconsole_window()
+        if window is None:
+            return False
+        maximized = self._toggleMaximize(window)
+        self._syncMaximized(window, maximized)
+        return maximized
+
+    def RConsolePrint(self, text, kind="output"):
+        if not self.RConsoleCreate():
+            return
         type_name = {
             "output": "Enum.MessageType.MessageOutput",
             "info": "Enum.MessageType.MessageInfo",
             "warning": "Enum.MessageType.MessageWarning",
             "error": "Enum.MessageType.MessageError",
         }.get(str(kind).lower(), "Enum.MessageType.MessageOutput")
-        self.messageHandler({"args": [str(text), type_name]})
+        with self._rconsole_lock:
+            if self._closing:
+                return
+            self._rconsole_messages.append([str(text), type_name])
+            self._scheduleRConsole()
 
-    def ConsoleSetTitle(self, title):
+    def ConsoleLogs(self, entries):
+        if not isinstance(entries, list):
+            return
+        type_names = {
+            "output": "Enum.MessageType.MessageOutput",
+            "info": "Enum.MessageType.MessageInfo",
+            "warning": "Enum.MessageType.MessageWarning",
+            "error": "Enum.MessageType.MessageError",
+        }
+        with self._console_lock:
+            if self._closing:
+                return
+            added = False
+            for entry in entries[:400]:
+                if not isinstance(entry, dict):
+                    continue
+                kind = str(entry.get("kind", "output")).lower()
+                type_name = type_names.get(kind, "Enum.MessageType.MessageOutput")
+                self._console_messages.append([str(entry.get("text", "")), type_name])
+                added = True
+            if added:
+                self._scheduleConsole()
+
+    def RConsoleSetTitle(self, title):
         title_text = str(title)
-        self._console_title = title_text
-        window = self._attached_window
-        if window is not None and self._console_ready:
+        with self._rconsole_lock:
+            self._rconsole_title = title_text
+            ready = self._rconsole_ready
+        window = self._live_rconsole_window()
+        if window is None:
+            return
+        try:
+            window.set_title(title_text)
+        except Exception:
+            pass
+        if ready:
             try:
-                window.evaluate_js(f"setConsoleTitle({json.dumps(title_text)});")
+                window.evaluate_js(f"rconsoleSetTitle({json.dumps(title_text)});")
             except Exception:
                 pass
 
     def ConsoleInputStart(self):
         with self._console_lock:
             if self._closing:
-                raise RuntimeError("rconsoleinput: console is closing")
+                raise RuntimeError("consoleinput: console is closing")
             if self._console_input is not None:
-                raise RuntimeError("rconsoleinput: another input request is pending")
+                raise RuntimeError("consoleinput: another input request is pending")
             self._console_input_counter += 1
             request_id = str(self._console_input_counter)
             self._console_input = {"id": request_id, "ready": False}
         try:
-            self.ConsoleCreate()
+            self._set_console_visible(True)
+            available = self._attached_window is not None
         except Exception:
             with self._console_lock:
                 self._console_input = None
             raise
+        if not available:
+            with self._console_lock:
+                self._console_input = None
+            raise RuntimeError("console input unavailable")
         return request_id
 
     def ConsoleInputPending(self):
@@ -1105,13 +1321,79 @@ class BetterIncognitoInterfaceAPI:
                 self._console_input = None
             return result
 
+    def RConsoleInputStart(self):
+        with self._rconsole_lock:
+            if self._closing:
+                raise RuntimeError("rconsoleinput: RConsole is closing")
+            if self._rconsole_input is not None:
+                raise RuntimeError("rconsoleinput: another input request is pending")
+            self._rconsole_input_counter += 1
+            request_id = str(self._rconsole_input_counter)
+            self._rconsole_input = {"id": request_id, "ready": False}
+        try:
+            available = self.RConsoleCreate()
+        except Exception:
+            with self._rconsole_lock:
+                self._rconsole_input = None
+            raise
+        if not available:
+            with self._rconsole_lock:
+                self._rconsole_input = None
+            raise RuntimeError("rconsoleinput: RConsole window unavailable")
+        return request_id
+
+    def RConsoleInputPending(self):
+        with self._rconsole_lock:
+            request = self._rconsole_input
+            if request is not None and not request["ready"]:
+                return request["id"]
+        return None
+
+    def RConsoleInputSubmit(self, request_id, text):
+        if not isinstance(text, str):
+            return False
+        with self._rconsole_lock:
+            request = self._rconsole_input
+            if request is None or request["id"] != request_id or request["ready"]:
+                return False
+            request.update(ready=True, text=text)
+        return True
+
+    def RConsoleInputCancel(self):
+        with self._rconsole_lock:
+            request = self._rconsole_input
+            if request is not None and not request["ready"]:
+                request.update(ready=True, error="RConsole closed")
+
+    def RConsoleInputPoll(self, request_id):
+        with self._rconsole_lock:
+            request = self._rconsole_input
+            if request is None or request["id"] != request_id:
+                return {"ready": True, "error": "input request no longer exists"}
+            result = dict(request)
+            if request["ready"]:
+                self._rconsole_input = None
+            return result
+
     def ConsoleClear(self):
         with self._console_lock:
             self._console_messages.clear()
+            ready = self._console_ready
         window = self._attached_window
-        if window is not None and self._console_ready:
+        if window is not None and ready:
             try:
                 window.evaluate_js("consoleClearOutput();")
+            except Exception:
+                pass
+
+    def RConsoleClear(self):
+        with self._rconsole_lock:
+            self._rconsole_messages.clear()
+            ready = self._rconsole_ready
+        window = self._live_rconsole_window()
+        if window is not None and ready:
+            try:
+                window.evaluate_js("rconsoleClearOutput();")
             except Exception:
                 pass
 
@@ -1124,19 +1406,54 @@ class BetterIncognitoInterfaceAPI:
             self._console_messages.append(list(data["args"]))
             self._scheduleConsole()
 
-    def consoleLoaded(self):
-        with self._console_lock:
-            self._console_ready = True
-            visible = self._console_visible
-            title = self._console_title
-            self._scheduleConsole()
-        window = self._attached_window
-        if window is not None:
+    def rconsoleLoaded(self, window=None):
+        target = window if window is not None else self._live_rconsole_window()
+        if target is None:
+            return
+        windows = getattr(webview, "windows", None)
+        if isinstance(windows, list) and target not in windows:
+            return
+        with self._rconsole_window_lock:
+            if self._rconsole_window is None:
+                self._rconsole_window = target
+            elif self._rconsole_window is not target:
+                return
+        with self._rconsole_lock:
+            if self._closing:
+                return
+            self._rconsole_ready = True
+            visible = self._rconsole_visible
+            title = self._rconsole_title
+            colors = self._theme.get("colors", {}) if isinstance(self._theme, dict) else {}
+            self._scheduleRConsole()
+        try:
+            target.evaluate_js(f"rconsoleApplyTheme({json.dumps(colors)});")
+        except Exception:
+            pass
+        try:
+            target.evaluate_js(f"rconsoleSetTitle({json.dumps(title)});")
+        except Exception:
+            pass
+        if not visible:
             try:
-                window.evaluate_js(f"setConsoleVisible({'true' if visible else 'false'});")
-                window.evaluate_js(f"setConsoleTitle({json.dumps(title)});")
+                target.hide()
             except Exception:
                 pass
+
+    def rconsoleWindowClosed(self, window=None):
+        with self._rconsole_window_lock:
+            if window is not None and self._rconsole_window is not window:
+                return
+            self._rconsole_window = None
+        self.RConsoleInputCancel()
+        with self._rconsole_lock:
+            self._rconsole_ready = False
+            if self._rconsole_timer is not None:
+                self._rconsole_timer.cancel()
+                self._rconsole_timer = None
+            self._rconsole_visible = False
+            if not self._closing:
+                self._rconsole_messages.clear()
 
     def _scheduleConsole(self):
         if self._closing or not self._console_ready or self._console_timer is not None or not self._console_messages:
@@ -1151,25 +1468,78 @@ class BetterIncognitoInterfaceAPI:
                 self._console_timer = None
                 return
             batch = [self._console_messages.popleft() for _ in range(min(256, len(self._console_messages)))]
-        try:
-            window = self._attached_window
-            if window is not None and batch:
-                window.evaluate_js(f'printMessages({json.dumps(batch)})')
-        except Exception:
-            pass
-        finally:
+            ready = self._console_ready
+        window = self._attached_window if ready else None
+        sent = False
+        if window is not None and batch:
+            try:
+                window.evaluate_js(f'consolePrintMessages({json.dumps(batch)})')
+                sent = True
+            except Exception:
+                sent = False
+        if not sent and batch:
             with self._console_lock:
-                self._console_timer = None
-                self._scheduleConsole()
+                for entry in reversed(batch):
+                    self._console_messages.appendleft(entry)
+        with self._console_lock:
+            self._console_timer = None
+            self._scheduleConsole()
+
+    def _scheduleRConsole(self):
+        if self._closing or not self._rconsole_ready or self._rconsole_timer is not None or not self._rconsole_messages:
+            return
+        self._rconsole_timer = threading.Timer(0.032, self._flushRConsole)
+        self._rconsole_timer.daemon = True
+        self._rconsole_timer.start()
+
+    def _flushRConsole(self):
+        with self._rconsole_lock:
+            if self._closing:
+                self._rconsole_timer = None
+                return
+            batch = [self._rconsole_messages.popleft() for _ in range(min(256, len(self._rconsole_messages)))]
+            ready = self._rconsole_ready
+        window = self._live_rconsole_window() if ready else None
+        sent = False
+        if window is not None and batch:
+            try:
+                window.evaluate_js(f'rconsolePrintMessages({json.dumps(batch)})')
+                sent = True
+            except Exception:
+                sent = False
+        if not sent and batch:
+            with self._rconsole_lock:
+                for entry in reversed(batch):
+                    self._rconsole_messages.appendleft(entry)
+        with self._rconsole_lock:
+            self._rconsole_timer = None
+            self._scheduleRConsole()
 
     def stopConsole(self):
         self.ConsoleInputCancel()
+        self.RConsoleInputCancel()
+        with self._rconsole_window_lock:
+            window = self._rconsole_window
+            self._rconsole_window = None
         with self._console_lock:
             self._closing = True
+            self._console_ready = False
             if self._console_timer is not None:
                 self._console_timer.cancel()
                 self._console_timer = None
             self._console_messages.clear()
+        with self._rconsole_lock:
+            self._rconsole_ready = False
+            if self._rconsole_timer is not None:
+                self._rconsole_timer.cancel()
+                self._rconsole_timer = None
+            self._rconsole_messages.clear()
+            self._rconsole_visible = False
+        if window is not None:
+            try:
+                window.destroy()
+            except Exception:
+                pass
 
     def Notify(self, kind, message):
         if self._attached_window is not None:
@@ -1246,7 +1616,7 @@ class BetterIncognitoInterface:
             min_size=(self.interface_api.MaxWidth, self.interface_api.MaxHeight)
         )
         self.interface_api._attached_window = self.main_window
-        self.main_window.events.loaded += self.interface_api.consoleLoaded
+        self.main_window.events.loaded += self.interface_api.mainLoaded
         self.main_window.events.closed += self.interface_api.stopConsole
         self.main_window.events.closed += self.interface_api.stopFileWatcher
         self.main_window.events.maximized += self.interface_api.mainWindowMaximized

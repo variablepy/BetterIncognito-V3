@@ -7,7 +7,7 @@ setInterval(async () => {
     if (checkingInput || !window.pywebview || !window.pywebview.api) return;
     checkingInput = true;
     try {
-        const id = await window.pywebview.api.ConsoleInputPending();
+        const id = await window.pywebview.api.RConsoleInputPending();
         inputForm.hidden = !id;
         if (id !== inputRequest) {
             inputRequest = id;
@@ -29,7 +29,7 @@ inputForm.addEventListener('submit', async event => {
     inputField.disabled = true;
     if (inputSubmit) inputSubmit.disabled = true;
     try {
-        if (await window.pywebview.api.ConsoleInputSubmit(inputRequest, inputField.value)) {
+        if (await window.pywebview.api.RConsoleInputSubmit(inputRequest, inputField.value)) {
             inputForm.hidden = true;
             inputRequest = null;
         }
@@ -39,7 +39,7 @@ inputForm.addEventListener('submit', async event => {
     }
 });
 
-function applyConsoleTheme(colors) {
+function rconsoleApplyTheme(colors) {
     for (const name of ['shell','text','accent','accentText','surface','editor','console','hover','button','active','muted','line','popup','warning','error','success']) {
         document.documentElement.style.setProperty('--' + name, colors[name] || '');
     }
@@ -227,11 +227,11 @@ outputContainer.addEventListener('scroll', updateJump, { passive: true });
 window.addEventListener('resize', updateJump);
 jumpLatest.addEventListener('click', () => scrollToLatest());
 
-function printMessage(message, type = 'Enum.MessageType.MessageOutput') {
-    printMessages([[message, type]]);
+function rconsolePrintMessage(message, type = 'Enum.MessageType.MessageOutput') {
+    rconsolePrintMessages([[message, type]]);
 }
 
-function printMessages(messages) {
+function rconsolePrintMessages(messages) {
     if (!Array.isArray(messages) || !messages.length) return;
     const nearBottom = isNearBottom();
     const fragment = document.createDocumentFragment();
@@ -259,13 +259,30 @@ function printMessages(messages) {
         fragment.appendChild(messageDiv);
     }
     outputContainer.appendChild(fragment);
+    while (outputContainer.childElementCount > 2000) outputContainer.firstElementChild.remove();
     applyFilters();
     if (nearBottom) scrollToLatest('auto');
     else updateJump();
 }
 
+function rconsoleSetTitle(title) {
+    const text = String(title ?? 'RConsole');
+    const label = document.querySelector('.top-bar strong');
+    if (label) label.textContent = text;
+    document.title = text;
+}
+
+function rconsoleClearOutput() {
+    outputContainer.replaceChildren();
+    outputContainer.scrollTop = 0;
+    applyFilters();
+}
+
+window.rconsoleSetTitle = rconsoleSetTitle;
+window.rconsoleClearOutput = rconsoleClearOutput;
+
 if (minimize) {
-    minimize.addEventListener('click', () => window.pywebview.api.MinimizeConsole());
+    minimize.addEventListener('click', () => window.pywebview.api.RConsoleMinimize());
 }
 
 function setWindowMaximized(maximized) {
@@ -278,11 +295,11 @@ function setWindowMaximized(maximized) {
 }
 
 if (maximizeButton) {
-    maximizeButton.addEventListener('click', () => window.pywebview.api.ToggleMaximizeConsole());
+    maximizeButton.addEventListener('click', () => window.pywebview.api.RConsoleToggleMaximize());
 }
 
 if (closeButton) {
-    closeButton.addEventListener('click', () => window.pywebview.api.CloseConsole());
+    closeButton.addEventListener('click', () => window.pywebview.api.RConsoleHide());
 }
 
 document.querySelectorAll('button, .search-container, input').forEach(el => {
@@ -404,9 +421,13 @@ function flashCopy(state, message) {
 
 if (clearButton && copyButton) {
     clearButton.addEventListener('click', () => {
-        outputContainer.innerHTML = '';
-        outputContainer.scrollTop = 0;
-        applyFilters();
+        rconsoleClearOutput();
+        if (window.pywebview && window.pywebview.api && window.pywebview.api.RConsoleClear) {
+            try {
+                const result = window.pywebview.api.RConsoleClear();
+                if (result && typeof result.catch === 'function') result.catch(() => {});
+            } catch (error) {}
+        }
     });
 
     copyButton.addEventListener('click', async () => {

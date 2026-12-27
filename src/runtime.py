@@ -101,6 +101,111 @@ local serial = 0
 local retired = false
 local failures = 0
 
+local pendinglogs = {}
+local logconnection = nil
+
+local function logkind(messageType)
+	local ok, name = pcall(function()
+		return messageType.Name
+	end)
+	if not ok then
+		return "output"
+	end
+	if name == "MessageError" then
+		return "error"
+	elseif name == "MessageWarning" then
+		return "warning"
+	elseif name == "MessageInfo" then
+		return "info"
+	end
+	return "output"
+end
+
+local function queuelog(message, messageType)
+	if retired or not owns() then
+		return
+	end
+	local text = tostring(message)
+	if text == "" then
+		return
+	end
+	if #text > 4000 then
+		text = string.sub(text, 1, 4000) .. "..."
+	end
+	if #pendinglogs >= 600 then
+		table.remove(pendinglogs, 1)
+	end
+	pendinglogs[#pendinglogs + 1] = { text = text, kind = logkind(messageType) }
+end
+
+pcall(function()
+	local logservice = bi.rawgame:GetService("LogService")
+	local okhist, history = pcall(function()
+		return logservice:GetLogHistory()
+	end)
+	if okhist and type(history) == "table" then
+		local first = math.max(1, #history - 249)
+		for index = first, #history do
+			local entry = history[index]
+			if type(entry) == "table" and entry.message ~= nil then
+				queuelog(entry.message, entry.messageType)
+			end
+		end
+	end
+	local okconnect, connection = pcall(function()
+		return logservice.MessageOut:Connect(function(message, messageType)
+			if retired or not owns() then
+				if logconnection ~= nil then
+					pcall(function()
+						logconnection:Disconnect()
+					end)
+					logconnection = nil
+				end
+				return
+			end
+			queuelog(message, messageType)
+		end)
+	end)
+	if okconnect then
+		logconnection = connection
+	end
+end)
+
+local function flushlogs()
+	if #pendinglogs == 0 then
+		return
+	end
+	local batch = {}
+	local count = math.min(#pendinglogs, 100)
+	for index = 1, count do
+		batch[index] = table.remove(pendinglogs, 1)
+	end
+	local sent = pcall(bi.bridgePost, "consolelogs", { entries = batch }, 1.5)
+	if not sent then
+		for index = count, 1, -1 do
+			table.insert(pendinglogs, 1, batch[index])
+		end
+		while #pendinglogs > 600 do
+			table.remove(pendinglogs)
+		end
+	end
+end
+
+task.spawn(function()
+	while not retired and owns() do
+		if #pendinglogs > 0 then
+			pcall(flushlogs)
+		end
+		task.wait(0.15)
+	end
+	if logconnection ~= nil then
+		pcall(function()
+			logconnection:Disconnect()
+		end)
+		logconnection = nil
+	end
+end)
+
 task.spawn(function()
 	while not retired and owns() do
 		serial = serial + 1
@@ -135,6 +240,12 @@ task.spawn(function()
 		else
 			failures = 0
 		end
+	end
+	if logconnection ~= nil then
+		pcall(function()
+			logconnection:Disconnect()
+		end)
+		logconnection = nil
 	end
 	if owns() then
 		alive.Value = false

@@ -422,13 +422,27 @@ const executorGlobalFunctions = [
     ['consoleinfo', 'consoleinfo(text)', 'Alias of `rconsoleinfo(text)`. Writes an info message to the console.'],
     ['consolewarn', 'consolewarn(text)', 'Alias of `rconsolewarn(text)`. Writes a warning to the console.'],
     ['consoleerr', 'consoleerr(text)', 'Alias of `rconsoleerr(text)`. Writes an error to the console.'],
+    ['rconsoleerror', 'rconsoleerror(text)', 'Alias of `rconsoleerr(text)`. Writes `text` to the executor console as an error.'],
+    ['consoleerror', 'consoleerror(text)', 'Alias of `rconsoleerr(text)`. Writes `text` to the executor console as an error.'],
     ['consolesettitle', 'consolesettitle(title)', 'Alias of `rconsolesettitle(title)`. Sets the console window title.'],
     ['consoleclear', 'consoleclear()', 'Alias of `rconsoleclear()`. Clears the console output.'],
     ['fireclickdetector', 'fireclickdetector(clickdetector, distance, eventName)', 'Fires a `ClickDetector` event. `distance` defaults to `0`, `eventName` defaults to `"MouseClick"`, and valid events are `MouseClick`, `RightMouseClick`, `MouseHoverEnter`, and `MouseHoverLeave`.'],
     ['fire_click_detector', 'fire_click_detector(clickdetector, distance, eventName)', 'Alias of `fireclickdetector(...)`. Fires a `ClickDetector` event.'],
     ['fireproximityprompt', 'fireproximityprompt(prompt)', 'Triggers a `ProximityPrompt` natively for the local player.'],
     ['firetouchinterest', 'firetouchinterest(part1, part2, toggle)', 'Fires or ends a touch between two `BasePart` instances natively. Pass `false`/`0` for `Touched` or `true`/`1` for `TouchEnded`.'],
-    ['compareinstances', 'compareinstances(instance1, instance2)', 'Returns `true` when both arguments reference the same `Instance`.', '`boolean`']
+    ['compareinstances', 'compareinstances(instance1, instance2)', 'Returns `true` when both arguments reference the same `Instance`.', '`boolean`'],
+    ['getgc', 'getgc(includetables)', 'Returns a table of all objects currently tracked by the garbage collector. Pass `true` for `includetables` to also include tables; the returned table holds weak values.', '`table`'],
+    ['getconstant', 'getconstant(fn, index)', 'Returns the constant at `index` from a Lua function\'s prototype or a `ProtoProxy`.', '`any`'],
+    ['getconstants', 'getconstants(fn)', 'Returns a table containing the constants used by a Lua function\'s prototype or a `ProtoProxy`.', '`table`'],
+    ['setconstant', 'setconstant(fn, index, value)', 'Replaces the constant at `index` in a Lua function\'s prototype or a `ProtoProxy`.', '`boolean`'],
+    ['getupvalue', 'getupvalue(fn, index)', 'Returns the value of the upvalue at `index` from a Lua function. Returns `nil` for an inactive `ProtoProxy`.', '`any?`'],
+    ['getupvalues', 'getupvalues(fn)', 'Returns a table of upvalue values for a Lua function. Returns an empty table for an inactive `ProtoProxy`.', '`table`'],
+    ['setupvalue', 'setupvalue(fn, index, value)', 'Sets the upvalue at `index` on a Lua function to `value`.'],
+    ['getstack', 'getstack(level, index)', 'Returns a snapshot of the stack values at `level`, or the single value at `index`. Accepts `(thread, level, index)` to inspect another thread.', '`any`'],
+    ['setstack', 'setstack(level, index, value)', 'Sets the stack value at `index` for `level` to `value`. Accepts `(thread, level, index, value)` to modify another thread.', '`boolean`'],
+    ['getproto', 'getproto(fn, index, activated)', 'Returns the nested prototype at `index` as a `ProtoProxy`. When `activated` is `true`, returns a table of activated functions captured up the prototype chain.', '`ProtoProxy | table`'],
+    ['getprotos', 'getprotos(fn)', 'Returns a table of nested `ProtoProxy` objects defined by a Lua function.', '`table`'],
+    ['getinfo', 'getinfo(target, options)', 'Returns a table describing a function, `ProtoProxy`, or stack level. `options` is a string of flags from `sSlnuaf` and defaults to `"slnuaf"`.', '`table?`']
 ];
 
 function addGlobalName(name, kind, detail, doc, merge) {
@@ -775,6 +789,20 @@ function seedExecutorCompletions() {
     registerExecutorLibrary('http', 'http', 'http', 'HTTP helper library.');
     registerExecutorMember('http', 'request', 'http.request(options)', 'Alias of `request(options)`. Performs an HTTP request and returns the response table.', { returns: '`{ Success, Body, StatusCode, StatusMessage, Headers }`' });
 
+    registerExecutorLibrary('debug', 'debug', 'debug', 'Luau debug inspection and prototype manipulation library.');
+    registerExecutorMember('debug', 'info', 'debug.info(target, options)', 'Returns the requested information about a function, `ProtoProxy`, or stack level. `options` is a string of flags from `slnaf`, and the selected values are returned directly. Also accepts `(thread, level, options)`.', { returns: '`...any`' });
+    registerExecutorMember('debug', 'getinfo', 'debug.getinfo(target, options)', 'Returns a table describing a function, `ProtoProxy`, or stack level. `options` is a string of flags from `sSlnuaf` and defaults to `"slnuaf"`.', { returns: '`table?`' });
+    registerExecutorMember('debug', 'getupvalues', 'debug.getupvalues(fn)', 'Returns a table of upvalue values for a Lua function. Returns an empty table for an inactive `ProtoProxy`.', { returns: '`table`' });
+    registerExecutorMember('debug', 'getconstants', 'debug.getconstants(fn)', 'Returns a table containing the constants used by a Lua function\'s prototype or a `ProtoProxy`.', { returns: '`table`' });
+    registerExecutorMember('debug', 'getproto', 'debug.getproto(fn, index, activated)', 'Returns the nested prototype at `index` as a `ProtoProxy`. When `activated` is `true`, returns a table of activated functions captured up the prototype chain.', { returns: '`ProtoProxy | table`' });
+    registerExecutorMember('debug', 'getprotos', 'debug.getprotos(fn)', 'Returns a table of nested `ProtoProxy` objects defined by a Lua function.', { returns: '`table`' });
+    registerExecutorMember('debug', 'getupvalue', 'debug.getupvalue(fn, index)', 'Returns the value of the upvalue at `index` from a Lua function. Returns `nil` for an inactive `ProtoProxy`.', { returns: '`any?`' });
+    registerExecutorMember('debug', 'setupvalue', 'debug.setupvalue(fn, index, value)', 'Sets the upvalue at `index` on a Lua function to `value`.');
+    registerExecutorMember('debug', 'getconstant', 'debug.getconstant(fn, index)', 'Returns the constant at `index` from a Lua function\'s prototype or a `ProtoProxy`.', { returns: '`any`' });
+    registerExecutorMember('debug', 'setconstant', 'debug.setconstant(fn, index, value)', 'Replaces the constant at `index` in a Lua function\'s prototype or a `ProtoProxy`.', { returns: '`boolean`' });
+    registerExecutorMember('debug', 'getstack', 'debug.getstack(level, index)', 'Returns a snapshot of the stack values at `level`, or the single value at `index`. Accepts `(thread, level, index)` to inspect another thread.', { returns: '`any`' });
+    registerExecutorMember('debug', 'setstack', 'debug.setstack(level, index, value)', 'Sets the stack value at `index` for `level` to `value`. Accepts `(thread, level, index, value)` to modify another thread.', { returns: '`boolean`' });
+
     registerExecutorLibrary('Drawing', 'Drawing', 'Drawing', 'Executor drawing library backed by Roblox GUI objects.');
     registerExecutorMember('Drawing', 'new', 'Drawing.new(drawingType)', 'Creates a drawing object. Valid types are `Line`, `Square`, `Rectangle`, `Circle`, `Text`, `Image`, `Triangle`, and `Quad`.', { returns: '`DrawingObject`', returnType: 'DrawingObject' });
     registerExecutorMember('Drawing', 'Fonts', 'Drawing.Fonts', 'Font presets for `Text` drawings: `UI = 0`, `System = 1`, `Plex = 2`, `Monospace = 3`.', { callable: false, detail: 'Drawing.Fonts', propertyType: 'Drawing.Fonts' });
@@ -846,6 +874,7 @@ function seedExecutorCompletions() {
     registerExecutorMember('WebSocketSignal', 'Connect', 'signal:Connect(callback)', 'Connects `callback` to the signal and returns a subscription.', { returns: '`WebSocketSubscription`', returnType: 'WebSocketSubscription' });
     registerExecutorMember('WebSocketSignal', 'Once', 'signal:Once(callback)', 'Connects `callback` for the next event only and returns a subscription.', { returns: '`WebSocketSubscription`', returnType: 'WebSocketSubscription' });
     registerExecutorMember('WebSocketSignal', 'Wait', 'signal:Wait()', 'Yields until the next event fires and returns the event arguments.', { returns: '`...any`' });
+    registerExecutorMember('WebSocketSignal', 'Fire', 'signal:Fire(...)', 'Fires the signal with the given arguments, resuming waiting threads and invoking connected callbacks.');
     registerExecutorMember('WebSocketSubscription', 'Disconnect', 'subscription:Disconnect()', 'Disconnects the callback from the signal.');
 
     const dataModelExecutorMembers = [

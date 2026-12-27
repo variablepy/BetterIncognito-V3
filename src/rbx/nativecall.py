@@ -27,7 +27,6 @@ code_offset = 80
 min_cave = 288
 max_caves = 96
 max_slots = 48
-arena_bytes = 64 << 10
 quarantine_ms = 100
 scan_chunk = 0x10000
 done_offset = 32
@@ -61,7 +60,6 @@ class _pool:
         self.pid, self.handle, self.completion = pid, handle, 0
         self.slots, self.cells, self.caves = [], [], []
         self.caves_scanned = False
-        self.arena_next = self.arena_room = 0
 
 
 _lock = threading.Lock()
@@ -181,18 +179,7 @@ def _take_cave(state, size):
 
 def _carve_slot(mem, state, size):
     _scan_caves(mem, state)
-    address, room = _take_cave(state, size)
-    if address:
-        return address, room
-    if state.arena_room < size:
-        block = _ptr(mem.alloc(arena_bytes))
-        if not block:
-            return 0, 0
-        state.arena_next, state.arena_room = block, arena_bytes
-    address = state.arena_next
-    state.arena_next += size
-    state.arena_room -= size
-    return address, size
+    return _take_cave(state, size)
 
 
 def _alloc_cell(mem, state):
@@ -234,7 +221,7 @@ def _dispatch(mem, state, code):
             state.slots.remove(min(idle, key=lambda item: item["freed_at"]))
         carved, room = _carve_slot(mem, state, padded)
         if not carved:
-            return 0, "could not allocate the native call stub"
+            return 0, "no native call stub cave is available"
         slot = {"address": carved, "room": room, "busy": False, "freed_at": 0}
         state.slots.append(slot)
     base = slot["address"]

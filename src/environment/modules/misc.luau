@@ -173,7 +173,7 @@ bi.addfunc("httpget", httpfetch, "http_get", "HttpGet", "HttpGetAsync")
 bi.addfunc("setclipboard", function(text)
 	assert(type(text) == "string", "setclipboard: expected string")
 	bi.bridgePost("setclipboard", { text = text })
-end, "toclipboard")
+end, "toclipboard", "setrbxclipboard")
 
 local gameproxy = nil
 

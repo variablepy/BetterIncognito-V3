@@ -344,6 +344,7 @@ const executorGlobalFunctions = [
     ['http_get', 'http_get(url, nocache)', 'Alias of `HttpGet(url, nocache)`. Downloads the text at `url`. Also available as `game:http_get`.', '`string`'],
     ['setclipboard', 'setclipboard(text)', 'Replaces the clipboard contents with `text`.'],
     ['toclipboard', 'toclipboard(text)', 'Alias of `setclipboard(text)`. Replaces the clipboard contents with `text`.'],
+    ['setrbxclipboard', 'setrbxclipboard(text)', 'Alias of `setclipboard(text)`. Replaces the clipboard contents with `text`.'],
     ['getclipboard', 'getclipboard()', 'Returns the current clipboard text.', '`string`'],
     ['getscriptbytecode', 'getscriptbytecode(target)', 'Returns the raw compiled bytecode for a script instance, or `nil` when it is unavailable.', '`string?`'],
     ['dumpstring', 'dumpstring(target)', 'Alias of `getscriptbytecode(target)`. Returns raw compiled bytecode or `nil`.', '`string?`'],

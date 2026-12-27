@@ -20,6 +20,9 @@ local errorfn = error
 local selectfn = select
 local rawequalfn = rawequal
 local getfenvfn = getfenv
+local setfenvfn = setfenv
+local getmetatablefn = getmetatable
+local setmetatablefn = setmetatable
 local unpackfn = unpack or table.unpack
 local stringsub = string.sub
 local stringformat = string.format
@@ -111,39 +114,111 @@ end
 debugtable.info = remapinfo
 rawsetfn(bi.realenv, "debug", debugtable)
 
+local function ensurestate(env)
+	local state = envstates[env]
+	if state ~= nil then
+		return state
+	end
+	state = {
+		owned = {},
+		target = bi.realenv,
+		writable = false,
+		proxied = false,
+		oldmeta = nil,
+	}
+	local probe = {}
+	local probed, written = pcallfn(function()
+		rawsetfn(env, probe, true)
+		local okwrite = rawgetfn(env, probe) == true
+		rawsetfn(env, probe, nil)
+		return okwrite
+	end)
+	state.writable = probed and written == true
+	if env == bi.realenv then
+		envstates[env] = state
+		return state
+	end
+	pcallfn(function()
+		local oldmeta = getmetatablefn(env)
+		local meta = {}
+		if typefn(oldmeta) == "table" then
+			state.oldmeta = oldmeta
+			for key, value in pairsfn(oldmeta) do
+				if key ~= "__index" and key ~= "__newindex" then
+					meta[key] = value
+				end
+			end
+		end
+		meta.__index = function(_, key)
+			local value = rawgetfn(state.target, key)
+			if value ~= nil then
+				return value
+			end
+			local old = state.oldmeta
+			if old == nil then
+				return nil
+			end
+			local oldindex = rawgetfn(old, "__index")
+			if typefn(oldindex) == "function" then
+				return oldindex(env, key)
+			elseif typefn(oldindex) == "table" then
+				return oldindex[key]
+			end
+			return nil
+		end
+		meta.__newindex = function(_, key, value)
+			rawsetfn(state.target, key, value)
+			if value == nil then
+				state.owned[key] = nil
+			else
+				state.owned[key] = true
+			end
+		end
+		setmetatablefn(env, meta)
+		state.proxied = true
+	end)
+	envstates[env] = state
+	return state
+end
+
 local function wrapchunk(chunk, chunkname, source)
 	local env = getfenvfn(chunk)
 	local display = displayname(chunkname, source)
+	local keepenv = stringfind(source or "", "%-%-!%s*optimize%s*[12]") ~= nil
 	local wrapper = nil
+	local state = ensurestate(env)
 	local function syncin(target)
-		local owned = envstates[env]
-		if owned == nil then
-			owned = {}
-			envstates[env] = owned
-		end
-		for key in pairsfn(owned) do
-			if rawgetfn(target, key) == nil and rawgetfn(env, key) ~= nil then
-				rawsetfn(env, key, nil)
+		state.target = target
+		local owned = state.owned
+		if state.writable then
+			for key in pairsfn(owned) do
+				if rawgetfn(target, key) == nil and rawgetfn(env, key) ~= nil then
+					rawsetfn(env, key, nil)
+				end
+			end
+			for key, value in pairsfn(target) do
+				rawsetfn(env, key, value)
+				owned[key] = true
 			end
 		end
 		local base = {}
 		for key, value in pairsfn(target) do
-			rawsetfn(env, key, value)
-			owned[key] = true
 			base[key] = value
 		end
 		return base
 	end
 	local function syncout(target, base)
-		if base == nil then
+		if base == nil or not state.writable then
 			return
 		end
-		local owned = envstates[env]
+		local owned = state.owned
 		for key, value in pairsfn(env) do
 			local previous = base[key]
 			if previous == nil or not rawequalfn(previous, value) then
 				rawsetfn(target, key, value)
-				if owned ~= nil then
+				if value == nil then
+					owned[key] = nil
+				else
 					owned[key] = true
 				end
 			end
@@ -151,22 +226,39 @@ local function wrapchunk(chunk, chunkname, source)
 		for key, value in pairsfn(base) do
 			if value ~= nil and rawgetfn(env, key) == nil then
 				rawsetfn(target, key, nil)
+				owned[key] = nil
 			end
 		end
 	end
 	wrapper = function(...)
 		local target = getfenvfn(wrapper)
+		if target == bi.realenv then
+			local caller = getfenvfn(2)
+			if typefn(caller) == "table" then
+				target = caller
+			end
+		end
 		if typefn(target) ~= "table" then
 			target = bi.realenv
 		end
-		local base = syncin(target)
-		local returned = pack(pcallfn(chunk, ...))
-		syncout(target, base)
+		local returned
+		if keepenv and env ~= bi.realenv and state.writable and target ~= env then
+			local base = syncin(target)
+			returned = pack(pcallfn(chunk, ...))
+			syncout(target, base)
+		elseif target == env then
+			returned = pack(pcallfn(chunk, ...))
+		else
+			pcallfn(setfenvfn, chunk, target)
+			returned = pack(pcallfn(chunk, ...))
+			pcallfn(setfenvfn, chunk, env)
+		end
 		if not returned[1] then
 			errorfn(returned[2], 0)
 		end
 		return unpackfn(returned, 2, returned.n)
 	end
+	pcallfn(setfenvfn, wrapper, bi.realenv)
 	local record = { chunk = chunk, source = display }
 	records[wrapper] = record
 	records[chunk] = record

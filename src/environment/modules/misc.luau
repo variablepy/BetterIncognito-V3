@@ -1,3 +1,13 @@
+local miscType = type
+local miscError = error
+local miscTostring = tostring
+local miscPcall = pcall
+local miscRawget = rawget
+local miscStringFind = string.find
+local miscAssert = assert
+local miscTonumber = tonumber
+local miscMathFloor = math.floor
+
 bi.addfunc("identifyexecutor", function()
 	return bi.name, bi.version
 end)
@@ -19,36 +29,36 @@ bi.addfunc("getrenv", function()
 end)
 
 bi.addfunc("request", function(options)
-	if type(options) ~= "table" then
-		error("invalid argument #1 to 'request' (table expected)", 2)
+	if miscType(options) ~= "table" then
+		miscError("invalid argument #1 to 'request' (table expected)", 2)
 	end
 	local url = options.Url or options.url
-	if type(url) ~= "string" or url == "" then
-		error("request needs a Url", 2)
+	if miscType(url) ~= "string" or url == "" then
+		miscError("request needs a Url", 2)
 	end
 	if bi.blockedurl(url) then
-		error("request blocked: vulnerable Roblox API endpoint", 2)
+		miscError("request blocked: vulnerable Roblox API endpoint", 2)
 	end
 	local payload = {
 		url = url,
-		method = tostring(options.Method or options.method or "GET"),
+		method = miscTostring(options.Method or options.method or "GET"),
 	}
-	if type(options.Body) == "string" then
+	if miscType(options.Body) == "string" then
 		payload.body = options.Body
-	elseif type(options.body) == "string" then
+	elseif miscType(options.body) == "string" then
 		payload.body = options.body
 	end
-	if type(options.Headers) == "table" then
+	if miscType(options.Headers) == "table" then
 		payload.headers = options.Headers
-	elseif type(options.headers) == "table" then
+	elseif miscType(options.headers) == "table" then
 		payload.headers = options.headers
 	end
-	if type(options.Cookies) == "table" then
+	if miscType(options.Cookies) == "table" then
 		payload.cookies = options.Cookies
-	elseif type(options.cookies) == "table" then
+	elseif miscType(options.cookies) == "table" then
 		payload.cookies = options.cookies
 	end
-	if type(payload.headers) ~= "table" then
+	if miscType(payload.headers) ~= "table" then
 		payload.headers = {}
 	end
 	if payload.headers["Fingerprint"] == nil and payload.headers["fingerprint"] == nil then
@@ -58,15 +68,15 @@ bi.addfunc("request", function(options)
 	if body == nil then
 		return {
 			Success = false,
-			Body = tostring(problem),
+			Body = miscTostring(problem),
 			StatusCode = 0,
 			StatusMessage = "",
 			Headers = {},
 		}
 	end
 
-	local okdecode, decoded = pcall(bi.jsonDecode, body)
-	if not okdecode or type(decoded) ~= "table" then
+	local okdecode, decoded = miscPcall(bi.jsonDecode, body)
+	if not okdecode or miscType(decoded) ~= "table" then
 		return {
 			Success = false,
 			Body = body,
@@ -75,8 +85,11 @@ bi.addfunc("request", function(options)
 			Headers = {},
 		}
 	end
-	if type(decoded.Body) == "string" then
-		decoded.Body = bi.base64decode(decoded.Body)
+	if miscType(decoded.Body) == "string" then
+		local decodedok, plain = miscPcall(bi.base64decode, decoded.Body)
+		if decodedok then
+			decoded.Body = plain
+		end
 	end
 	return decoded
 end, "httprequest", "http_request")
@@ -108,7 +121,7 @@ bi.addfunc("gethwid", function()
 end)
 
 local http = bi.realenv.http
-if type(http) ~= "table" then
+if miscType(http) ~= "table" then
 	http = {}
 end
 http.request = function(options)
@@ -120,11 +133,11 @@ local httpcache = {}
 local httpcachecount = 0
 
 local function httpfetch(url, nocache)
-	if type(url) ~= "string" or url == "" then
-		error("invalid argument #1 to 'httpget' (string expected, got " .. type(url) .. ")", 3)
+	if miscType(url) ~= "string" or url == "" then
+		miscError("invalid argument #1 to 'httpget' (string expected, got " .. miscType(url) .. ")", 3)
 	end
 	if bi.blockedurl(url) then
-		error("httpget blocked: vulnerable Roblox API endpoint", 3)
+		miscError("httpget blocked: vulnerable Roblox API endpoint", 3)
 	end
 	if nocache ~= true then
 		local cached = httpcache[url]
@@ -138,20 +151,20 @@ local function httpfetch(url, nocache)
 	end
 	local body, problem = bi.bridge("request", payload)
 	if body == nil then
-		error("httpget failed: " .. tostring(problem), 2)
+		miscError("httpget failed: " .. miscTostring(problem), 2)
 	end
-	local okdecode, decoded = pcall(bi.jsonDecode, body)
-	if not okdecode or type(decoded) ~= "table" then
-		error("httpget failed: the bridge returned unreadable data", 2)
+	local okdecode, decoded = miscPcall(bi.jsonDecode, body)
+	if not okdecode or miscType(decoded) ~= "table" then
+		miscError("httpget failed: the bridge returned unreadable data", 2)
 	end
 	if decoded.Success == false then
-		error("httpget failed with status " .. tostring(decoded.StatusCode or 0), 2)
+		miscError("httpget failed with status " .. miscTostring(decoded.StatusCode or 0), 2)
 	end
 	local text = decoded.Body
-	if type(text) == "string" then
+	if miscType(text) == "string" then
 		text = bi.base64decode(text)
 	end
-	if type(text) ~= "string" then
+	if miscType(text) ~= "string" then
 		text = ""
 	end
 	if nocache ~= true then
@@ -171,14 +184,14 @@ local httpgetaliases = { "HttpGet", "HttpGetAsync", "httpget", "http_get" }
 bi.addfunc("httpget", httpfetch, "http_get", "HttpGet", "HttpGetAsync")
 
 bi.addfunc("setclipboard", function(text)
-	assert(type(text) == "string", "setclipboard: expected string")
+	miscAssert(miscType(text) == "string", "setclipboard: expected string")
 	bi.bridgePost("setclipboard", { text = text })
 end, "toclipboard", "setrbxclipboard")
 
 local gameproxy = nil
 
 local function capturegame()
-	local held = rawget(bi.gameenv, "game")
+	local held = miscRawget(bi.gameenv, "game")
 	if held ~= nil then
 		return held
 	end
@@ -198,13 +211,13 @@ local function installgameproxy()
 
 	meta.__index = function(_, key)
 		if bi.datamodelblocked(key) then
-			error("This method is disabled for security reasons", 2)
+			miscError("This method is disabled for security reasons", 2)
 		end
 		if key == "GetService" or key == "FindService" or key == "Service" then
 			local findonly = key == "FindService"
 			return function(_, name)
-				if type(name) ~= "string" or name == "" or string.find(name, "[^%w_]") then
-					error("invalid service name", 2)
+				if miscType(name) ~= "string" or name == "" or miscStringFind(name, "[^%w_]") then
+					miscError("invalid service name", 2)
 				end
 				if findonly then
 					local service = realgame:FindService(name)
@@ -227,20 +240,20 @@ local function installgameproxy()
 				local options = {
 					Url = url,
 					Method = "POST",
-					Body = type(body) == "string" and body or "",
+					Body = miscType(body) == "string" and body or "",
 				}
-				if type(contenttype) == "string" then
+				if miscType(contenttype) == "string" then
 					options.Headers = { ["Content-Type"] = contenttype }
 				end
 				local response = bi.getfunc("request")(options)
-				if type(response) == "table" and type(response.Body) == "string" then
+				if miscType(response) == "table" and miscType(response.Body) == "string" then
 					return response.Body
 				end
 				return ""
 			end
 		end
 		local value = realgame[key]
-		if type(value) == "function" then
+		if miscType(value) == "function" then
 			return function(_, ...)
 				return bi.callprotected(value, realgame, ...)
 			end
@@ -250,13 +263,13 @@ local function installgameproxy()
 
 	meta.__newindex = function(_, key, value)
 		if bi.datamodelblocked(key) then
-			error("This method is disabled for security reasons", 2)
+			miscError("This method is disabled for security reasons", 2)
 		end
 		realgame[key] = bi.unwrap(value)
 	end
 
 	meta.__tostring = function()
-		return tostring(realgame)
+		return miscTostring(realgame)
 	end
 	meta.__metatable = "Protected DataModel"
 
@@ -278,7 +291,7 @@ local function installgameproxy()
 
 	local function proxyservice(name)
 		local real = nil
-		pcall(function()
+		miscPcall(function()
 			real = realgame:GetService(name)
 		end)
 		if real == nil then
@@ -323,30 +336,30 @@ bi.addfunc("getscriptbytecode", function(target)
 	if target == nil then
 		return nil
 	end
-	local okinst, kind = pcall(function()
+	local okinst, kind = miscPcall(function()
 		return target.ClassName
 	end)
-	if not okinst or type(kind) ~= "string" then
+	if not okinst or miscType(kind) ~= "string" then
 		return nil
 	end
 	if kind ~= "LocalScript" and kind ~= "ModuleScript" and kind ~= "Script" and kind ~= "CoreScript" then
 		return nil
 	end
-	local okname, full = pcall(function()
+	local okname, full = miscPcall(function()
 		return target:GetFullName()
 	end)
 	local body = nil
-	if okname and type(full) == "string" and full ~= "" then
+	if okname and miscType(full) == "string" and full ~= "" then
 		body = bi.bridge("getscriptbytecode", { path = full })
 	end
 	if body == nil or body == "" then
-		local okhost, service = pcall(function()
+		local okhost, service = miscPcall(function()
 			return bi.rawgame:GetService("CoreGui")
 		end)
 		if okhost and service ~= nil then
 			local host = service:FindFirstChild("bihost")
 			if host == nil then
-				local okmade, made = pcall(function()
+				local okmade, made = miscPcall(function()
 					local folder = Instance.new("Folder")
 					folder.Name = "bihost"
 					folder.Parent = service
@@ -358,8 +371,8 @@ bi.addfunc("getscriptbytecode", function(target)
 			end
 			if host ~= nil then
 				bi.scriptrefcounter = (bi.scriptrefcounter or 0) + 1
-				local token = "bi_script_" .. tostring(bi.scriptrefcounter)
-				local okholder, holder = pcall(function()
+				local token = "bi_script_" .. miscTostring(bi.scriptrefcounter)
+				local okholder, holder = miscPcall(function()
 					local value = Instance.new("ObjectValue")
 					value.Name = token
 					value.Value = target
@@ -368,7 +381,7 @@ bi.addfunc("getscriptbytecode", function(target)
 				end)
 				if okholder and holder ~= nil then
 					body = bi.bridge("getscriptbytecode", { token = token })
-					pcall(function()
+					miscPcall(function()
 						holder.Value = nil
 						holder:Destroy()
 					end)
@@ -379,7 +392,7 @@ bi.addfunc("getscriptbytecode", function(target)
 	if body == nil or body == "" then
 		return nil
 	end
-	local okdec, decoded = pcall(bi.base64decode, body)
+	local okdec, decoded = miscPcall(bi.base64decode, body)
 	if not okdec or decoded == "" then
 		return nil
 	end
@@ -392,11 +405,11 @@ end)
 
 bi.addfunc("getscripthash", function(target)
 	local bytecode = bi.getfunc("getscriptbytecode")(target)
-	if type(bytecode) ~= "string" or bytecode == "" then
+	if miscType(bytecode) ~= "string" or bytecode == "" then
 		return nil
 	end
 	local cryptlib = bi.getfunc("crypt")
-	if type(cryptlib) ~= "table" or type(cryptlib.hash) ~= "function" then
+	if miscType(cryptlib) ~= "table" or miscType(cryptlib.hash) ~= "function" then
 		return nil
 	end
 	return cryptlib.hash(bytecode, "sha384")
@@ -405,12 +418,12 @@ end)
 
 bi.addfunc("decompile", function(script)
 	local bytecode = bi.getfunc("getscriptbytecode")(script)
-	if type(bytecode) ~= "string" or bytecode == "" then
+	if miscType(bytecode) ~= "string" or bytecode == "" then
 		return nil
 	end
 	local encoded = bi.base64encode(bytecode)
 	local body = bi.jsonEncode({ script = encoded })
-	local ok, response = pcall(function()
+	local ok, response = miscPcall(function()
 		return bi.getfunc("request")({
 			Url = "https://api.lua.expert/v1/decompile",
 			Method = "POST",
@@ -420,7 +433,7 @@ bi.addfunc("decompile", function(script)
 			Body = body,
 		})
 	end)
-	if ok and type(response) == "table" and response.Success and type(response.Body) == "string" and response.Body ~= "" then
+	if ok and miscType(response) == "table" and response.Success and miscType(response.Body) == "string" and response.Body ~= "" then
 		return response.Body
 	end
 	return nil
@@ -430,11 +443,11 @@ end)
 
 bi.addfunc("messagebox", function(text, caption, kind)
 	local body = bi.bridgePost("messagebox", {
-		text = tostring(text),
-		caption = tostring(caption or ""),
-		kind = tonumber(kind) or 0,
+		text = miscTostring(text),
+		caption = miscTostring(caption or ""),
+		kind = miscTonumber(kind) or 0,
 	}, 86400)
-	return tonumber(body) or 0
+	return miscTonumber(body) or 0
 end)
 
 do
@@ -455,25 +468,25 @@ do
 	})
 
 	function MessageBox.new(options)
-		if type(options) ~= "table" then
-			error("invalid argument #1 to 'MessageBox.new' (table expected)", 2)
+		if miscType(options) ~= "table" then
+			miscError("invalid argument #1 to 'MessageBox.new' (table expected)", 2)
 		end
 
-		local title = options.Title ~= nil and tostring(options.Title) or "BetterIncognito"
-		local text = options.Text ~= nil and tostring(options.Text) or ""
+		local title = options.Title ~= nil and miscTostring(options.Title) or "BetterIncognito"
+		local text = options.Text ~= nil and miscTostring(options.Text) or ""
 		local buttons = { "OK" }
 		if options.Buttons ~= nil then
-			if type(options.Buttons) ~= "table" then
-				error("Buttons must be a table", 2)
+			if miscType(options.Buttons) ~= "table" then
+				miscError("Buttons must be a table", 2)
 			end
 			if #options.Buttons > 16 then
-				error("too many buttons", 2)
+				miscError("too many buttons", 2)
 			end
 			buttons = {}
 			for index = 1, #options.Buttons do
 				local label = options.Buttons[index]
-				if type(label) ~= "string" then
-					error("button labels must be strings", 2)
+				if miscType(label) ~= "string" then
+					miscError("button labels must be strings", 2)
 				end
 				buttons[index] = label
 			end
@@ -484,42 +497,42 @@ do
 
 		local durationMs = 0
 		if options.Duration ~= nil then
-			if type(options.Duration) ~= "number" or options.Duration ~= options.Duration or options.Duration < 0 or options.Duration > 86400 then
-				error("Duration must be between 0 and 86400 seconds", 2)
+			if miscType(options.Duration) ~= "number" or options.Duration ~= options.Duration or options.Duration < 0 or options.Duration > 86400 then
+				miscError("Duration must be between 0 and 86400 seconds", 2)
 			end
-			durationMs = math.floor(options.Duration * 1000 + 0.5)
+			durationMs = miscMathFloor(options.Duration * 1000 + 0.5)
 		end
 
 		local shouldYield = options.Yield == nil and true or (options.Yield and true or false)
 
 		local icon = 0
 		if options.Icon ~= nil then
-			if type(options.Icon) == "string" then
+			if miscType(options.Icon) == "string" then
 				icon = iconPresets[options.Icon]
 				if icon == nil then
-					error("Icon must be Error, Question, Warning, or Information", 2)
+					miscError("Icon must be Error, Question, Warning, or Information", 2)
 				end
-			elseif type(options.Icon) == "number" then
-				local preset = math.floor(options.Icon)
+			elseif miscType(options.Icon) == "number" then
+				local preset = miscMathFloor(options.Icon)
 				if preset < 1 or preset > 4 then
-					error("unknown Icon preset", 2)
+					miscError("unknown Icon preset", 2)
 				end
 				icon = preset
 			else
-				error("Icon must be a preset name or number", 2)
+				miscError("Icon must be a preset name or number", 2)
 			end
 		end
 
 		local callback = nil
 		if options.Callback ~= nil then
-			if type(options.Callback) ~= "function" then
-				error("Callback must be a function", 2)
+			if miscType(options.Callback) ~= "function" then
+				miscError("Callback must be a function", 2)
 			end
 			callback = options.Callback
 		end
 
 		msgboxCounter += 1
-		local boxId = tostring(msgboxCounter) .. "_" .. tostring(math.floor(os.clock() * 1000))
+		local boxId = miscTostring(msgboxCounter) .. "_" .. miscTostring(miscMathFloor(os.clock() * 1000))
 		local started = false
 
 		local self = newproxy(true)
@@ -542,17 +555,17 @@ do
 				icon = icon,
 				duration_ms = durationMs,
 			}, 86400)
-			deliver(type(body) == "string" and body ~= "" and body or "InternalError")
+			deliver(miscType(body) == "string" and body ~= "" and body or "InternalError")
 		end
 
 		local methods = {}
 
 		function methods:Show()
 			if self ~= self then
-				error("MessageBox expected", 2)
+				miscError("MessageBox expected", 2)
 			end
 			if started then
-				error("message box is already showing", 2)
+				miscError("message box is already showing", 2)
 			end
 			started = true
 			if shouldYield then
@@ -569,8 +582,8 @@ do
 		methods.Destroy = methods.Close
 
 		function methods:OnChoice(fn)
-			if fn ~= nil and type(fn) ~= "function" then
-				error("OnChoice expected function or nil", 2)
+			if fn ~= nil and miscType(fn) ~= "function" then
+				miscError("OnChoice expected function or nil", 2)
 			end
 			callback = fn
 		end
@@ -596,13 +609,13 @@ local getgcservice = bi.rawgame:GetService("HttpService")
 local getgcresultmt = table.freeze({ __mode = "v" })
 
 bi.addfunc("getgc", function(includetables)
-	if includetables ~= nil and type(includetables) ~= "boolean" then
-		error("invalid argument #1 to 'getgc' (boolean expected)", 2)
+	if includetables ~= nil and miscType(includetables) ~= "boolean" then
+		miscError("invalid argument #1 to 'getgc' (boolean expected)", 2)
 	end
 	local include = includetables == true
 	local token = getgcservice:GenerateGUID(false)
 	local compact = string.gsub(token, "%-", "")
-	local marker = tonumber(string.sub(compact, 1, 5), 16) * 1048576 + tonumber(string.sub(compact, 6, 10), 16)
+	local marker = miscTonumber(string.sub(compact, 1, 5), 16) * 1048576 + miscTonumber(string.sub(compact, 6, 10), 16)
 	local buffer = table.create(getgccapacity)
 	buffer[1] = marker
 	local body = bi.bridgePost("getgc", {
@@ -610,9 +623,9 @@ bi.addfunc("getgc", function(includetables)
 		include_tables = include,
 		token = token,
 	}, 15)
-	local count = tonumber(body)
-	if type(count) ~= "number" or count ~= count or count < 0 or count > getgccapacity or count ~= math.floor(count) then
-		error("getgc: invalid bridge response", 2)
+	local count = miscTonumber(body)
+	if miscType(count) ~= "number" or count ~= count or count < 0 or count > getgccapacity or count ~= miscMathFloor(count) then
+		miscError("getgc: invalid bridge response", 2)
 	end
 	local result = table.create(count)
 	if count > 0 then
@@ -622,8 +635,8 @@ bi.addfunc("getgc", function(includetables)
 end)
 
 bi.addfunc("queue_on_teleport", function(source)
-	if type(source) ~= "string" then
-		error("invalid argument #1 to 'queue_on_teleport' (string expected)", 2)
+	if miscType(source) ~= "string" then
+		miscError("invalid argument #1 to 'queue_on_teleport' (string expected)", 2)
 	end
 	bi.bridgePost("queue_on_teleport", { script = source })
 end, "queueonteleport")

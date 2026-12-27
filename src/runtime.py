@@ -327,17 +327,18 @@ class runtime:
             "assert(bi.installgameproxy() ~= nil, \"Security proxy installation failed\")\n"
         )
 
-    def loadenvironment(self, portnumber=None):
+    def loadenvironment(self, portnumber=None, token=None):
         if not os.path.isfile(os.path.join(self.environmentdir(), "loader.luau")):
             return ""
         from . import bridge
 
         portvalue = str(portnumber or bridge.port)
+        tokenvalue = str(token or "unused")
         parts = []
         for path in self.environmentfiles():
             text = self.readluau(path)
             if text.strip():
-                parts.append(text.replace("BRIDGEPORT", portvalue))
+                parts.append(text.replace("BRIDGEPORT", portvalue).replace("BRIDGETOKEN", tokenvalue))
         parts.append(self.epilogue())
         return "\n".join(parts)
 
@@ -663,7 +664,10 @@ class runtime:
         with self._inject_lock:
             if not force and self._injected_dm == root.addr and self.existinglistener(show=False):
                 return (True, {"generation": 0, "reused": True})
-            environment = self.loadenvironment(portnumber)
+            from . import bridge as bridgemod
+
+            token = os.urandom(24).hex()
+            environment = self.loadenvironment(portnumber, token)
             if not environment:
                 return (False, "A required BetterIncognito file is missing. Verify the installation and try again.")
             tag = "%d" % int(time.time() * 1000)
@@ -671,9 +675,8 @@ class runtime:
             if not marker:
                 return (False, "A required BetterIncognito file is missing. Verify the installation and try again.")
 
-            from . import bridge as bridgemod
-
             bridgemod.listener["generation"] = bridgemod.listener.get("generation", 0) + 1
+            bridgemod.listener["token"] = token
             generation = bridgemod.listener["generation"]
             boot = listenerscript.replace("SERVERPORT", str(portnumber))
             boot = boot.replace("GENERATION", str(generation))
@@ -682,6 +685,7 @@ class runtime:
             payload += "\nreturn {HideTemp=print,GetIsModal=print}\n"
             ok, detail = self.fire(payload, tag, show, opentab=True)
             if not ok:
+                bridgemod.listener["token"] = ""
                 return (False, detail)
 
             bridgemod.listener["active"] = True
@@ -841,6 +845,8 @@ class runtime:
     def existinglistener(self, show=False):
         from . import bridge
 
+        if not bridge.listener.get("token"):
+            return False
         runner = bridge.listener.get("runner")
         if runner is None:
             return False

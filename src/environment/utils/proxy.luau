@@ -2,11 +2,20 @@ do
 	local nativeType = type
 	local nativeTypeof = typeof
 	local nativeTostring = tostring
-	local outgoing = setmetatable({}, { __mode = "kv" })
-	local incoming = setmetatable({}, { __mode = "k" })
-	local callbacks = setmetatable({}, { __mode = "kv" })
-	local proxyMetas = setmetatable({}, { __mode = "k" })
-	local methodCaches = setmetatable({}, { __mode = "k" })
+	local nativeError = error
+	local nativeAssert = assert
+	local nativePairs = pairs
+	local nativeSelect = select
+	local nativePack = table.pack
+	local nativeUnpack = table.unpack
+	local nativeNewproxy = newproxy
+	local nativeGetmetatable = getmetatable
+	local nativeSetmetatable = setmetatable
+	local outgoing = nativeSetmetatable({}, { __mode = "kv" })
+	local incoming = nativeSetmetatable({}, { __mode = "k" })
+	local callbacks = nativeSetmetatable({}, { __mode = "kv" })
+	local proxyMetas = nativeSetmetatable({}, { __mode = "k" })
+	local methodCaches = nativeSetmetatable({}, { __mode = "k" })
 	local worklimits = { seconds = 0.006, checkEvery = 64, idleReset = 0.05 }
 	local clock = os.clock
 	local canYield = coroutine.isyieldable
@@ -32,7 +41,7 @@ do
 			if now < workState.deadline then
 				return
 			end
-			if type(waitForFrame) == "function" and type(canYield) == "function" and canYield() then
+			if nativeType(waitForFrame) == "function" and nativeType(canYield) == "function" and canYield() then
 				local generation = workState.generation
 				waitForFrame()
 				now = clock()
@@ -66,13 +75,13 @@ do
 	end
 
 	local function convertPack(convert, ...)
-		local count = select("#", ...)
+		local count = nativeSelect("#", ...)
 		if count == 0 then
 			return
 		elseif count == 1 then
 			return convert(...)
 		end
-		local values = table.pack(...)
+		local values = nativePack(...)
 		local seen = nil
 		local checkpoint = bi.workbudget()
 		for index = 1, values.n do
@@ -82,7 +91,7 @@ do
 			end
 			values[index] = convert(values[index], seen)
 		end
-		return table.unpack(values, 1, values.n)
+		return nativeUnpack(values, 1, values.n)
 	end
 
 	local function copyTable(value, convert, seen)
@@ -97,7 +106,7 @@ do
 			checkpoint = bi.workbudget()
 			seen[workKey] = checkpoint
 		end
-		for key, item in pairs(value) do
+		for key, item in nativePairs(value) do
 			checkpoint()
 			result[convert(key, seen)] = convert(item, seen)
 		end
@@ -132,7 +141,7 @@ do
 
 	local function objectIndex(proxy, key)
 		if bi.methodblocked(key) then
-			error("This method is disabled for security reasons", 2)
+			nativeError("This method is disabled for security reasons", 2)
 		end
 		local real = incoming[proxy]
 		local value = real[key]
@@ -150,7 +159,7 @@ do
 		end
 		local call = function(receiver, ...)
 			if incoming[receiver] ~= real then
-				error("Invalid receiver for protected method", 2)
+				nativeError("Invalid receiver for protected method", 2)
 			end
 			if key == "IsStudio" and nativeTypeof(real) == "Instance" and real.ClassName == "RunService" then
 				return true
@@ -163,7 +172,7 @@ do
 
 	local function objectNewIndex(proxy, key, value)
 		if bi.methodblocked(key) then
-			error("This method is disabled for security reasons", 2)
+			nativeError("This method is disabled for security reasons", 2)
 		end
 		incoming[proxy][key] = unwrap(value)
 	end
@@ -173,8 +182,8 @@ do
 	end
 
 	local function wrapNative(real, kind)
-		local proxy = newproxy(true)
-		local meta = getmetatable(proxy)
+		local proxy = nativeNewproxy(true)
+		local meta = nativeGetmetatable(proxy)
 		if real == bi.rawgame then
 			proxyMetas[proxy] = meta
 		end
@@ -196,7 +205,7 @@ do
 		local native = real or value
 		local kind = nativeTypeof(native)
 		if native == bi.rawgame or (kind == "Instance" and native.ClassName == "DataModel") then
-			error("This method is disabled for security reasons", 2)
+			nativeError("This method is disabled for security reasons", 2)
 		end
 		if real ~= nil then
 			return value
@@ -231,10 +240,10 @@ do
 	end
 
 	function bi.objectproxy(real)
-		assert(real == bi.rawgame, "Only the DataModel proxy can be configured")
+		nativeAssert(real == bi.rawgame, "Only the DataModel proxy can be configured")
 		local proxy = outgoing[real] or wrapNative(real, nativeTypeof(real))
 		local meta = proxyMetas[proxy]
-		assert(meta ~= nil, "Protected object metadata unavailable")
+		nativeAssert(meta ~= nil, "Protected object metadata unavailable")
 		return proxy, meta
 	end
 

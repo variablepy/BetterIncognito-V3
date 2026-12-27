@@ -1,6 +1,7 @@
 import base64
 import ctypes
 import hashlib
+import ipaddress
 import json
 import os
 import secrets
@@ -26,6 +27,8 @@ from .update import paths
 baseport = 6482
 port = baseport
 portrange = 160
+listener_slots = ("bslot1", "bslot2", "bslot3", "bslot4")
+loadslots = tuple("bi_load_%d" % index for index in range(1, 17))
 
 blockedextensions = (
     ".exe", ".com", ".scr", ".pif", ".cpl", ".msc", ".bat", ".cmd", ".ps1",
@@ -79,7 +82,7 @@ class pending:
             return bool(self.items)
 
 queue = pending()
-listener = {"active": False, "port": port, "container": "", "generation": 0}
+listener = {"active": False, "port": port, "container": "", "generation": 0, "token": ""}
 servers = []
 gc_collect_lock = threading.Lock()
 tp_queue = deque()
@@ -662,6 +665,87 @@ def _get_http_conn(scheme, netloc):
     return conn, pool, key
 
 
+blockeddomains = ("roblox.com", "roproxy.com")
+blockedhostnames = {"localhost", "localhost.localdomain", "ip6-localhost", "ip6-loopback"}
+
+
+def blockedaddress(address):
+    try:
+        parsed = ipaddress.ip_address(str(address).split("%", 1)[0])
+    except ValueError:
+        return False
+    if isinstance(parsed, ipaddress.IPv6Address) and parsed.ipv4_mapped is not None:
+        parsed = parsed.ipv4_mapped
+    return (
+        parsed.is_loopback
+        or parsed.is_private
+        or parsed.is_link_local
+        or parsed.is_unspecified
+        or parsed.is_multicast
+        or parsed.is_reserved
+    )
+
+
+def blockedhost(host):
+    if not isinstance(host, str):
+        return True
+    host = host.strip().lower().rstrip(".")
+    if not host or "%" in host:
+        return True
+    if host in blockedhostnames or host.endswith(".localhost") or host.endswith(".local") or host.endswith(".localdomain"):
+        return True
+    for domain in blockeddomains:
+        if host == domain or host.endswith("." + domain):
+            return True
+    try:
+        parsed = ipaddress.ip_address(host)
+    except ValueError:
+        parsed = None
+    if parsed is not None:
+        return blockedaddress(parsed)
+    return False
+
+
+def validateurl(url):
+    if not isinstance(url, str) or not url:
+        return (False, "a Url is required")
+    if any(ord(character) <= 0x20 or ord(character) == 0x7F for character in url) or "\\" in url:
+        return (False, "invalid URL")
+    try:
+        parsed = urllib.parse.urlsplit(url)
+        port = parsed.port
+    except ValueError:
+        return (False, "invalid URL")
+    scheme = (parsed.scheme or "").lower()
+    if scheme not in ("http", "https"):
+        return (False, "unsupported URL scheme")
+    host = parsed.hostname
+    if not host:
+        return (False, "URL has no host")
+    host = host.strip().lower().rstrip(".")
+    if blockedhost(host):
+        return (False, "request blocked: vulnerable Roblox API endpoint")
+    try:
+        literal = ipaddress.ip_address(host)
+    except ValueError:
+        literal = None
+    if literal is not None:
+        if blockedaddress(literal):
+            return (False, "request blocked: private or local address")
+        return (True, "")
+    try:
+        infos = socket.getaddrinfo(host, port or (443 if scheme == "https" else 80), type=socket.SOCK_STREAM)
+    except socket.gaierror as problem:
+        return (False, "request failed: " + str(problem))
+    if not infos:
+        return (False, "request failed: host did not resolve")
+    for info in infos:
+        address = info[4][0]
+        if blockedaddress(address):
+            return (False, "request blocked: private or local address")
+    return (True, "")
+
+
 def sendrequest(payload):
     url = payload.get("url", "")
     if not isinstance(url, str) or not url:
@@ -672,6 +756,11 @@ def sendrequest(payload):
     if method not in allowedmethods:
         return ({"Success": False, "Body": "unsupported method: " + method, "StatusCode": 0,
                  "StatusMessage": "", "Headers": {}}, True)
+
+    valid, reason = validateurl(url)
+    if not valid:
+        return ({"Success": False, "Body": reason, "StatusCode": 0,
+                 "StatusMessage": reason, "Headers": {}}, True)
 
     headers = {}
     for key, value in (payload.get("headers") or {}).items():
@@ -691,77 +780,84 @@ def sendrequest(payload):
         headers["Pragma"] = "no-cache"
 
     body = payload.get("body", "")
-    encoded = body.encode("utf-8") if isinstance(body, str) and body else None
-    if encoded is not None and method in ("GET", "HEAD"):
+    currentbody = body.encode("utf-8") if isinstance(body, str) and body else None
+    currentmethod = method
+    if currentbody is not None and currentmethod in ("GET", "HEAD"):
         if not any(name.lower() == "content-type" for name in headers):
             headers["Content-Type"] = "application/x-www-form-urlencoded"
 
-    parsed = urllib.parse.urlsplit(url)
-    if parsed.scheme in ("http", "https") and parsed.netloc:
+    currenturl = url
+    redirects = 0
+    while True:
+        parsed = urllib.parse.urlsplit(currenturl)
+        scheme = parsed.scheme.lower()
+        netloc = parsed.netloc.rsplit("@", 1)[-1]
         target_path = (parsed.path or "/") + (("?" + parsed.query) if parsed.query else "")
+        redirect = None
+        failure = None
         for attempt in range(2):
-            conn, pool, key = _get_http_conn(parsed.scheme, parsed.netloc)
+            pool = None
+            key = None
+            conn = None
             try:
-                conn.request(method, target_path, body=encoded, headers=headers)
+                conn, pool, key = _get_http_conn(scheme, netloc)
+                conn.request(currentmethod, target_path, body=currentbody, headers=headers)
                 resp = conn.getresponse()
                 raw = resp.read()
                 status = resp.status
-                reason = resp.reason or ""
+                reasontext = resp.reason or ""
                 resp_headers = dict(resp.getheaders())
-                if 300 <= status < 400 and resp.getheader("Location"):
+                location = resp.getheader("Location")
+                if 300 <= status < 400 and location:
+                    redirect = (currenturl, location, status, reasontext, resp_headers)
                     break
-                if resp_headers.get("Content-Encoding", "").lower() == "gzip" or resp_headers.get("content-encoding", "").lower() == "gzip":
+                encoding = ""
+                for name, value in resp_headers.items():
+                    if name.lower() == "content-encoding":
+                        encoding = value.lower()
+                        break
+                if encoding == "gzip":
                     import gzip as _gzip
                     raw = _gzip.decompress(raw)
                 return ({
                     "Success": 200 <= status < 400,
                     "Body": base64.b64encode(raw).decode("ascii"),
                     "StatusCode": status,
-                    "StatusMessage": reason,
+                    "StatusMessage": reasontext,
                     "Headers": resp_headers,
                 }, False)
-            except Exception:
-                pool.pop(key, None)
-                try:
-                    conn.close()
-                except Exception:
-                    pass
+            except Exception as problem:
+                if pool is not None and key is not None:
+                    pool.pop(key, None)
+                if conn is not None:
+                    try:
+                        conn.close()
+                    except Exception:
+                        pass
                 if attempt == 1:
+                    failure = str(problem)
                     break
-
-    try:
-        requested = urllib.request.Request(url, data=encoded, headers=headers, method=method)
-        with urllib.request.urlopen(requested, timeout=30) as response:
-            raw = response.read()
-            if response.headers.get("Content-Encoding", "").lower() == "gzip":
-                import gzip as _gzip
-                raw = _gzip.decompress(raw)
-            text = base64.b64encode(raw).decode("ascii")
-            answer = {
-                "Success": 200 <= response.status < 400,
-                "Body": text,
-                "StatusCode": response.status,
-                "StatusMessage": response.reason or "",
-                "Headers": dict(response.headers.items()),
-            }
-            return (answer, False)
-    except urllib.error.HTTPError as problem:
-        raw = problem.read()
-        text = base64.b64encode(raw).decode("ascii")
-        answer = {
-            "Success": False,
-            "Body": text,
-            "StatusCode": problem.code,
-            "StatusMessage": problem.reason or "",
-            "Headers": dict(problem.headers.items()) if problem.headers else {},
-        }
-        return (answer, False)
-    except urllib.error.URLError as problem:
-        return ({"Success": False, "Body": str(problem.reason), "StatusCode": 0,
-                 "StatusMessage": "", "Headers": {}}, True)
-    except Exception as problem:
-        return ({"Success": False, "Body": str(problem), "StatusCode": 0,
-                 "StatusMessage": "", "Headers": {}}, True)
+        if redirect is None:
+            return ({"Success": False, "Body": failure or "request failed",
+                     "StatusCode": 0, "StatusMessage": "", "Headers": {}}, True)
+        baseurl, location, status, reasontext, resp_headers = redirect
+        redirects += 1
+        if redirects > 5:
+            return ({"Success": False, "Body": "too many redirects",
+                     "StatusCode": status, "StatusMessage": reasontext,
+                     "Headers": resp_headers}, True)
+        nexturl = urllib.parse.urljoin(baseurl, location)
+        valid, reason = validateurl(nexturl)
+        if not valid:
+            return ({"Success": False, "Body": reason, "StatusCode": status,
+                     "StatusMessage": "Blocked redirect", "Headers": resp_headers}, True)
+        if status in (301, 302, 303) and currentmethod not in ("GET", "HEAD"):
+            currentmethod = "GET"
+            currentbody = None
+            for headerkey in list(headers.keys()):
+                if headerkey.lower() in ("content-type", "content-length", "transfer-encoding"):
+                    headers.pop(headerkey, None)
+        currenturl = nexturl
 
 def cryptrandom(size):
     if isinstance(size, bool) or not isinstance(size, int) or size < 0 or size > 1048576:
@@ -1551,7 +1647,28 @@ class handler(BaseHTTPRequestHandler):
             return owned
         return listener.get("runner")
 
+    def guard(self):
+        portvalue = self.server.server_address[1] if self.server else listener.get("port", port)
+        host = (self.headers.get("Host") or "").strip().lower()
+        if host != ("127.0.0.1:%d" % portvalue):
+            self.send(403, "forbidden")
+            return False
+        if self.path.startswith("/health"):
+            return True
+        expected = str(listener.get("token") or "")
+        supplied = str(self.headers.get("X-BI-Session") or "")
+        try:
+            allowed = bool(expected) and secrets.compare_digest(supplied, expected)
+        except TypeError:
+            allowed = False
+        if not allowed:
+            self.send(403, "forbidden")
+            return False
+        return True
+
     def doget(self):
+        if not self.guard():
+            return
         if self.path.startswith("/health"):
             runner = self.runner()
             holder = bool(runner is not None and runner.holderaddr())
@@ -1593,7 +1710,10 @@ class handler(BaseHTTPRequestHandler):
         if not name:
             self.send(400, "a module name is required")
             return
-        if generation and generation != str(listener["generation"]):
+        if name not in listener_slots:
+            self.send(400, "invalid listener slot")
+            return
+        if generation != str(listener["generation"]):
             self.send(409, "stale")
             return
         item = queue.take(2.5)
@@ -1614,7 +1734,7 @@ class handler(BaseHTTPRequestHandler):
             self.send(503, item.message)
             return
         try:
-            ok, detail = runner.fill(name, item.source)
+            ok, detail = runner.fill(name, item.source, slots=listener_slots)
         except Exception as problem:
             item.message = str(problem)
             item.done.set()
@@ -1649,6 +1769,9 @@ class handler(BaseHTTPRequestHandler):
         if not name:
             self.send(400, "a module name is required")
             return
+        if name not in loadslots:
+            self.send(400, "invalid chunk slot")
+            return
         if not body:
             self.send(400, "empty script")
             return
@@ -1660,7 +1783,7 @@ class handler(BaseHTTPRequestHandler):
         if len(source) > 4 * 1024 * 1024:
             self.send(413, "script is too large")
             return
-        ok, detail = runner.fill(name, source, chunkname)
+        ok, detail = runner.fill(name, source, chunkname, slots=loadslots)
         if not ok:
             self.send(422, str(detail))
             return
@@ -1711,6 +1834,8 @@ class handler(BaseHTTPRequestHandler):
         self.send(200, "1" if wsdrop(clientid) else "0")
 
     def dopost(self):
+        if not self.guard():
+            return
         try:
             length = max(0, int(self.headers.get("Content-Length") or 0))
         except ValueError:
@@ -1751,6 +1876,9 @@ class handler(BaseHTTPRequestHandler):
                 self.send(400, "source is required")
                 return
             if name:
+                if name not in listener_slots and name not in loadslots and name not in chunkpool.slotnames:
+                    self.send(400, "invalid compile slot")
+                    return
                 runner = self.runner()
                 if runner is None:
                     self.send(503, "the bridge has no memory access")
@@ -1969,15 +2097,22 @@ class bridge:
             return ("the bridge is not ready", True)
         return self.service.firetouchinterest(payload)
 
-    def fill(self, name, source, chunkname=None):
+    def fill(self, name, source, chunkname=None, slots=None):
         if self.mem is None or not self.mem.valid():
             return (False, "roblox is not attached")
+        if slots is not None and name not in slots:
+            return (False, "invalid module slot")
         holder = self.holder()
         if holder is None or not holder.addr:
             return (False, "the listener holder is missing")
         node = holder.findchild(name)
         if node is None or not node.addr:
             return (False, "the listener did not create " + name)
+        if node.classname() != "ModuleScript":
+            return (False, "the listener slot is not a ModuleScript")
+        parent = node.parent()
+        if parent is None or parent.addr != holder.addr:
+            return (False, "the listener slot has an invalid parent")
         raw = bytecode.compilewrapped(source, 0, 1)
         if not raw:
             return (False, bytecode.formaterror(chunkname or "", name))

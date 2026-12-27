@@ -6,6 +6,7 @@ bi.name = "BetterIncognito V3"
 bi.version = "3.0"
 bi.store = {}
 bi.bridgeurl = "http://127.0.0.1:BRIDGEPORT"
+bi.bridgetoken = "BRIDGETOKEN"
 
 local httpservice = bi.rawgame:GetService("HttpService")
 
@@ -104,7 +105,7 @@ function bi.httpPost(path, payload, timeout)
 			Url = bi.bridgeurl .. path,
 			Method = "POST",
 			Body = payload or "",
-			Headers = { ["Content-Type"] = "text/plain" },
+			Headers = { ["Content-Type"] = "text/plain", ["X-BI-Session"] = bi.bridgetoken },
 		}):Start(function(success, response)
 			if success and response ~= nil then
 				status = response.StatusCode

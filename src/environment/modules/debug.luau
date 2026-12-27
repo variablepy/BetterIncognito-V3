@@ -1139,6 +1139,76 @@ local function debug_patchchunk(chunk, chunkname)
 end
 bi.patchchunk = debug_patchchunk
 
+local raw_getmetatable, raw_setmetatable = (function(selectfn)
+	local function raw_getmetatable(...)
+		if selectfn("#", ...) < 1 then
+			errorfn("missing argument #1", 2)
+		end
+		local value = ...
+		local token, compact = debugtoken()
+		local first = debugchannel(compact, 1, 2)
+		local second = debugchannel(compact, 2, 2)
+		first[2] = bi.realvalue(value)
+		local ok, body = pcallfn(debugfetch, "rawmt_get", {
+			token = token,
+			capacities = { 2, 2 },
+		}, 30)
+		first[2] = nil
+		if not ok then
+			second[1] = nil
+			second[2] = nil
+			errorfn("getrawmetatable: " .. tostringfn(body), 2)
+		end
+		second[1] = nil
+		local metatable = second[2]
+		second[2] = nil
+		if body ~= "1" or metatable == nil or metatable == false then
+			return nil
+		end
+		if typefn(metatable) ~= "table" then
+			errorfn("getrawmetatable: the metatable was not delivered", 2)
+		end
+		return metatable
+	end
+
+	local function raw_setmetatable(...)
+		local count = selectfn("#", ...)
+		if count < 1 then
+			errorfn("missing argument #1", 2)
+		end
+		local value, metatable = ...
+		if value == nil then
+			errorfn("invalid argument #1 to 'setrawmetatable' (object must not be nil)", 2)
+		end
+		if count < 2 or (metatable ~= nil and typefn(metatable) ~= "table") then
+			errorfn("table or nil expected", 2)
+		end
+		local realvalue = bi.realvalue(value)
+		local realmeta = bi.realvalue(metatable)
+		local token, compact = debugtoken()
+		local first = debugchannel(compact, 1, 2)
+		local second = debugchannel(compact, 2, 2)
+		first[2] = realvalue
+		second[2] = realmeta
+		local ok, body = pcallfn(debugfetch, "rawmt_set", {
+			token = token,
+			capacities = { 2, 2 },
+		}, 30)
+		first[2] = nil
+		second[2] = nil
+		second[1] = nil
+		if not ok then
+			errorfn(tostringfn(body), 2)
+		end
+		if body ~= "1" then
+			errorfn("setrawmetatable: the metatable could not be written", 2)
+		end
+		return value
+	end
+
+	return raw_getmetatable, raw_setmetatable
+end)(select)
+
 local debug_proxy = setmetatablefn({
 	info = debug_info,
 	getinfo = debug_getinfo,
@@ -1152,6 +1222,8 @@ local debug_proxy = setmetatablefn({
 	setconstant = debug_setconstant,
 	getstack = debug_getstack,
 	setstack = debug_setstack,
+	getmetatable = raw_getmetatable,
+	setmetatable = raw_setmetatable,
 }, { __index = debugbase })
 rawsetfn(bi.realenv, "debug", debug_proxy)
 bi.addfunc("getconstant", debug_getconstant)
@@ -1165,4 +1237,6 @@ bi.addfunc("setstack", debug_setstack)
 bi.addfunc("getproto", debug_getproto)
 bi.addfunc("getprotos", debug_getprotos)
 bi.addfunc("getinfo", debug_getinfo)
+bi.addfunc("getrawmetatable", raw_getmetatable)
+bi.addfunc("setrawmetatable", raw_setmetatable)
 end

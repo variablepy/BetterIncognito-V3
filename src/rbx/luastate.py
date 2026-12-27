@@ -761,10 +761,13 @@ LUA_TSTRING = 5
 LUA_TTABLE = 6
 LUA_TFUNCTION = 7
 LUA_TTHREAD = 9
+LUA_TBUFFER = 10
+LUA_TCLASS = 11
 LUA_TOBJECT = 12
 LUA_TDEADKEY = 13
 LUA_TPROTO = 14
 LUA_TUPVAL = 15
+LUA_TAG_COUNT = 13
 
 
 def _tvalue_parts(raw):
@@ -1683,6 +1686,226 @@ def debug_source(mem, root, offs, body):
         return str(written)
 
     return _debug_run(mem, root, offs, body, 1, run)
+
+
+_RAWMT_SCHEMES = ("sub", "plain", "xor", "rsub", "add")
+
+
+def _raw_table_ptr(mem, addr):
+    if not _valid_ptr(addr):
+        return False
+    raw = mem.readbytes(addr, 1)
+    return len(raw) == 1 and raw[0] == LUA_TTABLE
+
+
+def _raw_decode_metatable(stored, field, scheme):
+    if scheme == "sub":
+        return (stored - field) & _MASK64
+    if scheme == "plain":
+        return stored & _MASK64
+    if scheme == "xor":
+        return (stored ^ field) & _MASK64
+    if scheme == "rsub":
+        return (field - stored) & _MASK64
+    return (stored + field) & _MASK64
+
+
+def _raw_encode_metatable(value, field, scheme):
+    if scheme == "sub":
+        return (value + field) & _MASK64
+    if scheme == "plain":
+        return value & _MASK64
+    if scheme == "xor":
+        return (value ^ field) & _MASK64
+    if scheme == "rsub":
+        return (field - value) & _MASK64
+    return (value - field) & _MASK64
+
+
+def _userdata_metatable(mem, offs, addr, context):
+    field = addr + offs.get("Udata.Metatable", 0x8)
+    raw = mem.readbytes(field, 8)
+    if len(raw) < 8:
+        raise ValueError(context + ": the instance could not be read")
+    stored = struct.unpack("<Q", raw)[0]
+    for scheme in _RAWMT_SCHEMES:
+        decoded = _raw_decode_metatable(stored, field, scheme)
+        if _raw_table_ptr(mem, decoded):
+            return decoded, scheme
+    if stored == 0:
+        return 0, "plain"
+    if stored == (-field) & _MASK64:
+        return 0, "add"
+    return 0, "sub"
+
+
+def _raw_get_metatable(mem, offs, guard, payload, tag):
+    if tag == LUA_TTABLE:
+        if not _raw_table_ptr(mem, payload):
+            return 0
+        metatable = mem.readptr(payload + offs.get("LuaTable.Metatable", 0x10))
+        return metatable if _raw_table_ptr(mem, metatable) else 0
+    if tag == LUA_TUSERDATA:
+        if not _valid_ptr(payload):
+            return 0
+        head = mem.readbytes(payload, 1)
+        if len(head) < 1 or head[0] != LUA_TUSERDATA:
+            return 0
+        metatable, _scheme = _userdata_metatable(mem, offs, payload, "getrawmetatable")
+        return metatable
+    if tag == LUA_TOBJECT:
+        if not _valid_ptr(payload):
+            return 0
+        head = mem.readbytes(payload, 1)
+        if len(head) < 1 or head[0] != LUA_TOBJECT:
+            return 0
+        lclass = mem.readptr(payload + offs.get("LuaObject.LClass", 0x10))
+        if not _valid_ptr(lclass):
+            return 0
+        class_head = mem.readbytes(lclass, 1)
+        if len(class_head) < 1 or class_head[0] != LUA_TCLASS:
+            return 0
+        metatable = mem.readptr(lclass + offs.get("LuauClass.InstanceMetatable", 0x50))
+        return metatable if _raw_table_ptr(mem, metatable) else 0
+    if tag < 0 or tag >= LUA_TAG_COUNT:
+        return 0
+    metatable = mem.readptr(
+        guard.global_state + offs.get("GlobalState.Mt", 0x338) + tag * 8
+    )
+    return metatable if _raw_table_ptr(mem, metatable) else 0
+
+
+def _raw_metatable_barrier(mem, offs, guard, container, new_mt):
+    if not _valid_ptr(container) or not _valid_ptr(new_mt):
+        return True
+    marked_off = offs.get("LuaObject.Marked", 0x2)
+    container_raw = mem.readbytes(container + marked_off, 1)
+    if len(container_raw) < 1:
+        return False
+    container_mark = container_raw[0]
+    if not (container_mark & 0x04):
+        return True
+    metatable_raw = mem.readbytes(new_mt + marked_off, 1)
+    if len(metatable_raw) < 1:
+        return False
+    metatable_mark = metatable_raw[0]
+    if not (metatable_mark & 0x03):
+        return True
+    if guard.gcstate in (1, 2, 3):
+        gray_off = offs.get("GlobalState.Gray", 0x18)
+        gclist_off = offs.get("LuaTable.GcList", 0x18)
+        head = mem.readptr(guard.global_state + gray_off)
+        if not mem.writeptr(new_mt + gclist_off, head):
+            return False
+        if not mem.writeptr(guard.global_state + gray_off, new_mt):
+            return False
+        return mem.writeuint8(new_mt + marked_off, metatable_mark & 0xFC)
+    return mem.writeuint8(
+        container + marked_off,
+        (container_mark & 0xF8) | (guard.currentwhite & 0x03),
+    )
+
+
+def rawmt_get(mem, root, offs, body):
+    def run(channels, vm, guard):
+        raw = _channel_read(mem, channels[0])
+        payload, tag = _tvalue_parts(raw)
+        metatable = _raw_get_metatable(mem, offs, guard, payload, tag)
+        if not metatable:
+            return "0"
+        answer = (
+            struct.pack("<Q", metatable)
+            + b"\x00" * 4
+            + struct.pack("<i", LUA_TTABLE)
+        )
+        _channel_write(mem, offs, guard, channels[1], answer)
+        return "1"
+
+    return _debug_run(mem, root, offs, body, 2, run)
+
+
+def rawmt_set(mem, root, offs, body):
+    def run(channels, vm, guard):
+        target_raw = _channel_read(mem, channels[0])
+        metatable_raw = _channel_read(mem, channels[1])
+        target_payload, target_tag = _tvalue_parts(target_raw)
+        metatable_payload, metatable_tag = _tvalue_parts(metatable_raw)
+        if target_tag == LUA_TNIL:
+            raise ValueError(
+                "invalid argument #1 to 'setrawmetatable' (object must not be nil)"
+            )
+        if metatable_tag == LUA_TNIL:
+            new_mt = 0
+        elif metatable_tag == LUA_TTABLE:
+            if not _raw_table_ptr(mem, metatable_payload):
+                raise ValueError("table or nil expected")
+            new_mt = metatable_payload
+        else:
+            raise ValueError("table or nil expected")
+        if target_tag == LUA_TTABLE:
+            head = mem.readbytes(target_payload, 1)
+            if len(head) < 1 or head[0] != LUA_TTABLE:
+                raise ValueError("setrawmetatable: the table could not be read")
+            if not mem.writeptr(
+                target_payload + offs.get("LuaTable.Metatable", 0x10), new_mt
+            ):
+                raise ValueError("setrawmetatable: the metatable could not be written")
+            if new_mt and not _raw_metatable_barrier(
+                mem, offs, guard, target_payload, new_mt
+            ):
+                raise ValueError("setrawmetatable: the metatable could not be written")
+            return "1"
+        if target_tag == LUA_TUSERDATA:
+            if not _valid_ptr(target_payload):
+                raise ValueError("setrawmetatable: the instance could not be read")
+            head = mem.readbytes(target_payload, 1)
+            if len(head) < 1 or head[0] != LUA_TUSERDATA:
+                raise ValueError("setrawmetatable: the instance could not be read")
+            _old, scheme = _userdata_metatable(
+                mem, offs, target_payload, "setrawmetatable"
+            )
+            field = target_payload + offs.get("Udata.Metatable", 0x8)
+            stored = _raw_encode_metatable(new_mt, field, scheme)
+            if not mem.writeptr(field, stored):
+                raise ValueError("setrawmetatable: the metatable could not be written")
+            if new_mt and not _raw_metatable_barrier(
+                mem, offs, guard, target_payload, new_mt
+            ):
+                raise ValueError("setrawmetatable: the metatable could not be written")
+            return "1"
+        if target_tag == LUA_TOBJECT:
+            if not _valid_ptr(target_payload):
+                raise ValueError("setrawmetatable: the instance could not be read")
+            head = mem.readbytes(target_payload, 1)
+            if len(head) < 1 or head[0] != LUA_TOBJECT:
+                raise ValueError("setrawmetatable: the instance could not be read")
+            lclass = mem.readptr(target_payload + offs.get("LuaObject.LClass", 0x10))
+            if not _valid_ptr(lclass):
+                raise ValueError("setrawmetatable: the instance could not be read")
+            class_head = mem.readbytes(lclass, 1)
+            if len(class_head) < 1 or class_head[0] != LUA_TCLASS:
+                raise ValueError("setrawmetatable: the instance could not be read")
+            if not mem.writeptr(
+                lclass + offs.get("LuauClass.InstanceMetatable", 0x50), new_mt
+            ):
+                raise ValueError("setrawmetatable: the metatable could not be written")
+            if new_mt and not _raw_metatable_barrier(
+                mem, offs, guard, lclass, new_mt
+            ):
+                raise ValueError("setrawmetatable: the metatable could not be written")
+            return "1"
+        if target_tag < 0 or target_tag >= LUA_TAG_COUNT:
+            raise ValueError("setrawmetatable: unsupported value type")
+        if not mem.writeptr(
+            guard.global_state
+            + offs.get("GlobalState.Mt", 0x338)
+            + target_tag * 8,
+            new_mt,
+        ):
+            raise ValueError("setrawmetatable: the metatable could not be written")
+        return "1"
+
+    return _debug_run(mem, root, offs, body, 2, run)
 
 
 def _debug_integer(body, key, message, required=True):

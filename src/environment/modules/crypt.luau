@@ -1166,10 +1166,8 @@ crypt.lz4 = { compress = lz4Compress, decompress = lz4Decompress }
 
 bi.addfunc("crypt", crypt)
 bi.addfunc("base64", base64Table)
-bi.addfunc("base64encode", base64Encode)
-bi.addfunc("base64_encode", base64Encode)
-bi.addfunc("base64decode", base64Decode)
-bi.addfunc("base64_decode", base64Decode)
+bi.addfunc("base64encode", base64Encode, "base64_encode")
+bi.addfunc("base64decode", base64Decode, "base64_decode")
 bi.addfunc("lz4compress", lz4Compress)
 bi.addfunc("lz4decompress", lz4Decompress)
 bi.addfunc("cryptencrypt", cryptEncryptLegacy)

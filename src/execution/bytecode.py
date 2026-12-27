@@ -1,43 +1,29 @@
-import importlib.machinery
 import importlib.util
 import os
 import re
 import sys
 import threading
 
+from ..update import paths
+
 
 def _load_native():
-    base = os.path.dirname(os.path.abspath(__file__))
-    names = ["luau" + suffix for suffix in importlib.machinery.EXTENSION_SUFFIXES]
-    names.extend(("luau.pyd", "luau.so"))
-    seen = set()
-    for name in names:
-        if name in seen:
-            continue
-        seen.add(name)
-        path = os.path.join(base, name)
-        if not os.path.isfile(path):
-            continue
-        try:
-            spec = importlib.util.spec_from_file_location("luau", path)
-            if spec is None or spec.loader is None:
-                continue
-            module = importlib.util.module_from_spec(spec)
-            spec.loader.exec_module(module)
-        except Exception:
-            continue
-        sys.modules["luau"] = module
-        return module
+    path = os.path.join(paths.bindir(), "luau.pyd")
+    if not os.path.isfile(path):
+        raise ImportError("luau native extension is missing from " + path)
     try:
-        import luau as module
-    except Exception:
-        return None
+        spec = importlib.util.spec_from_file_location("luau", path)
+        if spec is None or spec.loader is None:
+            raise ImportError("luau native extension could not be prepared")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+    except Exception as problem:
+        raise ImportError("luau native extension could not be loaded from " + path + ": " + str(problem)) from problem
+    sys.modules["luau"] = module
     return module
 
 
 _native = _load_native()
-if _native is None:
-    raise ImportError("luau native extension is required but could not be loaded from " + os.path.dirname(os.path.abspath(__file__)))
 
 marker = bytes.fromhex("527a104a5b3209e0")
 

@@ -6,6 +6,7 @@ _LOCAL_APPDATA = os.environ.get("LOCALAPPDATA") or os.path.join(os.path.expandus
 _APP_DATA_DIR = os.path.join(_LOCAL_APPDATA, "betterincognito")
 _SCRIPTS_DIR = os.path.join(_APP_DATA_DIR, "scripts")
 _WORKSPACE_DIR = os.path.join(_APP_DATA_DIR, "workspace")
+_BIN_DIR = os.path.join(_APP_DATA_DIR, "bin")
 
 
 def backenddir():
@@ -26,3 +27,7 @@ def scriptsdir():
 
 def workspacedir():
     return _WORKSPACE_DIR
+
+
+def bindir():
+    return _BIN_DIR

@@ -270,9 +270,7 @@ end)
 
 bi.addfunc("gethui", function()
 	return bi.protect(hui)
-end)
-
-bi.addfunc("get_hidden_gui", bi.getfunc("gethui"))
+end, "get_hidden_gui")
 
 if script ~= nil then
 	bi.addfunc("script", bi.protect(script))

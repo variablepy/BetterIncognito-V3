@@ -79,15 +79,7 @@ bi.addfunc("request", function(options)
 		decoded.Body = bi.base64decode(decoded.Body)
 	end
 	return decoded
-end)
-
-bi.addfunc("httprequest", function(options)
-	return bi.getfunc("request")(options)
-end)
-
-bi.addfunc("http_request", function(options)
-	return bi.getfunc("request")(options)
-end)
+end, "httprequest", "http_request")
 
 local UserInputService = bi.rawgame:GetService("UserInputService")
 local rbxactive = true
@@ -102,13 +94,7 @@ end)
 
 bi.addfunc("isrbxactive", function()
 	return rbxactive
-end)
-
-bi.addfunc("isgameactive", function()
-	return bi.getfunc("isrbxactive")()
-end)
-
-bi.addfunc("iswindowactive", bi.getfunc("isrbxactive"))
+end, "isgameactive", "iswindowactive")
 
 local cachedhwid = nil
 
@@ -116,10 +102,7 @@ bi.addfunc("gethwid", function()
 	if cachedhwid ~= nil then
 		return cachedhwid
 	end
-	local body, problem = bi.bridge("gethwid")
-	if body == nil then
-		error(problem, 2)
-	end
+	local body = bi.bridgePost("gethwid")
 	cachedhwid = body
 	return body
 end)
@@ -185,19 +168,12 @@ local function httpfetch(url, nocache)
 end
 
 local httpgetaliases = { "HttpGet", "HttpGetAsync", "httpget", "http_get" }
-for _, name in ipairs(httpgetaliases) do
-	bi.addfunc(name, httpfetch)
-end
+bi.addfunc("httpget", httpfetch, "http_get", "HttpGet", "HttpGetAsync")
 
 bi.addfunc("setclipboard", function(text)
 	assert(type(text) == "string", "setclipboard: expected string")
-	local body, problem = bi.bridge("setclipboard", { text = text })
-	if body == nil then
-		error(problem, 2)
-	end
-end)
-
-bi.addfunc("toclipboard", bi.getfunc("setclipboard"))
+	bi.bridgePost("setclipboard", { text = text })
+end, "toclipboard")
 
 local gameproxy = nil
 
@@ -453,14 +429,11 @@ end)
 
 
 bi.addfunc("messagebox", function(text, caption, kind)
-	local body, problem = bi.bridge("messagebox", {
+	local body = bi.bridgePost("messagebox", {
 		text = tostring(text),
 		caption = tostring(caption or ""),
 		kind = tonumber(kind) or 0,
 	}, 86400)
-	if body == nil then
-		error(problem, 2)
-	end
 	return tonumber(body) or 0
 end)
 
@@ -615,40 +588,19 @@ end
 
 
 bi.addfunc("getclipboard", function()
-	local body, problem = bi.bridge("getclipboard")
-	if body == nil then
-		error(problem, 2)
-	end
-	return body
+	return bi.bridgePost("getclipboard")
 end)
 
 bi.addfunc("queue_on_teleport", function(source)
 	if type(source) ~= "string" then
 		error("invalid argument #1 to 'queue_on_teleport' (string expected)", 2)
 	end
-	local body, problem = bi.bridge("queue_on_teleport", { script = source })
-	if body == nil then
-		error(problem or "queue_on_teleport failed", 2)
-	end
-end)
-
-bi.addfunc("queueonteleport", function(source)
-	return bi.getfunc("queue_on_teleport")(source)
-end)
+	bi.bridgePost("queue_on_teleport", { script = source })
+end, "queueonteleport")
 
 bi.addfunc("clear_queue_on_teleport", function()
-	local body, problem = bi.bridge("clear_teleport_queue", {})
-	if body == nil then
-		error(problem or "clear_queue_on_teleport failed", 2)
-	end
-end)
-
-bi.addfunc("clearqueueonteleport", function()
-	return bi.getfunc("clear_queue_on_teleport")()
-end)
-
-bi.addfunc("clearteleportqueue", bi.getfunc("clear_queue_on_teleport"))
-bi.addfunc("clear_teleport_queue", bi.getfunc("clear_queue_on_teleport"))
+	bi.bridgePost("clear_teleport_queue", {})
+end, "clearqueueonteleport", "clearteleportqueue", "clear_teleport_queue")
 
 
 

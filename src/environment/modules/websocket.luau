@@ -139,8 +139,7 @@ end
 websocket.connect = websocketConnect
 websocket.Connect = websocketConnect
 
-bi.addfunc("WebSocket", websocket)
-bi.addfunc("websocket", websocket)
+bi.addfunc("WebSocket", websocket, "websocket")
 
 local polling = false
 

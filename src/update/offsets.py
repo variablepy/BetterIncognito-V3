@@ -92,6 +92,12 @@ OFFSETS = {
     "ObjectValue": {
         "Value": 0xA0,
     },
+    "ClickDetector": {
+        "FireMouseClick": 0x4730E40,
+        "FireRightMouseClick": 0x4730FE0,
+        "FireMouseHoverEnter": 0x47323B0,
+        "FireMouseHoverLeave": 0x4732550,
+    },
 }
 
 

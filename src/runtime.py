@@ -5,7 +5,7 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from .update.offsets import getoffsets
+from .update.offsets import CLIENT_VERSION, getoffsets
 from .rbx.mem import memory
 from .rbx.instance import instance
 from .rbx.attach import attachment
@@ -875,6 +875,12 @@ class runtime:
 
     def startbridge(self):
         from . import bridge
+
+        offs = getoffsets()
+        for event in ("MouseClick", "RightMouseClick", "MouseHoverEnter", "MouseHoverLeave"):
+            name = "Fire" + event
+            if offs.get("ClickDetector." + name) <= 0:
+                return (False, f"missing ClickDetector.{name} for {CLIENT_VERSION}")
 
         if self.runner is not None:
             runner_pid = getattr(getattr(self.runner, "mem", None), "pid", 0)

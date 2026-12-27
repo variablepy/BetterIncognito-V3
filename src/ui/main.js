@@ -422,7 +422,9 @@ const executorGlobalFunctions = [
     ['consolewarn', 'consolewarn(text)', 'Alias of `rconsolewarn(text)`. Writes a warning to the console.'],
     ['consoleerr', 'consoleerr(text)', 'Alias of `rconsoleerr(text)`. Writes an error to the console.'],
     ['consolesettitle', 'consolesettitle(title)', 'Alias of `rconsolesettitle(title)`. Sets the console window title.'],
-    ['consoleclear', 'consoleclear()', 'Alias of `rconsoleclear()`. Clears the console output.']
+    ['consoleclear', 'consoleclear()', 'Alias of `rconsoleclear()`. Clears the console output.'],
+    ['fireclickdetector', 'fireclickdetector(clickdetector, distance, eventName)', 'Fires a `ClickDetector` event. `distance` defaults to `0`, `eventName` defaults to `"MouseClick"`, and valid events are `MouseClick`, `RightMouseClick`, `MouseHoverEnter`, and `MouseHoverLeave`.'],
+    ['fire_click_detector', 'fire_click_detector(clickdetector, distance, eventName)', 'Alias of `fireclickdetector(...)`. Fires a `ClickDetector` event.']
 ];
 
 function addGlobalName(name, kind, detail, doc, merge) {

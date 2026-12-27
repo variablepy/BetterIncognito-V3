@@ -1,9 +1,10 @@
 import json
+import math
 import threading
 import time
 
 from . import chunkpool
-from ..rbx import luastate
+from ..rbx import luastate, nativecall
 from ..rbx.instance import instance
 from ..update.offsets import getoffsets
 
@@ -328,6 +329,94 @@ class service:
                     indices.append(index)
             return (json.dumps({"ok": True, "indices": indices}), False)
         return ("unknown scriptstate mode", True)
+
+    def _click_refs(self, folder_name):
+        if not isinstance(folder_name, str) or not folder_name:
+            return {}
+        node = self.root
+        for piece in ("CoreGui", "bihost", folder_name):
+            if not node or not node.addr:
+                return {}
+            node = node.findchild(piece)
+            if not node or not node.addr:
+                return {}
+        offs = self.offs or getoffsets()
+        value_off = offs.get("ObjectValue.Value")
+        refs = {}
+        if not value_off:
+            return refs
+        for child in node.children():
+            if child.classname() != "ObjectValue":
+                continue
+            name = child.name()
+            if name not in ("detector", "player"):
+                continue
+            target = self.mem.readptr(child.addr + value_off)
+            if 0x10000 <= target <= 0x7FFFFFFFFFFF:
+                refs[name] = target
+        return refs
+
+    def fireclickdetector(self, payload):
+        if not isinstance(payload, dict):
+            return ("fireclickdetector: invalid request", True)
+        ident = payload.get("id", "")
+        if not isinstance(ident, str) or not ident:
+            return ("fireclickdetector: pending request is missing", True)
+        raw_event = payload.get("event", "")
+        if not isinstance(raw_event, str):
+            return ("fireclickdetector: event name expected", True)
+        names = ("MouseClick", "RightMouseClick", "MouseHoverEnter", "MouseHoverLeave")
+        event_name = {name.lower(): name for name in names}.get(raw_event.lower())
+        if event_name is None:
+            return ("fireclickdetector: invalid event name", True)
+        raw_distance = payload.get("distance", 0)
+        if isinstance(raw_distance, bool):
+            return ("fireclickdetector: finite distance expected", True)
+        try:
+            distance = float(raw_distance)
+        except (TypeError, ValueError):
+            return ("fireclickdetector: finite distance expected", True)
+        if not math.isfinite(distance):
+            return ("fireclickdetector: finite distance expected", True)
+        offs = self.offs or getoffsets()
+        rva = offs.get("ClickDetector.Fire" + event_name)
+        if rva <= 0:
+            return (f"missing ClickDetector.Fire{event_name} offset", True)
+        if self.mem is None or not self.mem.valid():
+            return ("fireclickdetector: roblox is not attached", True)
+        base = getattr(self.mem, "base", 0) or 0
+        if not base:
+            return ("fireclickdetector: the Roblox module base is unavailable", True)
+        size = getattr(self.mem, "size", 0) or 0
+        if size and not (0 < rva < size):
+            return (
+                "fireclickdetector: the ClickDetector function offset is outside the module",
+                True,
+            )
+        refs = self._click_refs(ident)
+        detector = refs.get("detector", 0)
+        player = refs.get("player", 0)
+        if not detector or not player:
+            return (
+                "fireclickdetector: pending ClickDetector reference is unavailable",
+                True,
+            )
+        if instance(self.mem, offs, detector).classname() != "ClickDetector":
+            return ("fireclickdetector: ClickDetector is no longer available", True)
+        if instance(self.mem, offs, player).classname() != "Player":
+            return ("fireclickdetector: LocalPlayer is no longer available", True)
+        hover = event_name in ("MouseHoverEnter", "MouseHoverLeave")
+        ok, detail = nativecall.callclick(
+            self.mem,
+            base + rva,
+            detector,
+            distance,
+            player,
+            hover=hover,
+        )
+        if not ok:
+            return ("fireclickdetector: " + detail, True)
+        return ("1", False)
 
     def runoperation(self, operation, payload):
         if operation == "request":

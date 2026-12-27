@@ -205,6 +205,118 @@ local function staterefholder(prefix)
 	return folder, name
 end
 
+local clickpending = {}
+
+local function clickholder(id)
+	local host = coregui:FindFirstChild("bihost")
+	if host == nil then
+		local ok, made = pcall(function()
+			local folder = native_new("Folder")
+			folder.Name = "bihost"
+			folder.Parent = coregui
+			return folder
+		end)
+		if ok then
+			host = made
+		end
+	end
+	if host == nil then
+		return nil
+	end
+	local ok, folder = pcall(function()
+		local made = native_new("Folder")
+		made.Name = id
+		made.Parent = host
+		return made
+	end)
+	if not ok or folder == nil then
+		return nil
+	end
+	return folder
+end
+
+local function clickcleanup(folder)
+	if folder == nil then
+		return
+	end
+	pcall(function()
+		for _, child in ipairs(folder:GetChildren()) do
+			if child.ClassName == "ObjectValue" then
+				child.Value = nil
+			end
+		end
+		folder:Destroy()
+	end)
+end
+
+bi.addfunc("fireclickdetector", function(detector, distance, event_name)
+	assert(typeof(detector) == "Instance" and detector:IsA("ClickDetector"), "fireclickdetector: ClickDetector expected")
+	if type(distance) == "string" and event_name == nil then
+		event_name, distance = distance, 0
+	end
+	distance = distance == nil and 0 or distance
+	event_name = event_name or "MouseClick"
+	assert(type(distance) == "number" and distance == distance and math.abs(distance) < math.huge, "fireclickdetector: finite distance expected")
+	assert(type(event_name) == "string", "fireclickdetector: event name expected")
+
+	local names = {
+		mouseclick = "MouseClick",
+		rightmouseclick = "RightMouseClick",
+		mousehoverenter = "MouseHoverEnter",
+		mousehoverleave = "MouseHoverLeave",
+	}
+	event_name = names[event_name:lower()]
+	assert(event_name, "fireclickdetector: invalid event name")
+
+	local player = bi.rawgame:GetService("Players").LocalPlayer
+	assert(player, "fireclickdetector: LocalPlayer unavailable")
+
+	local id = bi.rawgame:GetService("HttpService"):GenerateGUID(false)
+	local folder = clickholder(id)
+	if folder == nil then
+		error("fireclickdetector: bridge unavailable", 2)
+	end
+	clickpending[id] = { detector = detector, player = player }
+
+	local prepared, prepareproblem = pcall(function()
+		local det = native_new("ObjectValue")
+		det.Name = "detector"
+		det.Value = bi.unwrap(detector)
+		det.Parent = folder
+		local ply = native_new("ObjectValue")
+		ply.Name = "player"
+		ply.Value = bi.unwrap(player)
+		ply.Parent = folder
+	end)
+
+	local ok = false
+	local body = nil
+	if prepared then
+		ok, body = pcall(
+			bi.bridgePost,
+			"fireclickdetector",
+			{
+				id = id,
+				distance = string.format("%.9g", distance),
+				event = event_name,
+			},
+			15
+		)
+	end
+	clickpending[id] = nil
+	clickcleanup(folder)
+
+	if not prepared then
+		error("fireclickdetector: pending ClickDetector reference unavailable (" .. tostring(prepareproblem) .. ")", 2)
+	end
+	if not ok then
+		error(body, 2)
+	end
+	if body ~= "1" then
+		error("fireclickdetector: native call failed", 2)
+	end
+end, "fire_click_detector")
+
 local function collectstates(mode, includeCore, candidates)
 	if type(candidates) ~= "table" or #candidates == 0 then
 		return {}

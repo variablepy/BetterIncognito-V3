@@ -1,3 +1,4 @@
+do
 local secType = type
 local secTonumber = tonumber
 local secIpairs = ipairs
@@ -209,6 +210,7 @@ local blockedlookup = {}
 for _, method in secIpairs(blockedmethods) do
 	blockedlookup[secStringLower(method)] = true
 end
+blockedmethods = nil
 
 local nulbyte = string.char(0)
 
@@ -287,6 +289,7 @@ end
 local function blockedipv4(value)
 	local first = secFloor(value / 16777216) % 256
 	local second = secFloor(value / 65536) % 256
+	local third = secFloor(value / 256) % 256
 	if first == 0 or first == 10 or first == 127 then
 		return true
 	end
@@ -300,6 +303,21 @@ local function blockedipv4(value)
 		return true
 	end
 	if first == 192 and second == 168 then
+		return true
+	end
+	if first == 192 and second == 0 and (third == 0 or third == 2) then
+		return true
+	end
+	if first == 192 and second == 88 and third == 99 then
+		return true
+	end
+	if first == 198 and (second == 18 or second == 19) then
+		return true
+	end
+	if first == 198 and second == 51 and third == 100 then
+		return true
+	end
+	if first == 203 and second == 0 and third == 113 then
 		return true
 	end
 	if first >= 224 then
@@ -316,7 +334,7 @@ local function parseipv6(host)
 	if double ~= nil and secStringFind(host, "::", double + 1, true) ~= nil then
 		return nil
 	end
-	local function parseside(side)
+	local function parseside(side, allowipv4)
 		local groups = {}
 		if side == "" then
 			return groups
@@ -329,6 +347,9 @@ local function parseipv6(host)
 				return nil
 			end
 			if secStringFind(piece, ".", 1, true) then
+				if not allowipv4 or colon ~= nil then
+					return nil
+				end
 				local value = parseipv4(piece)
 				if value == nil then
 					return nil
@@ -349,9 +370,9 @@ local function parseipv6(host)
 		return groups
 	end
 	if double ~= nil then
-		local left = parseside(secStringSub(host, 1, double - 1))
-		local right = parseside(secStringSub(host, double + 2))
-		if left == nil or right == nil or #left + #right > 8 then
+		local left = parseside(secStringSub(host, 1, double - 1), false)
+		local right = parseside(secStringSub(host, double + 2), true)
+		if left == nil or right == nil or #left + #right >= 8 then
 			return nil
 		end
 		local groups = {}
@@ -366,7 +387,7 @@ local function parseipv6(host)
 		end
 		return groups
 	end
-	local groups = parseside(host)
+	local groups = parseside(host, true)
 	if groups == nil or #groups ~= 8 then
 		return nil
 	end
@@ -398,13 +419,70 @@ local function blockedipv6(groups)
 	if (first >= 0xfc00 and first <= 0xfdff) or (first >= 0xfe80 and first <= 0xfebf) or first >= 0xff00 then
 		return true
 	end
-	if groups[1] == 0 and groups[2] == 0 and groups[3] == 0 and groups[4] == 0 and groups[5] == 0 and (groups[6] == 0 or groups[6] == 0xffff) then
+	local firstfivezero = groups[1] == 0 and groups[2] == 0 and groups[3] == 0 and groups[4] == 0 and groups[5] == 0
+	if firstfivezero and (groups[6] == 0 or groups[6] == 0xffff) then
 		local value = groups[7] * 65536 + groups[8]
 		if blockedipv4(value) then
 			return true
 		end
 	end
+	if groups[1] == 0 and groups[2] == 0 and groups[3] == 0 and groups[4] == 0 and groups[5] == 0xffff and groups[6] == 0 then
+		local value = groups[7] * 65536 + groups[8]
+		if blockedipv4(value) then
+			return true
+		end
+	end
+	if groups[1] == 0x0064 and groups[2] == 0xff9b then
+		if groups[3] == 0x0001 then
+			return true
+		end
+		if groups[3] == 0 and groups[4] == 0 and groups[5] == 0 and groups[6] == 0 then
+			local value = groups[7] * 65536 + groups[8]
+			if blockedipv4(value) then
+				return true
+			end
+		end
+	end
+	if first == 0x2002 then
+		local value = groups[2] * 65536 + groups[3]
+		if blockedipv4(value) then
+			return true
+		end
+	end
+	if first == 0x2001 and groups[2] == 0 then
+		local server = groups[3] * 65536 + groups[4]
+		local client = (0xffff - groups[7]) * 65536 + (0xffff - groups[8])
+		if blockedipv4(server) or blockedipv4(client) then
+			return true
+		end
+	end
 	return false
+end
+
+local function validhostname(host)
+	if #host == 0 or #host > 253 then
+		return false
+	end
+	local cursor = 1
+	while true do
+		local dot = secStringFind(host, ".", cursor, true)
+		local label = dot and secStringSub(host, cursor, dot - 1) or secStringSub(host, cursor)
+		local length = #label
+		if length < 1 or length > 63 then
+			return false
+		end
+		if secStringSub(label, 1, 1) == "-" or secStringSub(label, length, length) == "-" then
+			return false
+		end
+		if secStringFind(label, "[^a-z0-9%-]") then
+			return false
+		end
+		if dot == nil then
+			break
+		end
+		cursor = dot + 1
+	end
+	return true
 end
 
 local function blockedhost(host)
@@ -426,11 +504,17 @@ local function blockedhost(host)
 		end
 		return blockedipv6(groups)
 	end
-	local ipv4 = parseipv4(host)
-	if ipv4 ~= nil then
-		return blockedipv4(ipv4)
+	local first = secStringSub(host, 1, 1)
+	if first >= "0" and first <= "9" then
+		local ipv4 = parseipv4(host)
+		if ipv4 ~= nil then
+			return blockedipv4(ipv4)
+		end
+		if secStringMatch(host, "^[0-9%.]+$") then
+			return true
+		end
 	end
-	if host == "localhost" or host == "localhost.localdomain" or host == "ip6-localhost" or host == "ip6-loopback" then
+	if host == "localhost" or host == "localhost.localdomain" or host == "local" or host == "localdomain" or host == "ip6-localhost" or host == "ip6-loopback" then
 		return true
 	end
 	if secStringSub(host, -10) == ".localhost" then
@@ -447,18 +531,18 @@ local function blockedhost(host)
 			return true
 		end
 	end
-	return false
+	return not validhostname(host)
 end
 
-function bi.datamodelblocked(key)
+function env.datamodelblocked(key)
 	return blockedmethod(key)
 end
 
-function bi.methodblocked(key)
+function env.methodblocked(key)
 	return blockedmethod(key)
 end
 
-function bi.blockedurl(url)
+function env.blockedurl(url)
 	if secType(url) ~= "string" or url == "" then
 		return true
 	end
@@ -486,8 +570,12 @@ function bi.blockedurl(url)
 		if inside == nil then
 			return true
 		end
-		if rest ~= "" and not secStringMatch(rest, "^:%d+$") then
-			return true
+		if rest ~= "" then
+			local porttext = secStringMatch(rest, "^:(%d+)$")
+			local port = porttext ~= nil and secTonumber(porttext) or nil
+			if port == nil or port > 65535 then
+				return true
+			end
 		end
 		host = inside
 	else
@@ -497,8 +585,12 @@ function bi.blockedurl(url)
 		local colon = secStringFind(authority, ":", 1, true)
 		if colon ~= nil then
 			host = secStringSub(authority, 1, colon - 1)
-			local rest = secStringSub(authority, colon + 1)
-			if not secStringMatch(rest, "^%d+$") then
+			local porttext = secStringSub(authority, colon + 1)
+			if not secStringMatch(porttext, "^%d+$") then
+				return true
+			end
+			local port = secTonumber(porttext)
+			if port == nil or port > 65535 then
 				return true
 			end
 		else
@@ -509,4 +601,5 @@ function bi.blockedurl(url)
 		end
 	end
 	return blockedhost(host)
+end
 end

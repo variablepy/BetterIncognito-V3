@@ -1,5 +1,32 @@
-local base64Encode = bi.base64encode
-local base64Decode = bi.base64decode
+do
+local typefn = type
+local assertfn = assert
+local errorfn = error
+local tostringfn = tostring
+local tonumberfn = tonumber
+local pcallfn = pcall
+local ipairsfn = ipairs
+local stringbyte = string.byte
+local stringchar = string.char
+local stringrep = string.rep
+local stringformat = string.format
+local stringupper = string.upper
+local stringlower = string.lower
+local tableconcat = table.concat
+local tablecreate = table.create
+local tableunpack = table.unpack
+local mathfloor = math.floor
+local mathabs = math.abs
+local mathmin = math.min
+local mathsin = math.sin
+local band = bit32.band
+local bor = bit32.bor
+local bxor = bit32.bxor
+local bnot = bit32.bnot
+local lshift = bit32.lshift
+local rshift = bit32.rshift
+local base64Encode = env.base64encode
+local base64Decode = env.base64decode
 local base64Table = { encode = base64Encode, decode = base64Decode }
 local crypt = {
 	base64encode = base64Encode,
@@ -57,11 +84,11 @@ local function sha384Rotate(high, low, amount)
 	end
 	if amount > 32 then
 		amount = 64 - amount
-		return bit32.bor(bit32.lshift(high, amount), bit32.rshift(low, 32 - amount)),
-			bit32.bor(bit32.lshift(low, amount), bit32.rshift(high, 32 - amount))
+		return bor(lshift(high, amount), rshift(low, 32 - amount)),
+			bor(lshift(low, amount), rshift(high, 32 - amount))
 	end
-	return bit32.bor(bit32.rshift(high, amount), bit32.lshift(low, 32 - amount)),
-		bit32.bor(bit32.rshift(low, amount), bit32.lshift(high, 32 - amount))
+	return bor(rshift(high, amount), lshift(low, 32 - amount)),
+		bor(rshift(low, amount), lshift(high, 32 - amount))
 end
 
 local function sha384Shift(high, low, amount)
@@ -69,25 +96,25 @@ local function sha384Shift(high, low, amount)
 		return high, low
 	end
 	if amount < 32 then
-		return bit32.rshift(high, amount), bit32.bor(bit32.rshift(low, amount), bit32.lshift(high, 32 - amount))
+		return rshift(high, amount), bor(rshift(low, amount), lshift(high, 32 - amount))
 	end
 	if amount == 32 then
 		return 0, high
 	end
-	return 0, bit32.rshift(high, amount - 32)
+	return 0, rshift(high, amount - 32)
 end
 
 local function sha384Be32(value)
-	return string.char(math.floor(value / 16777216) % 256, math.floor(value / 65536) % 256,
-		math.floor(value / 256) % 256, value % 256)
+	return stringchar(mathfloor(value / 16777216) % 256, mathfloor(value / 65536) % 256,
+		mathfloor(value / 256) % 256, value % 256)
 end
 
 local function sha512Core(data, iv, words)
 	local length = #data
 	local padding = (112 - (length + 1) % 128) % 128
 	local bits = length * 8
-	local message = data .. "\128" .. string.rep("\0", padding) .. "\0\0\0\0\0\0\0\0"
-		.. sha384Be32(math.floor(bits / 4294967296)) .. sha384Be32(bits % 4294967296)
+	local message = data .. "\128" .. stringrep("\0", padding) .. "\0\0\0\0\0\0\0\0"
+		.. sha384Be32(mathfloor(bits / 4294967296)) .. sha384Be32(bits % 4294967296)
 
 	local h1h, h1l = iv[1], iv[2]
 	local h2h, h2l = iv[3], iv[4]
@@ -99,7 +126,7 @@ local function sha512Core(data, iv, words)
 	local h8h, h8l = iv[15], iv[16]
 
 	local w_hi, w_lo = {}, {}
-	local checkpoint = #message > 1024 and bi.workbudget(1) or nil
+	local checkpoint = #message > 1024 and env.workbudget(1) or nil
 
 	for offset = 0, #message - 1, 128 do
 		if checkpoint ~= nil then
@@ -116,13 +143,13 @@ local function sha512Core(data, iv, words)
 			local a1h, a1l = sha384Rotate(xh, xl, 1)
 			local a2h, a2l = sha384Rotate(xh, xl, 8)
 			local a3h, a3l = sha384Shift(xh, xl, 7)
-			local small0h, small0l = bit32.bxor(a1h, bit32.bxor(a2h, a3h)), bit32.bxor(a1l, bit32.bxor(a2l, a3l))
+			local small0h, small0l = bxor(a1h, bxor(a2h, a3h)), bxor(a1l, bxor(a2l, a3l))
 
 			xh, xl = w_hi[index - 2], w_lo[index - 2]
 			a1h, a1l = sha384Rotate(xh, xl, 19)
 			a2h, a2l = sha384Rotate(xh, xl, 61)
 			a3h, a3l = sha384Shift(xh, xl, 6)
-			local small1h, small1l = bit32.bxor(a1h, bit32.bxor(a2h, a3h)), bit32.bxor(a1l, bit32.bxor(a2l, a3l))
+			local small1h, small1l = bxor(a1h, bxor(a2h, a3h)), bxor(a1l, bxor(a2l, a3l))
 
 			local nh, nl = sha384Add(w_hi[index - 16], w_lo[index - 16], small0h, small0l)
 			nh, nl = sha384Add(nh, nl, w_hi[index - 7], w_lo[index - 7])
@@ -142,9 +169,9 @@ local function sha512Core(data, iv, words)
 			local a1h, a1l = sha384Rotate(eh, el, 14)
 			local a2h, a2l = sha384Rotate(eh, el, 18)
 			local a3h, a3l = sha384Rotate(eh, el, 41)
-			local big1h, big1l = bit32.bxor(a1h, bit32.bxor(a2h, a3h)), bit32.bxor(a1l, bit32.bxor(a2l, a3l))
-			local chh = bit32.bxor(bit32.band(eh, fh), bit32.band(bit32.bnot(eh), gh))
-			local chl = bit32.bxor(bit32.band(el, fl), bit32.band(bit32.bnot(el), gl))
+			local big1h, big1l = bxor(a1h, bxor(a2h, a3h)), bxor(a1l, bxor(a2l, a3l))
+			local chh = bxor(band(eh, fh), band(bnot(eh), gh))
+			local chl = bxor(band(el, fl), band(bnot(el), gl))
 
 			local t1h, t1l = sha384Add(hh, hl, big1h, big1l)
 			t1h, t1l = sha384Add(t1h, t1l, chh, chl)
@@ -154,9 +181,9 @@ local function sha512Core(data, iv, words)
 			a1h, a1l = sha384Rotate(ah, al, 28)
 			a2h, a2l = sha384Rotate(ah, al, 34)
 			a3h, a3l = sha384Rotate(ah, al, 39)
-			local big0h, big0l = bit32.bxor(a1h, bit32.bxor(a2h, a3h)), bit32.bxor(a1l, bit32.bxor(a2l, a3l))
-			local majh = bit32.bxor(bit32.bxor(bit32.band(ah, bh), bit32.band(ah, ch)), bit32.band(bh, ch))
-			local majl = bit32.bxor(bit32.bxor(bit32.band(al, bl), bit32.band(al, cl)), bit32.band(bl, cl))
+			local big0h, big0l = bxor(a1h, bxor(a2h, a3h)), bxor(a1l, bxor(a2l, a3l))
+			local majh = bxor(bxor(band(ah, bh), band(ah, ch)), band(bh, ch))
+			local majl = bxor(bxor(band(al, bl), band(al, cl)), band(bl, cl))
 			local t2h, t2l = sha384Add(big0h, big0l, majh, majl)
 
 			hh, hl = gh, gl
@@ -180,11 +207,11 @@ local function sha512Core(data, iv, words)
 	end
 
 	local halves = { h1h, h1l, h2h, h2l, h3h, h3l, h4h, h4l, h5h, h5l, h6h, h6l, h7h, h7l, h8h, h8l }
-	local output = table.create(words)
+	local output = tablecreate(words)
 	for index = 1, words do
-		output[index] = string.format("%08x", halves[index])
+		output[index] = stringformat("%08x", halves[index])
 	end
-	return table.concat(output)
+	return tableconcat(output)
 end
 
 local sha512_iv = {
@@ -201,20 +228,10 @@ local function sha512(data)
 end
 
 
-local band = bit32.band
-local bor = bit32.bor
-local bxor = bit32.bxor
-local bnot = bit32.bnot
-local lshift = bit32.lshift
-local rshift = bit32.rshift
 local wordMask = 0xFFFFFFFF
 
-local function add32(...)
-	local total = 0
-	for index = 1, select("#", ...) do
-		total = total + select(index, ...)
-	end
-	return total % 4294967296
+local function add32(a, b, c, d, e)
+	return (a + b + (c or 0) + (d or 0) + (e or 0)) % 4294967296
 end
 
 local function rotl32(value, shift)
@@ -232,29 +249,29 @@ local function rotr32(value, shift)
 end
 
 local function padLe(message, bit_length)
-	local padding = string.rep("\0", (55 - #message) % 64)
+	local padding = stringrep("\0", (55 - #message) % 64)
 	local length_bytes = {}
 	for index = 1, 8 do
-		length_bytes[index] = string.char(bit_length % 256)
-		bit_length = math.floor(bit_length / 256)
+		length_bytes[index] = stringchar(bit_length % 256)
+		bit_length = mathfloor(bit_length / 256)
 	end
-	return message .. "\128" .. padding .. table.concat(length_bytes)
+	return message .. "\128" .. padding .. tableconcat(length_bytes)
 end
 
 local function padBe(message, bit_length)
-	local padding = string.rep("\0", (55 - #message) % 64)
-	local high = math.floor(bit_length / 4294967296)
+	local padding = stringrep("\0", (55 - #message) % 64)
+	local high = mathfloor(bit_length / 4294967296)
 	local low = bit_length % 4294967296
 	local length_bytes = {}
 	for index = 8, 1, -1 do
-		length_bytes[index] = string.char(low % 256)
-		low = math.floor(low / 256)
+		length_bytes[index] = stringchar(low % 256)
+		low = mathfloor(low / 256)
 	end
 	for index = 4, 1, -1 do
-		length_bytes[index] = string.char(high % 256)
-		high = math.floor(high / 256)
+		length_bytes[index] = stringchar(high % 256)
+		high = mathfloor(high / 256)
 	end
-	return message .. "\128" .. padding .. table.concat(length_bytes)
+	return message .. "\128" .. padding .. tableconcat(length_bytes)
 end
 
 local md5Shifts = {
@@ -265,7 +282,7 @@ local md5Shifts = {
 }
 local md5Constants = {}
 for index = 1, 64 do
-	md5Constants[index] = math.floor(math.abs(math.sin(index)) * 4294967296) % 4294967296
+	md5Constants[index] = mathfloor(mathabs(mathsin(index)) * 4294967296) % 4294967296
 end
 
 local function md5(message)
@@ -306,12 +323,12 @@ local function md5(message)
 	end
 
 	local bytes = {}
-	for _, value in ipairs({ a0, b0, c0, d0 }) do
+	for _, value in ipairsfn({ a0, b0, c0, d0 }) do
 		for shift = 0, 24, 8 do
 			bytes[#bytes + 1] = rshift(value, shift) % 256
 		end
 	end
-	return string.char(table.unpack(bytes))
+	return stringchar(tableunpack(bytes))
 end
 
 local function sha1(message)
@@ -354,12 +371,12 @@ local function sha1(message)
 	end
 
 	local bytes = {}
-	for _, value in ipairs({ h0, h1, h2, h3, h4 }) do
+	for _, value in ipairsfn({ h0, h1, h2, h3, h4 }) do
 		for shift = 24, 0, -8 do
 			bytes[#bytes + 1] = rshift(value, shift) % 256
 		end
 	end
-	return string.char(table.unpack(bytes))
+	return stringchar(tableunpack(bytes))
 end
 
 local sha256Constants = {
@@ -419,7 +436,7 @@ local function sha256Core(message, is224)
 			bytes[#bytes + 1] = rshift(value, shift) % 256
 		end
 	end
-	return string.char(table.unpack(bytes))
+	return stringchar(tableunpack(bytes))
 end
 
 local function sha224(message)
@@ -431,11 +448,11 @@ local function sha256(message)
 end
 
 local function toHex(text)
-	return (text:gsub(".", function(char) return string.format("%02x", char:byte()) end))
+	return (text:gsub(".", function(char) return stringformat("%02x", char:byte()) end))
 end
 
 local function fromHex(text)
-	return (text:gsub("..", function(pair) return string.char(tonumber(pair, 16)) end))
+	return (text:gsub("..", function(pair) return stringchar(tonumberfn(pair, 16)) end))
 end
 
 local keccakRho = {
@@ -467,8 +484,8 @@ local function keccakPermute(high, low)
 			local acc_high, acc_low = 0, 0
 			for y = 0, 4 do
 				local index = x + 5 * y + 1
-				acc_high = bit32.bxor(acc_high, high[index])
-				acc_low = bit32.bxor(acc_low, low[index])
+				acc_high = bxor(acc_high, high[index])
+				acc_low = bxor(acc_low, low[index])
 			end
 			cap_high[x + 1], cap_low[x + 1] = acc_high, acc_low
 		end
@@ -477,12 +494,12 @@ local function keccakPermute(high, low)
 			local next = ((x + 1) % 5) + 1
 
 			local rot_high, rot_low = sha384Rotate(cap_high[next], cap_low[next], 63)
-			local flip_high = bit32.bxor(cap_high[previous], rot_high)
-			local flip_low = bit32.bxor(cap_low[previous], rot_low)
+			local flip_high = bxor(cap_high[previous], rot_high)
+			local flip_low = bxor(cap_low[previous], rot_low)
 			for y = 0, 4 do
 				local index = x + 5 * y + 1
-				high[index] = bit32.bxor(high[index], flip_high)
-				low[index] = bit32.bxor(low[index], flip_low)
+				high[index] = bxor(high[index], flip_high)
+				low[index] = bxor(low[index], flip_low)
 			end
 		end
 
@@ -506,13 +523,13 @@ local function keccakPermute(high, low)
 				local index = base + x
 				local one = base + ((x + 1) % 5)
 				local two = base + ((x + 2) % 5)
-				high[index] = bit32.bxor(body_high[index], bit32.band(bit32.bnot(body_high[one]), body_high[two]))
-				low[index] = bit32.bxor(body_low[index], bit32.band(bit32.bnot(body_low[one]), body_low[two]))
+				high[index] = bxor(body_high[index], band(bnot(body_high[one]), body_high[two]))
+				low[index] = bxor(body_low[index], band(bnot(body_low[one]), body_low[two]))
 			end
 		end
 
-		high[1] = bit32.bxor(high[1], keccakRcHigh[round])
-		low[1] = bit32.bxor(low[1], keccakRcLow[round])
+		high[1] = bxor(high[1], keccakRcHigh[round])
+		low[1] = bxor(low[1], keccakRcLow[round])
 	end
 end
 
@@ -522,12 +539,12 @@ local function keccak(data, rate, size, suffix)
 		high[index], low[index] = 0, 0
 	end
 
-	local padded = data .. string.char(suffix)
+	local padded = data .. stringchar(suffix)
 	local zeros = (rate - #padded % rate) % rate
 	if zeros == 0 then
-		padded = padded:sub(1, #padded - 1) .. string.char(bit32.bor(padded:byte(#padded), 128))
+		padded = padded:sub(1, #padded - 1) .. stringchar(bor(padded:byte(#padded), 128))
 	else
-		padded = padded .. string.rep("\0", zeros - 1) .. "\128"
+		padded = padded .. stringrep("\0", zeros - 1) .. "\128"
 	end
 
 	for offset = 0, #padded - 1, rate do
@@ -535,8 +552,8 @@ local function keccak(data, rate, size, suffix)
 			local base = offset + lane * 8 + 1
 			local first, second, third, fourth, fifth, sixth, seventh, eighth = padded:byte(base, base + 7)
 			local index = lane + 1
-			low[index] = bit32.bxor(low[index], first + second * 256 + third * 65536 + fourth * 16777216)
-			high[index] = bit32.bxor(high[index], fifth + sixth * 256 + seventh * 65536 + eighth * 16777216)
+			low[index] = bxor(low[index], first + second * 256 + third * 65536 + fourth * 16777216)
+			high[index] = bxor(high[index], fifth + sixth * 256 + seventh * 65536 + eighth * 16777216)
 		end
 		keccakPermute(high, low)
 	end
@@ -552,7 +569,7 @@ local function keccak(data, rate, size, suffix)
 			lane += 1
 		end
 	end
-	return string.char(table.unpack(bytes))
+	return stringchar(tableunpack(bytes))
 end
 
 local algorithms = {
@@ -571,53 +588,53 @@ local algorithms = {
 }
 
 local function resolve_algorithm(value, context, position)
-	assert(type(value) == "string", "invalid argument #" .. (position or "2") .. " to '" .. context .. "' (string expected, got " .. type(value) .. ")")
+	assertfn(typefn(value) == "string", "invalid argument #" .. (position or "2") .. " to '" .. context .. "' (string expected, got " .. typefn(value) .. ")")
 	local normalized = value:lower():gsub("[_-]", "")
 	local entry = algorithms[normalized]
-	assert(entry, context .. ": unsupported algorithm '" .. tostring(value) .. "'")
+	assertfn(entry, context .. ": unsupported algorithm '" .. tostringfn(value) .. "'")
 	return normalized, entry
 end
 
 function crypt.hash(data, algorithm)
-	assert(type(data) == "string", "invalid argument #1 to 'hash' (string expected, got " .. type(data) .. ")")
+	assertfn(typefn(data) == "string", "invalid argument #1 to 'hash' (string expected, got " .. typefn(data) .. ")")
 	local _, entry = resolve_algorithm(algorithm, "hash")
 	return toHex(entry.digest(data))
 end
 
 function crypt.hmac(key, message, algorithm)
-	assert(type(key) == "string", "invalid argument #1 to 'hmac' (string expected, got " .. type(key) .. ")")
-	assert(type(message) == "string", "invalid argument #2 to 'hmac' (string expected, got " .. type(message) .. ")")
+	assertfn(typefn(key) == "string", "invalid argument #1 to 'hmac' (string expected, got " .. typefn(key) .. ")")
+	assertfn(typefn(message) == "string", "invalid argument #2 to 'hmac' (string expected, got " .. typefn(message) .. ")")
 	local _, entry = resolve_algorithm(algorithm, "hmac")
 
 	local block = entry.block
 	if #key > block then
 		key = entry.digest(key)
 	end
-	key = key .. string.rep("\0", block - #key)
+	key = key .. stringrep("\0", block - #key)
 
-	local inner_key = key:gsub(".", function(char) return string.char(bxor(char:byte(), 0x36)) end)
-	local outer_key = key:gsub(".", function(char) return string.char(bxor(char:byte(), 0x5c)) end)
+	local inner_key = key:gsub(".", function(char) return stringchar(bxor(char:byte(), 0x36)) end)
+	local outer_key = key:gsub(".", function(char) return stringchar(bxor(char:byte(), 0x5c)) end)
 	return base64Encode(entry.digest(outer_key .. entry.digest(inner_key .. message)))
 end
 
 function crypt.random(size)
-	size = tonumber(size)
-	assert(type(size) == "number", "invalid argument #1 to 'random' (number expected, got " .. type(size) .. ")")
-	assert(size >= 0 and size % 1 == 0, "invalid argument #1 to 'random' (non-negative integer expected)")
-	assert(size <= 1048576, "invalid argument #1 to 'random' (size too large)")
-	local body = bi.bridge("crypt_random", { size = size }, 15)
+	size = tonumberfn(size)
+	assertfn(typefn(size) == "number", "invalid argument #1 to 'random' (number expected, got " .. typefn(size) .. ")")
+	assertfn(size >= 0 and size % 1 == 0, "invalid argument #1 to 'random' (non-negative integer expected)")
+	assertfn(size <= 1048576, "invalid argument #1 to 'random' (size too large)")
+	local body = env.bridgePost("crypt_random", { size = size }, 15, true)
 	if body == nil then
-		error("crypt.random: the bridge is unavailable", 2)
+		errorfn("crypt.random: the bridge is unavailable", 2)
 	end
 	local decoded = base64Decode(body)
-	assert(#decoded == size, "crypt.random: the bridge returned the wrong length")
+	assertfn(#decoded == size, "crypt.random: the bridge returned the wrong length")
 	return decoded
 end
 
 function crypt.generatebytes(size)
-	size = tonumber(size)
-	assert(type(size) == "number", "invalid argument #1 to 'generatebytes' (number expected, got " .. type(size) .. ")")
-	assert(size >= 0 and size % 1 == 0, "invalid argument #1 to 'generatebytes' (non-negative integer expected)")
+	size = tonumberfn(size)
+	assertfn(typefn(size) == "number", "invalid argument #1 to 'generatebytes' (number expected, got " .. typefn(size) .. ")")
+	assertfn(size >= 0 and size % 1 == 0, "invalid argument #1 to 'generatebytes' (non-negative integer expected)")
 	return base64Encode(crypt.random(size))
 end
 
@@ -631,31 +648,31 @@ function crypt.generateblocksize(algorithm)
 end
 
 local function gfXtime(value)
-	local shifted = bit32.band(bit32.lshift(value, 1), 0xFF)
-	if bit32.band(value, 0x80) ~= 0 then
-		shifted = bit32.bxor(shifted, 0x1B)
+	local shifted = band(lshift(value, 1), 0xFF)
+	if band(value, 0x80) ~= 0 then
+		shifted = bxor(shifted, 0x1B)
 	end
 	return shifted
 end
 
-local aesExp, aesLog, aesSbox, aesInvSbox, aesRcon = {}, {}, table.create(256), table.create(256), table.create(11)
+local aesExp, aesLog, aesSbox, aesInvSbox, aesRcon = {}, {}, tablecreate(256), tablecreate(256), tablecreate(11)
 do
 	local power = 1
 	for index = 0, 254 do
 		aesExp[index] = power
 		aesLog[power] = index
-		power = bit32.bxor(gfXtime(power), power)
+		power = bxor(gfXtime(power), power)
 	end
 
 	aesSbox[0] = 0x63
 	for value = 1, 255 do
 		local inverse = aesExp[(255 - aesLog[value]) % 255]
 
-		local mixed = bit32.bxor(inverse, 0x63)
+		local mixed = bxor(inverse, 0x63)
 		for shift = 1, 4 do
-			mixed = bit32.bxor(mixed, bit32.bor(bit32.lshift(inverse, shift), bit32.rshift(inverse, 8 - shift)))
+			mixed = bxor(mixed, bor(lshift(inverse, shift), rshift(inverse, 8 - shift)))
 		end
-		aesSbox[value] = bit32.band(mixed, 0xFF)
+		aesSbox[value] = band(mixed, 0xFF)
 	end
 	for value = 0, 255 do
 		aesInvSbox[aesSbox[value]] = value
@@ -676,13 +693,13 @@ end
 
 local function aesExpandKey(key)
 	local length = #key
-	assert(length == 16 or length == 24 or length == 32,
+	assertfn(length == 16 or length == 24 or length == 32,
 		"invalid argument #1 to 'encrypt' (AES key must be 16, 24 or 32 bytes)")
 
 	local columns = length / 4
 	local rounds = columns + 6
 	local total = (rounds + 1) * 4
-	local words = table.create(total * 4)
+	local words = tablecreate(total * 4)
 
 	for index = 0, length - 1 do
 		words[index + 1] = key:byte(index + 1)
@@ -694,15 +711,15 @@ local function aesExpandKey(key)
 		local a, b, c, d = words[offset - 3], words[offset - 2], words[offset - 1], words[offset]
 		if word % columns == 0 then
 
-			a, b, c, d = bit32.bxor(aesSbox[b], aesRcon[word // columns]), aesSbox[c], aesSbox[d], aesSbox[a]
+			a, b, c, d = bxor(aesSbox[b], aesRcon[word // columns]), aesSbox[c], aesSbox[d], aesSbox[a]
 		elseif columns > 6 and word % columns == 4 then
 			a, b, c, d = aesSbox[a], aesSbox[b], aesSbox[c], aesSbox[d]
 		end
 		local base = (word - columns) * 4
-		words[offset + 1] = bit32.bxor(words[base + 1], a)
-		words[offset + 2] = bit32.bxor(words[base + 2], b)
-		words[offset + 3] = bit32.bxor(words[base + 3], c)
-		words[offset + 4] = bit32.bxor(words[base + 4], d)
+		words[offset + 1] = bxor(words[base + 1], a)
+		words[offset + 2] = bxor(words[base + 2], b)
+		words[offset + 3] = bxor(words[base + 3], c)
+		words[offset + 4] = bxor(words[base + 4], d)
 	end
 
 	return words, rounds
@@ -710,7 +727,7 @@ end
 
 local function aesXorBlock(block, offset, words)
 	for index = 0, 15 do
-		block[index + 1] = bit32.bxor(block[index + 1], words[offset + index + 1])
+		block[index + 1] = bxor(block[index + 1], words[offset + index + 1])
 	end
 end
 
@@ -737,15 +754,15 @@ local function aesMixColumns(block, inverse)
 	for column = 0, 3 do
 		local a0, a1, a2, a3 = block[column * 4 + 1], block[column * 4 + 2], block[column * 4 + 3], block[column * 4 + 4]
 		if inverse then
-			block[column * 4 + 1] = bit32.bxor(gfMultiply(a0, 0x0E), gfMultiply(a1, 0x0B), gfMultiply(a2, 0x0D), gfMultiply(a3, 0x09))
-			block[column * 4 + 2] = bit32.bxor(gfMultiply(a0, 0x09), gfMultiply(a1, 0x0E), gfMultiply(a2, 0x0B), gfMultiply(a3, 0x0D))
-			block[column * 4 + 3] = bit32.bxor(gfMultiply(a0, 0x0D), gfMultiply(a1, 0x09), gfMultiply(a2, 0x0E), gfMultiply(a3, 0x0B))
-			block[column * 4 + 4] = bit32.bxor(gfMultiply(a0, 0x0B), gfMultiply(a1, 0x0D), gfMultiply(a2, 0x09), gfMultiply(a3, 0x0E))
+			block[column * 4 + 1] = bxor(gfMultiply(a0, 0x0E), gfMultiply(a1, 0x0B), gfMultiply(a2, 0x0D), gfMultiply(a3, 0x09))
+			block[column * 4 + 2] = bxor(gfMultiply(a0, 0x09), gfMultiply(a1, 0x0E), gfMultiply(a2, 0x0B), gfMultiply(a3, 0x0D))
+			block[column * 4 + 3] = bxor(gfMultiply(a0, 0x0D), gfMultiply(a1, 0x09), gfMultiply(a2, 0x0E), gfMultiply(a3, 0x0B))
+			block[column * 4 + 4] = bxor(gfMultiply(a0, 0x0B), gfMultiply(a1, 0x0D), gfMultiply(a2, 0x09), gfMultiply(a3, 0x0E))
 		else
-			block[column * 4 + 1] = bit32.bxor(gfMultiply(a0, 2), gfMultiply(a1, 3), a2, a3)
-			block[column * 4 + 2] = bit32.bxor(a0, gfMultiply(a1, 2), gfMultiply(a2, 3), a3)
-			block[column * 4 + 3] = bit32.bxor(a0, a1, gfMultiply(a2, 2), gfMultiply(a3, 3))
-			block[column * 4 + 4] = bit32.bxor(gfMultiply(a0, 3), a1, a2, gfMultiply(a3, 2))
+			block[column * 4 + 1] = bxor(gfMultiply(a0, 2), gfMultiply(a1, 3), a2, a3)
+			block[column * 4 + 2] = bxor(a0, gfMultiply(a1, 2), gfMultiply(a2, 3), a3)
+			block[column * 4 + 3] = bxor(a0, a1, gfMultiply(a2, 2), gfMultiply(a3, 3))
+			block[column * 4 + 4] = bxor(gfMultiply(a0, 3), a1, a2, gfMultiply(a3, 2))
 		end
 	end
 end
@@ -779,7 +796,7 @@ local function aesCryptBlock(block, words, rounds, decrypt)
 end
 
 local function blockOf(text, offset)
-	local block = table.create(16)
+	local block = tablecreate(16)
 	for index = 1, 16 do
 		block[index] = text:byte(offset + index) or 0
 	end
@@ -788,7 +805,7 @@ end
 
 local function pad(text, padding)
 	if padding == "none" then
-		assert(#text % 16 == 0, "padding 'none' needs a multiple of 16 bytes")
+		assertfn(#text % 16 == 0, "padding 'none' needs a multiple of 16 bytes")
 		return text
 	end
 	if padding == "iso7816" then
@@ -799,7 +816,7 @@ local function pad(text, padding)
 		return text
 	end
 	local count = 16 - (#text % 16)
-	return text .. string.rep(string.char(count), count)
+	return text .. stringrep(stringchar(count), count)
 end
 
 local function unpad(text, padding)
@@ -846,32 +863,32 @@ local function aesTransform(data, words, rounds, mode, vector, encrypting)
 			if encrypting then
 				if mode == "CBC" then
 					for index = 1, 16 do
-						block[index] = bit32.bxor(block[index], previous[index])
+						block[index] = bxor(block[index], previous[index])
 					end
 				end
 				aesCryptBlock(block, words, rounds, false)
 				carried = block
 			else
-				local cipher = { table.unpack(block) }
+				local cipher = { tableunpack(block) }
 				aesCryptBlock(block, words, rounds, true)
 				if mode == "CBC" then
 					for index = 1, 16 do
-						block[index] = bit32.bxor(block[index], previous[index])
+						block[index] = bxor(block[index], previous[index])
 					end
 				end
 				carried = cipher
 			end
 
 			previous = carried
-			output[#output + 1] = string.char(table.unpack(block))
+			output[#output + 1] = stringchar(tableunpack(block))
 		end
-		return table.concat(output)
+		return tableconcat(output)
 	end
 
-	local feedback = { table.unpack(vector) }
+	local feedback = { tableunpack(vector) }
 	for offset = 1, #data, 16 do
 
-		local stream = aesCryptBlock({ table.unpack(feedback) }, words, rounds, false)
+		local stream = aesCryptBlock({ tableunpack(feedback) }, words, rounds, false)
 
 		local produced = {}
 		for index = 1, 16 do
@@ -879,9 +896,9 @@ local function aesTransform(data, words, rounds, mode, vector, encrypting)
 			if byte == nil then
 				break
 			end
-			produced[#produced + 1] = bit32.bxor(byte, stream[index])
+			produced[#produced + 1] = bxor(byte, stream[index])
 		end
-		output[#output + 1] = string.char(table.unpack(produced))
+		output[#output + 1] = stringchar(tableunpack(produced))
 
 		if mode == "CTR" then
 			increaseCounter(feedback)
@@ -895,23 +912,23 @@ local function aesTransform(data, words, rounds, mode, vector, encrypting)
 			feedback = stream
 		end
 	end
-	return table.concat(output)
+	return tableconcat(output)
 end
 
 local function aesResolveMode(mode)
-	local normalized = string.upper(tostring(mode or "cbc"):gsub("[%-_ ]", ""))
-	assert(normalized == "ECB" or normalized == "CBC" or normalized == "CFB" or normalized == "OFB" or normalized == "CTR",
-		"invalid cipher mode '" .. tostring(mode) .. "'")
+	local normalized = stringupper(tostringfn(mode or "cbc"):gsub("[%-_ ]", ""))
+	assertfn(normalized == "ECB" or normalized == "CBC" or normalized == "CFB" or normalized == "OFB" or normalized == "CTR",
+		"invalid cipher mode '" .. tostringfn(mode) .. "'")
 	return normalized
 end
 
 local function aesResolvePadding(padding)
-	local normalized = string.lower(tostring(padding or "pkcs7"):gsub("[%-_ ]", ""))
+	local normalized = stringlower(tostringfn(padding or "pkcs7"):gsub("[%-_ ]", ""))
 	if normalized == "pkcs" or normalized == "pkcspadding" or normalized == "" then
 		normalized = "pkcs7"
 	end
-	assert(normalized == "pkcs7" or normalized == "none" or normalized == "iso7816",
-		"invalid padding '" .. tostring(padding) .. "'")
+	assertfn(normalized == "pkcs7" or normalized == "none" or normalized == "iso7816",
+		"invalid padding '" .. tostringfn(padding) .. "'")
 	return normalized
 end
 
@@ -926,12 +943,12 @@ local function base64Bytes(value)
 	if #value % 4 ~= 0 then
 		return nil
 	end
-	local ok, decoded = pcall(base64Decode, value)
+	local ok, decoded = pcallfn(base64Decode, value)
 	return ok and decoded or nil
 end
 
-local function aesKeyBytes(value, context)
-	value = tostring(value)
+local function aesKeyBytes(value, context, level)
+	value = tostringfn(value)
 	local function key_sized(candidate)
 		local length = #candidate
 		return length == 16 or length == 24 or length == 32
@@ -943,24 +960,24 @@ local function aesKeyBytes(value, context)
 	if key_sized(value) then
 		return value
 	end
-	error("invalid argument to '" .. context .. "' (AES key must be 16, 24 or 32 bytes, or that many in base64)", 3)
+	errorfn("invalid argument to '" .. context .. "' (AES key must be 16, 24 or 32 bytes, or that many in base64)", level or 3)
 end
 
-local function aesIvBytes(value, context)
+local function aesIvBytes(value, context, level)
 	if value == nil or value == "" then
 		return nil
 	end
-	value = tostring(value)
+	value = tostringfn(value)
 	local decoded = base64Bytes(value)
 	local source = (decoded and #decoded >= 16) and decoded or value
 	if #source < 16 then
-		error("invalid argument to '" .. context .. "' (the initialization vector must be at least 16 bytes)", 3)
+		errorfn("invalid argument to '" .. context .. "' (the initialization vector must be at least 16 bytes)", level or 3)
 	end
 	return source:sub(1, 16)
 end
 
 local function aesCipher(data, key, vector, mode, padding, encrypting, context)
-	assert(type(data) == "string", "invalid argument #1 to '" .. context .. "' (string expected, got " .. type(data) .. ")")
+	assertfn(typefn(data) == "string", "invalid argument #1 to '" .. context .. "' (string expected, got " .. typefn(data) .. ")")
 	local resolved = aesResolveMode(mode)
 	local expanded, rounds = aesExpandKey(aesKeyBytes(key, context))
 	local block_modes = resolved == "ECB" or resolved == "CBC"
@@ -979,7 +996,7 @@ local function aesCipher(data, key, vector, mode, padding, encrypting, context)
 	if block_modes and encrypting then
 		body = pad(body, padding)
 	elseif block_modes and #body % 16 ~= 0 then
-		error("invalid argument to '" .. context .. "' (the " .. resolved .. " mode needs a multiple of 16 bytes, got " .. #body .. ")", 3)
+		errorfn("invalid argument to '" .. context .. "' (the " .. resolved .. " mode needs a multiple of 16 bytes, got " .. #body .. ")", 3)
 	end
 	local result = aesTransform(body, expanded, rounds, resolved, vectorBlock(used), encrypting)
 	if block_modes and not encrypting then
@@ -1001,71 +1018,79 @@ function crypt.decrypt(data, key, vector, mode)
 	return (aesCipher(data, key, vector, mode, "pkcs7", false, "decrypt"))
 end
 
-local function cryptEncryptLegacy(key, vector, mode, padding, data)
+local function legacyCipher(key, vector, mode, padding, data, encrypting, context)
 	local resolved = aesResolveMode(mode)
 	local used = nil
 	if resolved ~= "ECB" then
-		used = aesIvBytes(vector, "cryptencrypt") or crypt.random(16)
+		used = aesIvBytes(vector, context, 4)
+		if encrypting and not used then
+			used = crypt.random(16)
+		end
 	end
-	local expanded, rounds = aesExpandKey(aesKeyBytes(key, "cryptencrypt"))
-	local body = base64Decode(tostring(data))
-	if resolved == "ECB" or resolved == "CBC" then
+	local expanded, rounds = aesExpandKey(aesKeyBytes(key, context, 4))
+	local body = base64Decode(tostringfn(data))
+	local block_mode = resolved == "ECB" or resolved == "CBC"
+	if encrypting and block_mode then
 		body = pad(body, aesResolvePadding(padding))
 	end
-	local cipher = base64Encode(aesTransform(body, expanded, rounds, resolved, vectorBlock(used), true))
+	body = aesTransform(body, expanded, rounds, resolved, vectorBlock(used), encrypting)
+	if not encrypting and block_mode then
+		body = unpad(body, aesResolvePadding(padding))
+	end
+	if not encrypting then
+		return body
+	end
+	local cipher = base64Encode(body)
 	if used == nil then
 		return cipher
 	end
 	return cipher, base64Encode(used)
 end
 
+local function cryptEncryptLegacy(key, vector, mode, padding, data)
+	return legacyCipher(key, vector, mode, padding, data, true, "cryptencrypt")
+end
+
 local function cryptDecryptLegacy(key, vector, mode, padding, data)
-	local resolved = aesResolveMode(mode)
-	local used = nil
-	if resolved ~= "ECB" then
-		used = aesIvBytes(vector, "cryptdecrypt")
-	end
-	local expanded, rounds = aesExpandKey(aesKeyBytes(key, "cryptdecrypt"))
-	local body = aesTransform(base64Decode(tostring(data)), expanded, rounds, resolved, vectorBlock(used), false)
-	if resolved == "ECB" or resolved == "CBC" then
-		body = unpad(body, aesResolvePadding(padding))
-	end
-	return body
+	return legacyCipher(key, vector, mode, padding, data, false, "cryptdecrypt")
 end
 
 local function lz4EmitExtra(output, value)
 	local remaining = value
 	while remaining >= 255 do
-		output[#output + 1] = string.char(255)
+		output[#output + 1] = stringchar(255)
 		remaining -= 255
 	end
-	output[#output + 1] = string.char(remaining)
+	output[#output + 1] = stringchar(remaining)
 end
 
 local function lz4EmitSequence(output, literals, offset, matchLength)
 	local literalLength = #literals
 	local matchCode = matchLength and (matchLength - 4) or 0
-	local token = math.min(literalLength, 15) * 16 + math.min(matchCode, 15)
-	output[#output + 1] = string.char(token)
+	local token = mathmin(literalLength, 15) * 16 + mathmin(matchCode, 15)
+	output[#output + 1] = stringchar(token)
 	if literalLength >= 15 then
 		lz4EmitExtra(output, literalLength - 15)
 	end
 	output[#output + 1] = literals
 	if offset then
-		output[#output + 1] = string.char(offset % 256, math.floor(offset / 256) % 256)
+		output[#output + 1] = stringchar(offset % 256, mathfloor(offset / 256) % 256)
 		if matchCode >= 15 then
 			lz4EmitExtra(output, matchCode - 15)
 		end
 	end
 end
 
-local function lz4Hash(data, position)
-	local first, second, third, fourth = data:byte(position, position + 3)
+local function lz4HashValues(first, second, third, fourth)
 	return ((((first * 31 + second) * 31 + third) * 31 + fourth) % 4096)
 end
 
+local function lz4Hash(data, position)
+	return lz4HashValues(stringbyte(data, position, position + 3))
+end
+
 local function lz4Compress(data)
-	assert(type(data) == "string" and #data <= 10 * 1024 * 1024, "expected string up to 10Mb")
+	assertfn(typefn(data) == "string" and #data <= 10 * 1024 * 1024, "expected string up to 10Mb")
 	local length = #data
 	if length == 0 then
 		return ""
@@ -1073,20 +1098,26 @@ local function lz4Compress(data)
 	local output = {}
 	if length < 13 then
 		lz4EmitSequence(output, data, nil, nil)
-		return table.concat(output)
+		return tableconcat(output)
 	end
 	local positions = {}
 	local anchor = 1
 	local index = 1
 	local lastStart = length - 11
 	while index <= lastStart do
-		local hash = lz4Hash(data, index)
+		local first, second, third, fourth = stringbyte(data, index, index + 3)
+		local hash = lz4HashValues(first, second, third, fourth)
 		local candidate = positions[hash]
 		positions[hash] = index
-		if candidate ~= nil and candidate < index and index - candidate <= 65535 and data:sub(candidate, candidate + 3) == data:sub(index, index + 3) then
+		local matched = candidate ~= nil and candidate < index and index - candidate <= 65535
+		if matched then
+			local c1, c2, c3, c4 = stringbyte(data, candidate, candidate + 3)
+			matched = c1 == first and c2 == second and c3 == third and c4 == fourth
+		end
+		if matched then
 			local matchLength = 4
 			local maxMatch = length - 5 - index + 1
-			while matchLength < maxMatch and data:byte(candidate + matchLength) == data:byte(index + matchLength) do
+			while matchLength < maxMatch and stringbyte(data, candidate + matchLength) == stringbyte(data, index + matchLength) do
 				matchLength += 1
 			end
 			lz4EmitSequence(output, data:sub(anchor, index - 1), index - candidate, matchLength)
@@ -1102,23 +1133,25 @@ local function lz4Compress(data)
 		end
 	end
 	lz4EmitSequence(output, data:sub(anchor, length), nil, nil)
-	return table.concat(output)
+	return tableconcat(output)
 end
 
 local function lz4Decompress(data, size)
-	assert(type(data) == "string", "expected string")
-	assert(type(size) == "number" and size >= 0 and size <= 10 * 1024 * 1024 and size % 1 == 0, "expected uncompressed size up to 10 MiB")
+	assertfn(typefn(data) == "string", "expected string")
+	assertfn(typefn(size) == "number" and size >= 0 and size <= 10 * 1024 * 1024 and size % 1 == 0, "expected uncompressed size up to 10 MiB")
 	local output = {}
+	local outn = 0
 	local position = 1
-	while position <= #data do
-		local token = data:byte(position)
+	local datalen = #data
+	while position <= datalen do
+		local token = stringbyte(data, position)
 		position += 1
-		local literalLength = bit32.rshift(token, 4)
+		local literalLength = rshift(token, 4)
 		if literalLength == 15 then
 			while true do
-				local extra = data:byte(position)
+				local extra = stringbyte(data, position)
 				position += 1
-				assert(extra ~= nil, "lz4decompress: corrupt data")
+				assertfn(extra ~= nil, "lz4decompress: corrupt data")
 				literalLength += extra
 				if extra ~= 255 then
 					break
@@ -1126,36 +1159,39 @@ local function lz4Decompress(data, size)
 			end
 		end
 		for index = 0, literalLength - 1 do
-			output[#output + 1] = string.char(data:byte(position + index))
+			outn += 1
+			output[outn] = stringchar(stringbyte(data, position + index))
 		end
 		position += literalLength
-		if position > #data then
+		if position > datalen then
 			break
 		end
-		local first, second = data:byte(position, position + 1)
-		assert(first ~= nil and second ~= nil, "lz4decompress: corrupt data")
+		local first, second = stringbyte(data, position, position + 1)
+		assertfn(first ~= nil and second ~= nil, "lz4decompress: corrupt data")
 		local offset = first + second * 256
 		position += 2
-		local matchLength = bit32.band(token, 15) + 4
-		if bit32.band(token, 15) == 15 then
+		local matchCode = band(token, 15)
+		local matchLength = matchCode + 4
+		if matchCode == 15 then
 			while true do
-				local extra = data:byte(position)
+				local extra = stringbyte(data, position)
 				position += 1
-				assert(extra ~= nil, "lz4decompress: corrupt data")
+				assertfn(extra ~= nil, "lz4decompress: corrupt data")
 				matchLength += extra
 				if extra ~= 255 then
 					break
 				end
 			end
 		end
-		assert(offset >= 1 and offset <= #output, "lz4decompress: corrupt data")
-		local start = #output - offset + 1
+		assertfn(offset >= 1 and offset <= outn, "lz4decompress: corrupt data")
+		local start = outn - offset + 1
 		for index = 0, matchLength - 1 do
-			output[#output + 1] = output[start + index]
+			outn += 1
+			output[outn] = output[start + index]
 		end
 	end
-	assert(#output == size, "lz4decompress: corrupt data")
-	return table.concat(output)
+	assertfn(outn == size, "lz4decompress: corrupt data")
+	return tableconcat(output)
 end
 
 crypt.lz4compress = lz4Compress
@@ -1164,11 +1200,12 @@ crypt.l4zcompress = lz4Compress
 crypt.l4zdecompress = lz4Decompress
 crypt.lz4 = { compress = lz4Compress, decompress = lz4Decompress }
 
-bi.addfunc("crypt", crypt)
-bi.addfunc("base64", base64Table)
-bi.addfunc("base64encode", base64Encode, "base64_encode")
-bi.addfunc("base64decode", base64Decode, "base64_decode")
-bi.addfunc("lz4compress", lz4Compress)
-bi.addfunc("lz4decompress", lz4Decompress)
-bi.addfunc("cryptencrypt", cryptEncryptLegacy)
-bi.addfunc("cryptdecrypt", cryptDecryptLegacy)
+env.register("crypt", crypt)
+env.register("base64", base64Table)
+env.register("base64encode", base64Encode, "base64_encode")
+env.register("base64decode", base64Decode, "base64_decode")
+env.register("lz4compress", lz4Compress)
+env.register("lz4decompress", lz4Decompress)
+env.register("cryptencrypt", cryptEncryptLegacy)
+env.register("cryptdecrypt", cryptDecryptLegacy)
+end

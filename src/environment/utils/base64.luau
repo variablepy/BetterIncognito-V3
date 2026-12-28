@@ -1,60 +1,113 @@
-local base64Alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
-local base64Values = {}
-for index = 1, #base64Alphabet do
-	base64Values[base64Alphabet:byte(index)] = index - 1
+do
+local sbyte = string.byte
+local schar = string.char
+local ssub = string.sub
+local srep = string.rep
+local sgsub = string.gsub
+local tconcat = table.concat
+local tcreate = table.create
+local mceil = math.ceil
+local assertfn = assert
+local typefn = type
+local lshift = bit32.lshift
+local rshift = bit32.rshift
+local band = bit32.band
+local bor = bit32.bor
+
+local alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+local characters = table.create(64)
+local values = {}
+for index = 1, #alphabet do
+	local character = ssub(alphabet, index, index)
+	characters[index - 1] = character
+	values[sbyte(character)] = index - 1
 end
 
-local function base64Encode(data)
-	assert(type(data) == "string", "base64_encode: expected string")
-
-	local output = table.create(math.ceil(#data / 3))
-	for index = 1, #data, 3 do
-		local first, second, third = data:byte(index, index + 2)
-		local value = first * 65536 + (second or 0) * 256 + (third or 0)
-		local a = math.floor(value / 262144) % 64 + 1
-		local b = math.floor(value / 4096) % 64 + 1
-		local c = math.floor(value / 64) % 64 + 1
-		local d = value % 64 + 1
-		output[#output + 1] = base64Alphabet:sub(a, a) .. base64Alphabet:sub(b, b) .. (second and base64Alphabet:sub(c, c) or "=") .. (third and base64Alphabet:sub(d, d) or "=")
-	end
-	return table.concat(output)
-end
-
-local function base64Decode(data)
-	assert(type(data) == "string", "expected string")
-	data = data:gsub("%s", "")
-	assert(#data % 4 == 0, "invalid length")
-	if data == "" then
+local function encode(data)
+	assertfn(typefn(data) == "string", "base64_encode: expected string")
+	local length = #data
+	if length == 0 then
 		return ""
 	end
 
-	local output = table.create(#data / 4)
-	for index = 1, #data, 4 do
-		local first, second, third, fourth = data:byte(index, index + 3)
-		local a, b = base64Values[first], base64Values[second]
-		local pad_c, pad_d = third == 61, fourth == 61
-		local c, d = base64Values[third], base64Values[fourth]
-		assert(a ~= nil and b ~= nil and (c ~= nil or pad_c) and (d ~= nil or pad_d), "invalid character")
-		assert(not pad_c or pad_d, "invalid padding")
-		assert((not pad_c and not pad_d) or index + 3 == #data, "misplaced padding")
-		assert(not pad_c or b % 16 == 0, "invalid padding bits")
-		assert(not pad_d or pad_c or c % 4 == 0, "invalid padding bits")
-
-		local value = a * 262144 + b * 4096 + (c or 0) * 64 + (d or 0)
-		local decoded = string.char(math.floor(value / 65536))
-		if not pad_c then
-			decoded ..= string.char(math.floor(value / 256) % 256)
-		end
-		if not pad_d then
-			decoded ..= string.char(value % 256)
-		end
-		output[#output + 1] = decoded
+	local output = tcreate(mceil(length / 3) * 4)
+	local out = 0
+	local index = 1
+	local limit = length - 2
+	while index <= limit do
+		local first, second, third = sbyte(data, index, index + 2)
+		output[out + 1] = characters[rshift(first, 2)]
+		output[out + 2] = characters[band(bor(lshift(first, 4), rshift(second, 4)), 63)]
+		output[out + 3] = characters[band(bor(lshift(second, 2), rshift(third, 6)), 63)]
+		output[out + 4] = characters[band(third, 63)]
+		out += 4
+		index += 3
 	end
-	return table.concat(output)
+
+	local remainder = length - index + 1
+	if remainder == 1 then
+		local first = sbyte(data, index)
+		output[out + 1] = characters[rshift(first, 2)]
+		output[out + 2] = characters[band(lshift(first, 4), 63)]
+		output[out + 3] = "="
+		output[out + 4] = "="
+	elseif remainder == 2 then
+		local first, second = sbyte(data, index, index + 1)
+		output[out + 1] = characters[rshift(first, 2)]
+		output[out + 2] = characters[band(bor(lshift(first, 4), rshift(second, 4)), 63)]
+		output[out + 3] = characters[band(lshift(second, 2), 63)]
+		output[out + 4] = "="
+	end
+	return tconcat(output)
 end
 
-bi.base64encode = base64Encode
-bi.base64decode = base64Decode
+local function decode(data)
+	assertfn(typefn(data) == "string", "base64_decode: expected string")
+	data = sgsub(data, "%s", "")
+	local length = #data
+	if length == 0 then
+		return ""
+	end
 
-bi.addfunc("base64encode", base64Encode)
-bi.addfunc("base64decode", base64Decode)
+	local remainder = length % 4
+	assertfn(remainder ~= 1, "base64_decode: invalid length")
+	if remainder > 0 then
+		local padding = 4 - remainder
+		data ..= srep("=", padding)
+		length += padding
+	end
+
+	local output = tcreate(length // 4)
+	local out = 0
+	for index = 1, length, 4 do
+		local first, second, third, fourth = sbyte(data, index, index + 3)
+		local a, b = values[first], values[second]
+		local padc, padd = third == 61, fourth == 61
+		local c, d = values[third], values[fourth]
+		assertfn(a ~= nil and b ~= nil and (c ~= nil or padc) and (d ~= nil or padd), "base64_decode: invalid character")
+		assertfn(not padc or padd, "base64_decode: invalid padding")
+		assertfn((not padc and not padd) or index + 3 == length, "base64_decode: misplaced padding")
+		assertfn(not padc or b % 16 == 0, "base64_decode: invalid padding bits")
+		assertfn(not padd or padc or c % 4 == 0, "base64_decode: invalid padding bits")
+
+		local value1 = bor(lshift(a, 2), rshift(b, 4))
+		local value2 = band(bor(lshift(b, 4), rshift(c or 0, 2)), 255)
+		local value3 = band(bor(lshift(c or 0, 6), d or 0), 255)
+		if padc then
+			output[out + 1] = schar(value1)
+		elseif padd then
+			output[out + 1] = schar(value1, value2)
+		else
+			output[out + 1] = schar(value1, value2, value3)
+		end
+		out += 1
+	end
+	return tconcat(output)
+end
+
+env.base64encode = encode
+env.base64decode = decode
+
+env.register("base64encode", encode)
+env.register("base64decode", decode)
+end

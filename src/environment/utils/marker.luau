@@ -1,25 +1,39 @@
-local function dropmark(tag)
-	local hosts = { bi.rawgame:GetService("CoreGui"), bi.rawgame:GetService("Workspace") }
-	for index = 1, #hosts do
-		local host = hosts[index]
-		if host then
-			local ok = pcall(function()
-				for _, child in ipairs(host:GetChildren()) do
-					local name = child.Name
-					if type(name) == "string" and string.sub(name, 1, 7) == "bi_mrk" then
+do
+local prefix = "exec_mark_"
+local prefixLength = #prefix
+local hosts = { env.rs.CoreGui, env.rs.Workspace }
+local sub = string.sub
+local pcallfn = pcall
+local typefn = type
+local newinstance = env.rawnewinstance or Instance.new
+
+for index = 1, #hosts do
+	local host = hosts[index]
+	if host ~= nil then
+		pcallfn(function()
+			for _, child in ipairs(host:GetChildren()) do
+				local name = child.Name
+				if typefn(name) == "string" and sub(name, 1, prefixLength) == prefix then
+					pcallfn(function()
 						child:Destroy()
-					end
+					end)
 				end
-				local mark = Instance.new("StringValue")
-				mark.Name = "bi_mrk_" .. tag
-				mark.Parent = host
-			end)
-			if ok then
-				return true
 			end
-		end
+		end)
 	end
-	return false
 end
 
-dropmark(TAGVALUE)
+for index = 1, #hosts do
+	local host = hosts[index]
+	if host ~= nil then
+		local ok = pcallfn(function()
+			local mark = newinstance("StringValue")
+			mark.Name = prefix .. TAGVALUE
+			mark.Parent = host
+		end)
+		if ok then
+			break
+		end
+	end
+end
+end

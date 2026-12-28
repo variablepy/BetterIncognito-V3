@@ -5,6 +5,7 @@ import ipaddress
 import json
 import math
 import os
+import re
 import secrets
 import shutil
 import socket
@@ -965,35 +966,122 @@ def gethwid():
     return _cached_hwid
 
 
+_regexflagbits = {
+    "i": re.IGNORECASE,
+    "m": re.MULTILINE,
+    "s": re.DOTALL,
+    "x": re.VERBOSE,
+    "a": re.ASCII,
+    "u": re.UNICODE,
+}
+_regexflagorder = "imsxau"
+
+
+def _regexstring(value, name):
+    if not isinstance(value, str):
+        raise denied("regex: " + name + " must be a string")
+    return value
+
+
+def _regexinteger(value, name):
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise denied("regex: " + name + " must be a non-negative integer")
+    if isinstance(value, float):
+        if not math.isfinite(value) or not value.is_integer():
+            raise denied("regex: " + name + " must be a non-negative integer")
+        value = int(value)
+    if value < 0:
+        raise denied("regex: " + name + " must be a non-negative integer")
+    return value
+
+
+def _regexflags(flags):
+    flags = _regexstring(flags, "flags")
+    seen = set()
+    for flag in flags:
+        if flag in seen:
+            continue
+        seen.add(flag)
+        if flag not in _regexflagbits:
+            raise denied("regex: unknown flag '" + flag + "'")
+    if "a" in seen and "u" in seen:
+        raise denied("regex: flags 'a' and 'u' are mutually exclusive")
+    value = 0
+    for flag in _regexflagorder:
+        if flag in seen:
+            value |= _regexflagbits[flag]
+    return value
+
+
+def _regexcompiled(pattern, flags=""):
+    pattern = _regexstring(pattern, "pattern")
+    flagvalue = _regexflags(flags)
+    try:
+        return re.compile(pattern, flagvalue)
+    except re.error as problem:
+        raise denied(str(problem))
+
+
+def _regexmatchtable(match):
+    groups = {}
+    for name, value in match.groupdict().items():
+        groups[name] = value if value is not None else ""
+    return {
+        "matched": True,
+        "value": match.group(0),
+        "start": match.start() + 1,
+        "end": match.end(),
+        "captures": [match.group(0)] + [value if value is not None else "" for value in match.groups()],
+        "groups": groups,
+    }
+
+
+def regexcompile(pattern, flags=""):
+    compiled = _regexcompiled(pattern, flags)
+    return json.dumps({"groups": compiled.groups, "names": list(compiled.groupindex.keys())})
+
+
 def regexescape(text):
-    import re
-
-    return re.escape(str(text))
+    return re.escape(_regexstring(text, "text"))
 
 
-def regexmatch(pattern, text):
-    import json
-    import re
-
-    try:
-        match = re.search(pattern, str(text))
-    except re.error as problem:
-        raise denied("regex: " + str(problem))
+def regexmatch(pattern, text, flags=""):
+    compiled = _regexcompiled(pattern, flags)
+    text = _regexstring(text, "text")
+    match = compiled.search(text)
     if match is None:
-        return json.dumps({"captures": None})
-    captures = [match.group(0)]
-    for group in match.groups():
-        captures.append(group if group is not None else "")
-    return json.dumps({"captures": captures})
+        return json.dumps({"matched": False})
+    return json.dumps(_regexmatchtable(match))
 
 
-def regexreplace(pattern, text, replacement):
-    import re
+def regexmatchall(pattern, text, flags="", limit=0):
+    compiled = _regexcompiled(pattern, flags)
+    text = _regexstring(text, "text")
+    limit = _regexinteger(limit, "limit")
+    matches = []
+    for match in compiled.finditer(text):
+        matches.append(_regexmatchtable(match))
+        if limit > 0 and len(matches) >= limit:
+            break
+    return json.dumps({"matches": matches})
 
+
+def regexreplace(pattern, text, replacement, flags="", count=0):
+    compiled = _regexcompiled(pattern, flags)
+    text = _regexstring(text, "text")
+    replacement = _regexstring(replacement, "replacement")
+    count = _regexinteger(count, "count")
     try:
-        return re.sub(pattern, replacement, str(text))
-    except re.error as problem:
-        raise denied("regex: " + str(problem))
+        return compiled.sub(replacement, text, count=count)
+    except (re.error, IndexError) as problem:
+        raise denied(str(problem))
+
+
+def regexsplit(pattern, text, flags="", limit=0):
+    compiled = _regexcompiled(pattern, flags)
+    text = _regexstring(text, "text")
+    limit = _regexinteger(limit, "limit")
+    return json.dumps({"parts": compiled.split(text, maxsplit=limit)})
 
 
 def renamefile(oldpath, newpath):
@@ -1633,10 +1721,19 @@ def rconsoleinput(body):
         raise denied("rconsoleinput: RConsole UI unavailable")
     api = instance.interface_api
     operation = body.get("operation")
-    if operation == "start":
-        return api.RConsoleInputStart()
-    if operation == "poll":
-        return json.dumps(api.RConsoleInputPoll(body.get("id", "")))
+    try:
+        if operation == "start":
+            return api.RConsoleInputStart()
+        if operation == "poll":
+            return json.dumps(api.RConsoleInputPoll(body.get("id", "")))
+        if operation == "cancel":
+            api.RConsoleInputCancel(body.get("id"))
+            return "ok"
+    except RuntimeError as problem:
+        text = str(problem)
+        if not text.startswith("rconsoleinput:"):
+            text = "rconsoleinput: " + text
+        raise denied(text)
     raise denied("rconsoleinput: invalid operation")
 
 
@@ -1673,9 +1770,12 @@ routes = {
     "gethwid": lambda body: gethwid(),
     "renamefile": lambda body: renamefile(body.get("old", ""), body.get("new", "")),
     "movefile": lambda body: movefile(body.get("old", ""), body.get("new", "")),
+    "regex_compile": lambda body: regexcompile(body.get("pattern", ""), body.get("flags", "")),
     "regex_escape": lambda body: regexescape(body.get("text", "")),
-    "regex_match": lambda body: regexmatch(body.get("pattern", ""), body.get("text", "")),
-    "regex_replace": lambda body: regexreplace(body.get("pattern", ""), body.get("text", ""), body.get("replacement", "")),
+    "regex_match": lambda body: regexmatch(body.get("pattern", ""), body.get("text", ""), body.get("flags", "")),
+    "regex_matchall": lambda body: regexmatchall(body.get("pattern", ""), body.get("text", ""), body.get("flags", ""), body.get("limit", 0)),
+    "regex_replace": lambda body: regexreplace(body.get("pattern", ""), body.get("text", ""), body.get("replacement", ""), body.get("flags", ""), body.get("count", 0)),
+    "regex_split": lambda body: regexsplit(body.get("pattern", ""), body.get("text", ""), body.get("flags", ""), body.get("limit", 0)),
     "consolelogs": lambda body: consolelogs(body.get("entries", [])),
     "rconsolecreate": lambda body: rconsolecreate(),
     "rconsoledestroy": lambda body: rconsoledestroy(),

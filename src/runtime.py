@@ -18,29 +18,26 @@ homename = "LuaApp"
 pumprounds = 3
 pumpwait = 0.35
 
-markerprefix = "bi_mrk_"
+markerprefix = "exec_mark_"
 corruptneedle = "Jest: bytecode corrupted"
 failneedle = "Requested module experienced an error"
 
 listenerscript = """
-local http = bi.rawgame:GetService("HttpService")
-local coregui = bi.rawgame:GetService("CoreGui")
 
 local serverurl = "http://127.0.0.1:SERVERPORT"
 local generation = GENERATION
+local newinstance = env.rawnewinstance or Instance.new
 
-local holder = coregui:FindFirstChild("bihost")
+local holder = env.hostfolder()
 if holder == nil then
-	holder = Instance.new("Folder")
-	holder.Name = "bihost"
-	holder.Parent = coregui
+	holder = env.rs.CoreGui
 end
 
 local token = tostring(generation) .. "-" .. tostring(math.random(1000, 999999))
 
 local beacon = holder:FindFirstChild("bigen")
 if beacon == nil then
-	beacon = Instance.new("StringValue")
+	beacon = newinstance("StringValue")
 	beacon.Name = "bigen"
 	beacon.Parent = holder
 end
@@ -48,7 +45,7 @@ beacon.Value = token
 
 local alive = holder:FindFirstChild("bilive")
 if alive == nil then
-	alive = Instance.new("BoolValue")
+	alive = newinstance("BoolValue")
 	alive.Name = "bilive"
 	alive.Parent = holder
 end
@@ -56,7 +53,7 @@ alive.Value = true
 
 local beat = holder:FindFirstChild("bibeat")
 if beat == nil then
-	beat = Instance.new("IntValue")
+	beat = newinstance("IntValue")
 	beat.Name = "bibeat"
 	beat.Parent = holder
 end
@@ -64,7 +61,7 @@ beat.Value = 0
 
 local function owns()
 	local ok, mine = pcall(function()
-		local host = coregui:FindFirstChild("bihost")
+		local host = env.rs.CoreGui:FindFirstChild("bihost")
 		if host == nil then
 			return false
 		end
@@ -90,7 +87,7 @@ for index = 1, #slotnames do
 				found:Destroy()
 			end)
 		end
-		found = Instance.new("ModuleScript")
+		found = newinstance("ModuleScript")
 		found.Name = slotnames[index]
 		found.Parent = holder
 	end
@@ -102,6 +99,9 @@ local retired = false
 local failures = 0
 
 local pendinglogs = {}
+local loghead = 1
+local logcount = 0
+local loglimit = 600
 local logconnection = nil
 
 local function logkind(messageType)
@@ -132,16 +132,19 @@ local function queuelog(message, messageType)
 	if #text > 4000 then
 		text = string.sub(text, 1, 4000) .. "..."
 	end
-	if #pendinglogs >= 600 then
-		table.remove(pendinglogs, 1)
+	if logcount >= loglimit then
+		pendinglogs[loghead] = nil
+		loghead = (loghead % loglimit) + 1
+		logcount -= 1
 	end
-	pendinglogs[#pendinglogs + 1] = { text = text, kind = logkind(messageType) }
+	local tail = ((loghead + logcount - 1) % loglimit) + 1
+	pendinglogs[tail] = { text = text, kind = logkind(messageType) }
+	logcount += 1
 end
 
 pcall(function()
-	local logservice = bi.rawgame:GetService("LogService")
 	local okhist, history = pcall(function()
-		return logservice:GetLogHistory()
+		return env.rs.LogService:GetLogHistory()
 	end)
 	if okhist and type(history) == "table" then
 		local first = math.max(1, #history - 249)
@@ -153,7 +156,7 @@ pcall(function()
 		end
 	end
 	local okconnect, connection = pcall(function()
-		return logservice.MessageOut:Connect(function(message, messageType)
+		return env.rs.LogService.MessageOut:Connect(function(message, messageType)
 			if retired or not owns() then
 				if logconnection ~= nil then
 					pcall(function()
@@ -172,28 +175,41 @@ pcall(function()
 end)
 
 local function flushlogs()
-	if #pendinglogs == 0 then
+	if logcount == 0 then
 		return
 	end
-	local batch = {}
-	local count = math.min(#pendinglogs, 100)
+	local count = math.min(logcount, 100)
+	local batch = table.create(count)
 	for index = 1, count do
-		batch[index] = table.remove(pendinglogs, 1)
+		batch[index] = pendinglogs[loghead]
+		pendinglogs[loghead] = nil
+		loghead = (loghead % loglimit) + 1
+		logcount -= 1
 	end
-	local sent = pcall(bi.bridgePost, "consolelogs", { entries = batch }, 1.5)
+	local sent = pcall(env.bridgePost, "consolelogs", { entries = batch }, 1.5)
 	if not sent then
-		for index = count, 1, -1 do
-			table.insert(pendinglogs, 1, batch[index])
+		local keepCount = math.min(logcount, loglimit - count)
+		local kept = table.create(keepCount)
+		for index = 1, keepCount do
+			kept[index] = pendinglogs[loghead]
+			loghead = (loghead % loglimit) + 1
 		end
-		while #pendinglogs > 600 do
-			table.remove(pendinglogs)
+		local fresh = {}
+		for index = 1, count do
+			fresh[index] = batch[index]
 		end
+		for index = 1, keepCount do
+			fresh[count + index] = kept[index]
+		end
+		pendinglogs = fresh
+		loghead = 1
+		logcount = count + keepCount
 	end
 end
 
 task.spawn(function()
 	while not retired and owns() do
-		if #pendinglogs > 0 then
+		if logcount > 0 then
 			pcall(flushlogs)
 		end
 		task.wait(0.15)
@@ -211,12 +227,12 @@ task.spawn(function()
 		serial = serial + 1
 		beat.Value = serial
 		local index = ((serial - 1) % #slots) + 1
-		local body, status = bi.httpPost("/ls?c=" .. slotnames[index] .. "&g=" .. tostring(generation), "", 5)
+		local body, status = env.httpPost("/ls?c=" .. slotnames[index] .. "&g=" .. tostring(generation), "", 5)
 		if status == 409 then
 			retired = true
 		elseif status == 200 then
 			failures = 0
-			local ok, chunk = pcall(bi.rawrequire, bi.unwrap(slots[index]))
+			local ok, chunk = pcall(env.rawrequire, env.unwrap(slots[index]))
 			if ok and type(chunk) == "function" then
 				pcall(setfenv, chunk, getfenv(0))
 				task.spawn(function()
@@ -322,9 +338,9 @@ class runtime:
 
     def epilogue(self):
         return (
-            "\nbi.gameenv = bi.buildgameenv()\n\nbi.finish()\n"
-            "\nassert(type(bi.installgameproxy) == \"function\", \"Security proxy installer missing\")\n"
-            "assert(bi.installgameproxy() ~= nil, \"Security proxy installation failed\")\n"
+            "\nenv.gameenv = env.buildgameenv()\n\nenv.finish()\n"
+            "\nassert(type(env.installgameproxy) == \"function\", \"Security proxy installer missing\")\n"
+            "assert(env.installgameproxy() ~= nil, \"Security proxy installation failed\")\n"
         )
 
     def loadenvironment(self, portnumber=None, token=None):

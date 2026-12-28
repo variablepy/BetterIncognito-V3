@@ -1,121 +1,103 @@
-function bi.reachable(name)
-	local ok, value = pcall(function()
-		if name == "game" then
-			return game
-		elseif name == "workspace" then
-			return workspace
-		elseif name == "print" then
-			return print
-		elseif name == "warn" then
-			return warn
-		elseif name == "task" then
-			return task
-		elseif name == "Instance" then
-			return Instance
-		elseif name == "script" then
-			return bi.protect(script)
-		elseif name == "shared" then
-			return shared
-		elseif name == "Enum" then
-			return Enum
-		elseif name == "typeof" then
-			return bi.getfunc("typeof") or typeof
-		elseif name == "Vector3" then
-			return Vector3
-		elseif name == "CFrame" then
-			return CFrame
-		elseif name == "Color3" then
-			return Color3
-		elseif name == "UDim2" then
-			return UDim2
-		elseif name == "UDim" then
-			return UDim
-		elseif name == "Vector2" then
-			return Vector2
-		elseif name == "BrickColor" then
-			return BrickColor
-		elseif name == "TweenInfo" then
-			return TweenInfo
-		elseif name == "Random" then
-			return Random
-		elseif name == "DateTime" then
-			return DateTime
-		elseif name == "debug" then
-			return debug
-		elseif name == "os" then
-			return os
-		elseif name == "math" then
-			return math
-		elseif name == "string" then
-			return string
-		elseif name == "table" then
-			return table
-		elseif name == "coroutine" then
-			return coroutine
-		elseif name == "utf8" then
-			return utf8
-		elseif name == "bit32" then
-			return bit32
-		elseif name == "buffer" then
-			return buffer
-		elseif name == "tick" then
-			return tick
-		elseif name == "time" then
-			return time
-		elseif name == "spawn" then
-			return spawn
-		elseif name == "delay" then
-			return delay
-		elseif name == "wait" then
-			return wait
-		elseif name == "require" then
-			return require
-		elseif name == "loadstring" then
-			return rawget(bi.store, "loadstring")
-		elseif name == "HttpGet" or name == "HttpGetAsync" or name == "httpget" or name == "http_get" then
-			return rawget(bi.store, name)
-		end
+do
+local pcallfn = pcall
+local rawgetfn = rawget
+local rawsetfn = rawset
+
+local fetchers = {
+	game = function() return game end,
+	workspace = function() return workspace end,
+	print = function() return print end,
+	warn = function() return warn end,
+	task = function() return task end,
+	Instance = function() return Instance end,
+	script = function() return env.protect(script) end,
+	shared = function() return shared end,
+	Enum = function() return Enum end,
+	typeof = function() return env.getfunc("typeof") or typeof end,
+	Vector3 = function() return Vector3 end,
+	CFrame = function() return CFrame end,
+	Color3 = function() return Color3 end,
+	UDim2 = function() return UDim2 end,
+	UDim = function() return UDim end,
+	Vector2 = function() return Vector2 end,
+	BrickColor = function() return BrickColor end,
+	TweenInfo = function() return TweenInfo end,
+	Random = function() return Random end,
+	DateTime = function() return DateTime end,
+	debug = function() return debug end,
+	os = function() return os end,
+	math = function() return math end,
+	string = function() return string end,
+	table = function() return table end,
+	coroutine = function() return coroutine end,
+	utf8 = function() return utf8 end,
+	bit32 = function() return bit32 end,
+	buffer = function() return buffer end,
+	tick = function() return tick end,
+	time = function() return time end,
+	spawn = function() return spawn end,
+	delay = function() return delay end,
+	wait = function() return wait end,
+	require = function() return require end,
+	loadstring = function() return env.getfunc("loadstring") end,
+	HttpGet = function() return env.getfunc("HttpGet") end,
+	HttpGetAsync = function() return env.getfunc("HttpGetAsync") end,
+	httpget = function() return env.getfunc("httpget") end,
+	http_get = function() return env.getfunc("http_get") end,
+}
+
+local globalnames = {
+	"game", "workspace", "print", "warn", "task", "Instance", "script",
+	"shared", "Enum", "typeof", "Vector3", "Vector2", "CFrame", "Color3",
+	"UDim2", "UDim", "BrickColor", "TweenInfo", "Random", "DateTime",
+	"debug", "os", "math", "string", "table", "coroutine", "utf8",
+	"bit32", "buffer", "tick", "time", "spawn", "delay", "wait", "require",
+	"loadstring", "HttpGet", "HttpGetAsync", "httpget", "http_get",
+}
+
+function env.reachable(name)
+	if name == nil then
 		return nil
-	end)
+	end
+	local fetcher = fetchers[name]
+	if fetcher == nil then
+		return nil
+	end
+	local ok, value = pcallfn(fetcher)
 	if ok then
 		return value
 	end
 	return nil
 end
 
-function bi.globalnames()
-	return {
-		"game", "workspace", "print", "warn", "task", "Instance", "script",
-		"shared", "Enum", "typeof", "Vector3", "Vector2", "CFrame", "Color3",
-		"UDim2", "UDim", "BrickColor", "TweenInfo", "Random", "DateTime",
-		"debug", "os", "math", "string", "table", "coroutine", "utf8",
-		"bit32", "buffer", "tick", "time", "spawn", "delay", "wait", "require",
-		"HttpGet", "HttpGetAsync", "httpget", "http_get",
-	}
+function env.globalnames()
+	return globalnames
 end
 
-function bi.buildgameenv()
+function env.buildgameenv()
 	local gameenv = {
-		_G = bi.gametable,
-		shared = bi.sharedtable,
+		_G = env.gametable,
+		shared = env.sharedtable,
 	}
-	for _, name in ipairs(bi.globalnames()) do
-		local value = bi.reachable(name)
+	for index = 1, #globalnames do
+		local name = globalnames[index]
+		local value = env.reachable(name)
 		if value ~= nil then
-			rawset(gameenv, name, value)
+			rawsetfn(gameenv, name, value)
 		end
 	end
 	setmetatable(gameenv, {
 		__index = function(_, key)
-			local value = bi.reachable(key)
+			local value = env.reachable(key)
 			if value == nil then
-				value = rawget(bi.realenv, key)
+				value = rawgetfn(env.realenv, key)
 			end
 			return value
 		end,
 		__newindex = function(_, key, value)
-			rawset(bi.realenv, key, value)
+			rawsetfn(env.realenv, key, value)
 		end,
 	})
 	return gameenv
+end
 end

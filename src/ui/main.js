@@ -854,12 +854,23 @@ function seedExecutorCompletions() {
     registerExecutorMember('MessageBoxDialog', 'Destroy', 'dialog:Destroy()', 'Alias of `dialog:Close()`.');
     registerExecutorMember('MessageBoxDialog', 'OnChoice', 'dialog:OnChoice(fn)', 'Registers a callback invoked with the selected button label.');
 
-    registerExecutorLibrary('Regex', 'Regex', 'Regex', 'Regular expression helpers backed by the executor bridge.');
-    registerExecutorMember('Regex', 'new', 'Regex.new(pattern)', 'Compiles a regular expression pattern and returns a `RegexPattern`.', { returns: '`RegexPattern`', returnType: 'RegexPattern' });
+    registerExecutorLibrary('Regex', 'Regex', 'Regex', 'Regular expression helpers backed by the executor bridge (Python `re` syntax).');
+    registerExecutorMember('Regex', 'new', 'Regex.new(pattern, flags?)', 'Compiles and validates a regular expression pattern. Optional `flags` supports `i` case-insensitive, `m` multiline, `s` dotall, `x` verbose, `a` ASCII, and `u` Unicode. Returns a `RegexPattern`.', { returns: '`RegexPattern`', returnType: 'RegexPattern' });
     registerExecutorMember('Regex', 'Escape', 'Regex.Escape(text)', 'Escapes regular expression metacharacters in `text`.', { returns: '`string`' });
-    registerExecutorMember('RegexPattern', 'pattern', 'regex.pattern', 'The original pattern string.', { callable: false, detail: 'string' });
-    registerExecutorMember('RegexPattern', 'Match', 'regex:Match(text)', 'Matches the pattern against `text`. Returns `nil` when there is no match, otherwise a table containing `Captures`.', { returns: '`{ Captures: table }?`' });
-    registerExecutorMember('RegexPattern', 'Replace', 'regex:Replace(text, replacement)', 'Replaces every match of the pattern in `text` with `replacement`.', { returns: '`string`' });
+    registerExecutorMember('RegexPattern', 'pattern', 'regex.pattern', 'The original pattern string (read-only).', { callable: false, detail: 'string' });
+    registerExecutorMember('RegexPattern', 'flags', 'regex.flags', 'Normalized regular expression flags (read-only).', { callable: false, detail: 'string' });
+    registerExecutorMember('RegexPattern', 'Match', 'regex:Match(text)', 'Searches `text` for the first match. Returns `nil` when there is no match, otherwise a match table with `Captures`, `Groups`, `Value`, `Start`, and `End`.', { returns: '`RegexMatch?`' });
+    registerExecutorMember('RegexPattern', 'MatchAll', 'regex:MatchAll(text, limit?)', 'Returns an array of all matches in `text`, optionally capped by `limit` (0 or nil for all).', { returns: '`{ RegexMatch }`' });
+    registerExecutorMember('RegexPattern', 'FindAll', 'regex:FindAll(text, limit?)', 'Alias of `regex:MatchAll(text, limit?)`.', { returns: '`{ RegexMatch }`' });
+    registerExecutorMember('RegexPattern', 'Replace', 'regex:Replace(text, replacement, count?)', 'Replaces matches of the pattern in `text` with `replacement` using Python replacement syntax (`\\1`, `\\g<name>`). Replaces all matches unless `count` is positive.', { returns: '`string`' });
+    registerExecutorMember('RegexPattern', 'Split', 'regex:Split(text, limit?)', 'Splits `text` at pattern matches, optionally capped by `limit` (0 or nil for all). Captured groups are included in the result.', { returns: '`{ string }`' });
+    registerExecutorMember('RegexPattern', 'Test', 'regex:Test(text)', 'Returns `true` if the pattern matches anywhere in `text`, otherwise `false`.', { returns: '`boolean`' });
+    registerExecutorMember('RegexPattern', 'IsMatch', 'regex:IsMatch(text)', 'Alias of `regex:Test(text)`.', { returns: '`boolean`' });
+    registerExecutorMember('RegexMatch', 'Captures', 'match.Captures', 'Full match at index 1 followed by numbered capture groups (unmatched groups are empty strings).', { callable: false, detail: '{ string }' });
+    registerExecutorMember('RegexMatch', 'Groups', 'match.Groups', 'Map of named capture groups to their matched strings.', { callable: false, detail: '{ [string]: string }' });
+    registerExecutorMember('RegexMatch', 'Value', 'match.Value', 'The full matched substring.', { callable: false, detail: 'string' });
+    registerExecutorMember('RegexMatch', 'Start', 'match.Start', '1-based inclusive start position of the match.', { callable: false, detail: 'number' });
+    registerExecutorMember('RegexMatch', 'End', 'match.End', '1-based inclusive end position of the match.', { callable: false, detail: 'number' });
 
     registerExecutorLibrary('WebSocket', 'WebSocket', 'WebSocket', 'WebSocket client library.');
     registerExecutorLibrary('websocket', 'WebSocket', 'WebSocket', 'Alias of `WebSocket`. WebSocket client library.');

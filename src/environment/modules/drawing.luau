@@ -1,4 +1,16 @@
+do
 local drawingCache = {}
+local drawingIndex = {}
+local mathabs = math.abs
+local mathceil = math.ceil
+local mathclamp = math.clamp
+local mathfloor = math.floor
+local mathmax = math.max
+local mathmin = math.min
+local mathsqrt = math.sqrt
+local mathdeg = math.deg
+local mathatan2 = math.atan2
+local newinstance = env.rawnewinstance or Instance.new
 
 local fonts = {
 	[0] = Enum.Font.Arial,
@@ -7,7 +19,17 @@ local fonts = {
 	[3] = Enum.Font.RobotoMono
 }
 
-local drawingUi
+local drawingUi = nil
+local validTypes = {
+	Line = true,
+	Square = true,
+	Rectangle = true,
+	Circle = true,
+	Text = true,
+	Image = true,
+	Triangle = true,
+	Quad = true,
+}
 
 local function ensureDrawingUi()
 	if drawingUi and drawingUi.Parent then
@@ -15,12 +37,12 @@ local function ensureDrawingUi()
 	end
 
 	local ok, service = pcall(function()
-		return bi.rawgame:GetService("CoreGui")
+		return env.rs.CoreGui
 	end)
 	local parent = ok and service or nil
 	assert(parent, "GUI parent unavailable")
 
-	drawingUi = Instance.new("ScreenGui")
+	drawingUi = newinstance("ScreenGui")
 	drawingUi.Name = "DrawingLib"
 	drawingUi.DisplayOrder = 999999
 	drawingUi.IgnoreGuiInset = true
@@ -28,6 +50,27 @@ local function ensureDrawingUi()
 	drawingUi.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	drawingUi.Parent = parent
 	return drawingUi
+end
+
+local function edgeX(a, b, y)
+	local dy = b.Y - a.Y
+	if mathabs(dy) < 1e-4 then
+		return a.X
+	end
+	local t = mathclamp((y - a.Y) / dy, 0, 1)
+	return a.X + (b.X - a.X) * t
+end
+
+local function drawSegment(frame, p1, p2, minX, minY, thickness, color, transparency)
+	local dx = p2.X - p1.X
+	local dy = p2.Y - p1.Y
+	local length = mathsqrt(dx * dx + dy * dy)
+
+	frame.Size = UDim2.fromOffset(length, thickness)
+	frame.Position = UDim2.fromOffset((p1.X + p2.X) / 2 - minX, (p1.Y + p2.Y) / 2 - minY)
+	frame.Rotation = mathdeg(mathatan2(dy, dx))
+	frame.BackgroundColor3 = color
+	frame.BackgroundTransparency = transparency
 end
 
 local function createScanlinePool(parent)
@@ -38,7 +81,7 @@ local function createScanlinePool(parent)
 		activeCount += 1
 		local frame = pool[activeCount]
 		if not frame then
-			frame = Instance.new("Frame")
+			frame = newinstance("Frame")
 			frame.BorderSizePixel = 0
 			frame.Parent = parent
 			pool[activeCount] = frame
@@ -55,28 +98,24 @@ local function createScanlinePool(parent)
 	end
 
 	local function addTriangle(pA, pB, pC, minX, minY, color, transparency)
-		local pts = { pA, pB, pC }
-		table.sort(pts, function(a, b)
-			return a.Y < b.Y
-		end)
-		local v1, v2, v3 = pts[1], pts[2], pts[3]
+		local v1, v2, v3 = pA, pB, pC
+		if v1.Y > v2.Y then
+			v1, v2 = v2, v1
+		end
+		if v2.Y > v3.Y then
+			v2, v3 = v3, v2
+		end
+		if v1.Y > v2.Y then
+			v1, v2 = v2, v1
+		end
 		local totalH = v3.Y - v1.Y
 		if totalH < 0.5 then
 			return
 		end
 
-		local yStart = math.floor(v1.Y)
-		local yEnd = math.ceil(v3.Y)
-		local step = totalH > 300 and math.ceil(totalH / 300) or 1
-
-		local function edgeX(a, b, y)
-			local dy = b.Y - a.Y
-			if math.abs(dy) < 1e-4 then
-				return a.X
-			end
-			local t = math.clamp((y - a.Y) / dy, 0, 1)
-			return a.X + (b.X - a.X) * t
-		end
+		local yStart = mathfloor(v1.Y)
+		local yEnd = mathceil(v3.Y)
+		local step = totalH > 300 and mathceil(totalH / 300) or 1
 
 		for y = yStart, yEnd, step do
 			local x1 = edgeX(v1, v3, y)
@@ -84,11 +123,11 @@ local function createScanlinePool(parent)
 			if x1 > x2 then
 				x1, x2 = x2, x1
 			end
-			local w = math.max(1, math.ceil(x2 - x1))
-			local h = math.min(step, yEnd - y + 1)
+			local w = mathmax(1, mathceil(x2 - x1))
+			local h = mathmin(step, yEnd - y + 1)
 			if h > 0 then
 				local slice = acquire()
-				slice.Position = UDim2.fromOffset(math.floor(x1) - minX, y - minY)
+				slice.Position = UDim2.fromOffset(mathfloor(x1) - minX, y - minY)
 				slice.Size = UDim2.fromOffset(w, h)
 				slice.BackgroundColor3 = color
 				slice.BackgroundTransparency = transparency
@@ -115,30 +154,26 @@ drawing.new = function(drawingType)
 	if type(drawingType) ~= "string" then
 		error("argument must be a string, got " .. type(drawingType), 2)
 	end
-
-	local validTypes = {
-		Line = true,
-		Square = true,
-		Rectangle = true,
-		Circle = true,
-		Text = true,
-		Image = true,
-		Triangle = true,
-		Quad = true
-	}
-
 	if not validTypes[drawingType] then
 		error("invalid drawing type '" .. drawingType .. "'", 2)
 	end
 
 	local ui = ensureDrawingUi()
-	local drawingObj = Instance.new("Frame")
+	local isText = drawingType == "Text"
+	local isImage = drawingType == "Image"
+	local isPoly = drawingType == "Triangle" or drawingType == "Quad"
+	local drawingObj = newinstance(isText and "TextLabel" or (isImage and "ImageLabel" or "Frame"))
 	drawingObj.BackgroundTransparency = 1
 	drawingObj.BorderSizePixel = 0
-	drawingObj.Size = UDim2.fromOffset(0, 0)
-	drawingObj.Position = UDim2.fromOffset(0, 0)
+	if not isText and not isImage then
+		if isPoly then
+			drawingObj.Size = UDim2.fromOffset(100, 100)
+		else
+			drawingObj.Size = UDim2.fromOffset(0, 0)
+			drawingObj.Position = UDim2.fromOffset(0, 0)
+		end
+	end
 	drawingObj.Visible = false
-	drawingObj.Parent = ui
 
 	local properties = {
 		Visible = false,
@@ -159,7 +194,7 @@ drawing.new = function(drawingType)
 		return properties[key]
 	end
 
-	mt.__newindex = function(_, key, value)
+	local function baseNewindex(_, key, value)
 		if removed then return end
 
 		if key == "__OBJECT_EXISTS" then
@@ -177,12 +212,13 @@ drawing.new = function(drawingType)
 		elseif key == "Color" then
 			drawingObj.BackgroundColor3 = value
 		elseif key == "Transparency" then
-			properties[key] = math.clamp(value, 0, 1)
+			properties[key] = mathclamp(value, 0, 1)
 			drawingObj.BackgroundTransparency = 1 - properties[key]
 		elseif key == "ZIndex" then
 			drawingObj.ZIndex = value
 		end
 	end
+	mt.__newindex = baseNewindex
 
 	mt.__tostring = function()
 		return "Drawing"
@@ -200,17 +236,20 @@ drawing.new = function(drawingType)
 			drawingObj:Destroy()
 		end
 
-		for i, obj in ipairs(drawingCache) do
-			if obj.proxy == self then
-				table.remove(drawingCache, i)
-				break
+		local index = drawingIndex[self]
+		if index ~= nil then
+			local lastIndex = #drawingCache
+			local last = drawingCache[lastIndex]
+			if index ~= lastIndex and last ~= nil then
+				drawingCache[index] = last
+				drawingIndex[last.proxy] = index
 			end
+			drawingCache[lastIndex] = nil
+			drawingIndex[self] = nil
 		end
 	end
 
 	properties.Destroy = properties.Remove
-
-	table.insert(drawingCache, {proxy = self, instance = drawingObj})
 
 	if drawingType == "Line" then
 		drawingObj.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -226,25 +265,24 @@ drawing.new = function(drawingType)
 			local to = properties.To
 			local dx = to.X - from.X
 			local dy = to.Y - from.Y
-			local length = math.sqrt(dx * dx + dy * dy)
+			local length = mathsqrt(dx * dx + dy * dy)
 
 			drawingObj.Size = UDim2.fromOffset(length, properties.Thickness)
 			drawingObj.Position = UDim2.fromOffset((from.X + to.X) / 2, (from.Y + to.Y) / 2)
-			drawingObj.Rotation = math.deg(math.atan2(dy, dx))
+			drawingObj.Rotation = mathdeg(mathatan2(dy, dx))
 			drawingObj.BackgroundTransparency = 1 - properties.Transparency
 			drawingObj.BackgroundColor3 = properties.Color
 		end
 
-		local oldNewindex = mt.__newindex
 		mt.__newindex = function(t, k, v)
-			oldNewindex(t, k, v)
+			baseNewindex(t, k, v)
 			if k == "From" or k == "To" or k == "Thickness" then
 				updateLine()
 			end
 		end
 
 	elseif drawingType == "Square" or drawingType == "Rectangle" then
-		local stroke = Instance.new("UIStroke")
+		local stroke = newinstance("UIStroke")
 		stroke.Parent = drawingObj
 		stroke.Thickness = 1
 		stroke.Color = Color3.new(1, 1, 1)
@@ -273,20 +311,19 @@ drawing.new = function(drawingType)
 			end
 		end
 
-		local oldNewindex = mt.__newindex
 		mt.__newindex = function(t, k, v)
-			oldNewindex(t, k, v)
+			baseNewindex(t, k, v)
 			if k == "Size" or k == "Position" or k == "Filled" or k == "Thickness" or k == "Color" or k == "Transparency" then
 				updateSquare()
 			end
 		end
 
 	elseif drawingType == "Circle" then
-		local stroke = Instance.new("UIStroke")
+		local stroke = newinstance("UIStroke")
 		stroke.Parent = drawingObj
 		stroke.Thickness = 1
 
-		local corner = Instance.new("UICorner")
+		local corner = newinstance("UICorner")
 		corner.CornerRadius = UDim.new(1, 0)
 		corner.Parent = drawingObj
 
@@ -308,7 +345,7 @@ drawing.new = function(drawingType)
 		local updateCircle = function()
 			if removed then return end
 
-			local sides = math.max(3, math.floor(tonumber(properties.NumSides) or 64))
+			local sides = mathmax(3, mathfloor(tonumber(properties.NumSides) or 64))
 			local radius = properties.Radius
 			local diameter = radius * 2
 			local pos = properties.Position
@@ -359,7 +396,7 @@ drawing.new = function(drawingType)
 						local p2 = verts[(i % sides) + 1]
 						local edge = edgePool[i]
 						if not edge then
-							edge = Instance.new("Frame")
+							edge = newinstance("Frame")
 							edge.AnchorPoint = Vector2.new(0.5, 0.5)
 							edge.BorderSizePixel = 0
 							edge.Parent = drawingObj
@@ -367,11 +404,11 @@ drawing.new = function(drawingType)
 						end
 						local dx = p2.X - p1.X
 						local dy = p2.Y - p1.Y
-						local len = math.sqrt(dx * dx + dy * dy)
+						local len = mathsqrt(dx * dx + dy * dy)
 						edge.Visible = true
 						edge.Size = UDim2.fromOffset(len, properties.Thickness)
 						edge.Position = UDim2.fromOffset((p1.X + p2.X) / 2 - minX, (p1.Y + p2.Y) / 2 - minY)
-						edge.Rotation = math.deg(math.atan2(dy, dx))
+						edge.Rotation = mathdeg(mathatan2(dy, dx))
 						edge.BackgroundColor3 = properties.Color
 						edge.BackgroundTransparency = transp
 					end
@@ -382,37 +419,27 @@ drawing.new = function(drawingType)
 			end
 		end
 
-		local oldNewindex = mt.__newindex
 		mt.__newindex = function(t, k, v)
-			oldNewindex(t, k, v)
+			baseNewindex(t, k, v)
 			if k == "Radius" or k == "Position" or k == "Filled" or k == "Thickness" or k == "Color" or k == "Transparency" or k == "NumSides" then
 				updateCircle()
 			end
 		end
 
 	elseif drawingType == "Triangle" then
-		drawingObj:Destroy()
-
-		drawingObj = Instance.new("Frame")
-		drawingObj.BackgroundTransparency = 1
-		drawingObj.BorderSizePixel = 0
-		drawingObj.Size = UDim2.fromOffset(100, 100)
-		drawingObj.Visible = false
-		drawingObj.Parent = ui
-
-		local point1Frame = Instance.new("Frame")
+		local point1Frame = newinstance("Frame")
 		point1Frame.AnchorPoint = Vector2.new(0.5, 0.5)
 		point1Frame.BackgroundColor3 = Color3.new(1, 1, 1)
 		point1Frame.BorderSizePixel = 0
 		point1Frame.Parent = drawingObj
 
-		local point2Frame = Instance.new("Frame")
+		local point2Frame = newinstance("Frame")
 		point2Frame.AnchorPoint = Vector2.new(0.5, 0.5)
 		point2Frame.BackgroundColor3 = Color3.new(1, 1, 1)
 		point2Frame.BorderSizePixel = 0
 		point2Frame.Parent = drawingObj
 
-		local point3Frame = Instance.new("Frame")
+		local point3Frame = newinstance("Frame")
 		point3Frame.AnchorPoint = Vector2.new(0.5, 0.5)
 		point3Frame.BackgroundColor3 = Color3.new(1, 1, 1)
 		point3Frame.BorderSizePixel = 0
@@ -433,26 +460,14 @@ drawing.new = function(drawingType)
 			local pB = properties.PointB
 			local pC = properties.PointC
 
-			local minX = math.min(pA.X, pB.X, pC.X)
-			local minY = math.min(pA.Y, pB.Y, pC.Y)
-			local maxX = math.max(pA.X, pB.X, pC.X)
-			local maxY = math.max(pA.Y, pB.Y, pC.Y)
+			local minX = mathmin(pA.X, pB.X, pC.X)
+			local minY = mathmin(pA.Y, pB.Y, pC.Y)
+			local maxX = mathmax(pA.X, pB.X, pC.X)
+			local maxY = mathmax(pA.Y, pB.Y, pC.Y)
 
 			drawingObj.Position = UDim2.fromOffset(minX, minY)
 			drawingObj.Size = UDim2.fromOffset(maxX - minX, maxY - minY)
 			drawingObj.BackgroundTransparency = 1
-
-			local function drawLine(frame, p1, p2)
-				local dx = p2.X - p1.X
-				local dy = p2.Y - p1.Y
-				local length = math.sqrt(dx * dx + dy * dy)
-
-				frame.Size = UDim2.fromOffset(length, properties.Thickness)
-				frame.Position = UDim2.fromOffset((p1.X + p2.X) / 2 - minX, (p1.Y + p2.Y) / 2 - minY)
-				frame.Rotation = math.deg(math.atan2(dy, dx))
-				frame.BackgroundColor3 = properties.Color
-				frame.BackgroundTransparency = 1 - properties.Transparency
-			end
 
 			if properties.Filled then
 				point1Frame.Visible = false
@@ -466,49 +481,42 @@ drawing.new = function(drawingType)
 				point2Frame.Visible = true
 				point3Frame.Visible = true
 
-				drawLine(point1Frame, pA, pB)
-				drawLine(point2Frame, pB, pC)
-				drawLine(point3Frame, pC, pA)
+				local thickness = properties.Thickness
+				local color = properties.Color
+				local transparency = 1 - properties.Transparency
+				drawSegment(point1Frame, pA, pB, minX, minY, thickness, color, transparency)
+				drawSegment(point2Frame, pB, pC, minX, minY, thickness, color, transparency)
+				drawSegment(point3Frame, pC, pA, minX, minY, thickness, color, transparency)
 			end
 		end
 
-		local oldNewindex = mt.__newindex
 		mt.__newindex = function(t, k, v)
-			oldNewindex(t, k, v)
+			baseNewindex(t, k, v)
 			if k == "PointA" or k == "PointB" or k == "PointC" or k == "Filled" or k == "Thickness" or k == "Color" or k == "Transparency" then
 				updateTriangle()
 			end
 		end
 
 	elseif drawingType == "Quad" then
-		drawingObj:Destroy()
-
-		drawingObj = Instance.new("Frame")
-		drawingObj.BackgroundTransparency = 1
-		drawingObj.BorderSizePixel = 0
-		drawingObj.Size = UDim2.fromOffset(100, 100)
-		drawingObj.Visible = false
-		drawingObj.Parent = ui
-
-		local line1 = Instance.new("Frame")
+		local line1 = newinstance("Frame")
 		line1.AnchorPoint = Vector2.new(0.5, 0.5)
 		line1.BackgroundColor3 = Color3.new(1, 1, 1)
 		line1.BorderSizePixel = 0
 		line1.Parent = drawingObj
 
-		local line2 = Instance.new("Frame")
+		local line2 = newinstance("Frame")
 		line2.AnchorPoint = Vector2.new(0.5, 0.5)
 		line2.BackgroundColor3 = Color3.new(1, 1, 1)
 		line2.BorderSizePixel = 0
 		line2.Parent = drawingObj
 
-		local line3 = Instance.new("Frame")
+		local line3 = newinstance("Frame")
 		line3.AnchorPoint = Vector2.new(0.5, 0.5)
 		line3.BackgroundColor3 = Color3.new(1, 1, 1)
 		line3.BorderSizePixel = 0
 		line3.Parent = drawingObj
 
-		local line4 = Instance.new("Frame")
+		local line4 = newinstance("Frame")
 		line4.AnchorPoint = Vector2.new(0.5, 0.5)
 		line4.BackgroundColor3 = Color3.new(1, 1, 1)
 		line4.BorderSizePixel = 0
@@ -531,26 +539,14 @@ drawing.new = function(drawingType)
 			local pC = properties.PointC
 			local pD = properties.PointD
 
-			local minX = math.min(pA.X, pB.X, pC.X, pD.X)
-			local minY = math.min(pA.Y, pB.Y, pC.Y, pD.Y)
-			local maxX = math.max(pA.X, pB.X, pC.X, pD.X)
-			local maxY = math.max(pA.Y, pB.Y, pC.Y, pD.Y)
+			local minX = mathmin(pA.X, pB.X, pC.X, pD.X)
+			local minY = mathmin(pA.Y, pB.Y, pC.Y, pD.Y)
+			local maxX = mathmax(pA.X, pB.X, pC.X, pD.X)
+			local maxY = mathmax(pA.Y, pB.Y, pC.Y, pD.Y)
 
 			drawingObj.Position = UDim2.fromOffset(minX, minY)
 			drawingObj.Size = UDim2.fromOffset(maxX - minX, maxY - minY)
 			drawingObj.BackgroundTransparency = 1
-
-			local function drawLine(frame, p1, p2)
-				local dx = p2.X - p1.X
-				local dy = p2.Y - p1.Y
-				local length = math.sqrt(dx * dx + dy * dy)
-
-				frame.Size = UDim2.fromOffset(length, properties.Thickness)
-				frame.Position = UDim2.fromOffset((p1.X + p2.X) / 2 - minX, (p1.Y + p2.Y) / 2 - minY)
-				frame.Rotation = math.deg(math.atan2(dy, dx))
-				frame.BackgroundColor3 = properties.Color
-				frame.BackgroundTransparency = 1 - properties.Transparency
-			end
 
 			if properties.Filled then
 				line1.Visible = false
@@ -568,34 +564,29 @@ drawing.new = function(drawingType)
 				line3.Visible = true
 				line4.Visible = true
 
-				drawLine(line1, pA, pB)
-				drawLine(line2, pB, pC)
-				drawLine(line3, pC, pD)
-				drawLine(line4, pD, pA)
+				local thickness = properties.Thickness
+				local color = properties.Color
+				local transparency = 1 - properties.Transparency
+				drawSegment(line1, pA, pB, minX, minY, thickness, color, transparency)
+				drawSegment(line2, pB, pC, minX, minY, thickness, color, transparency)
+				drawSegment(line3, pC, pD, minX, minY, thickness, color, transparency)
+				drawSegment(line4, pD, pA, minX, minY, thickness, color, transparency)
 			end
 		end
 
-		local oldNewindex = mt.__newindex
 		mt.__newindex = function(t, k, v)
-			oldNewindex(t, k, v)
+			baseNewindex(t, k, v)
 			if k == "PointA" or k == "PointB" or k == "PointC" or k == "PointD" or k == "Filled" or k == "Thickness" or k == "Color" or k == "Transparency" then
 				updateQuad()
 			end
 		end
 
 	elseif drawingType == "Text" then
-		drawingObj:Destroy()
-
-		drawingObj = Instance.new("TextLabel")
-		drawingObj.BackgroundTransparency = 1
-		drawingObj.BorderSizePixel = 0
 		drawingObj.TextColor3 = Color3.new(1, 1, 1)
 		drawingObj.TextSize = 13
 		drawingObj.Font = Enum.Font.Code
 		drawingObj.Text = ""
 		drawingObj.AutomaticSize = Enum.AutomaticSize.XY
-		drawingObj.Visible = false
-		drawingObj.Parent = ui
 
 		properties.Text = ""
 		properties.Size = 13
@@ -606,7 +597,6 @@ drawing.new = function(drawingType)
 		properties.Font = 2
 		properties.TextBounds = Vector2.zero
 
-		local TextService = bi.rawgame:GetService("TextService")
 
 		local updateText = function(needsBounds)
 			if removed then return end
@@ -641,7 +631,7 @@ drawing.new = function(drawingType)
 
 			if needsBounds then
 				local okBounds, bounds = pcall(function()
-					return TextService:GetTextSize(textStr, properties.Size, fontEnum, Vector2.new(100000, 100000))
+					return env.rs.TextService:GetTextSize(textStr, properties.Size, fontEnum, Vector2.new(100000, 100000))
 				end)
 				if okBounds and typeof(bounds) == "Vector2" then
 					properties.TextBounds = bounds
@@ -651,24 +641,15 @@ drawing.new = function(drawingType)
 			end
 		end
 
-		local oldNewindex = mt.__newindex
 		mt.__newindex = function(t, k, v)
-			oldNewindex(t, k, v)
+			baseNewindex(t, k, v)
 			if k ~= "TextBounds" then
 				updateText(k == "Text" or k == "Size" or k == "Font")
 			end
 		end
 
 	elseif drawingType == "Image" then
-		drawingObj:Destroy()
-
-		drawingObj = Instance.new("ImageLabel")
-		drawingObj.BackgroundTransparency = 1
-		drawingObj.BorderSizePixel = 0
-		drawingObj.Visible = false
-		drawingObj.Parent = ui
-
-		local imageCorner = Instance.new("UICorner")
+		local imageCorner = newinstance("UICorner")
 		imageCorner.CornerRadius = UDim.new(0, 0)
 		imageCorner.Parent = drawingObj
 
@@ -689,55 +670,64 @@ drawing.new = function(drawingType)
 			imageCorner.CornerRadius = UDim.new(0, tonumber(properties.Rounding) or 0)
 		end
 
-		local oldNewindex = mt.__newindex
 		mt.__newindex = function(t, k, v)
-			oldNewindex(t, k, v)
+			baseNewindex(t, k, v)
 			if k == "Data" or k == "Size" or k == "Position" or k == "Transparency" or k == "Color" or k == "Rounding" then
 				updateImage()
 			end
 		end
 	end
 
+	drawingObj.Parent = ui
+	drawingIndex[self] = #drawingCache + 1
+	drawingCache[#drawingCache + 1] = { proxy = self, instance = drawingObj }
+
 	return self
 end
 
-bi.addfunc("Drawing", drawing)
+env.register("Drawing", drawing)
 
-bi.addfunc("isrenderobj", function(obj)
+local function renderExists(obj)
+	return obj.__OBJECT_EXISTS
+end
+
+local function isrenderobj(obj)
 	if type(obj) ~= "userdata" then
 		return false
 	end
-
-	local success, exists = pcall(function()
-		return obj.__OBJECT_EXISTS
-	end)
-
+	local success, exists = pcall(renderExists, obj)
 	return success and exists == true
-end)
+end
 
-bi.addfunc("cleardrawcache", function()
-	for i = #drawingCache, 1, -1 do
-		local data = drawingCache[i]
+env.register("isrenderobj", isrenderobj)
+
+env.register("cleardrawcache", function()
+	while #drawingCache > 0 do
+		local data = drawingCache[#drawingCache]
 		if data and data.proxy then
 			pcall(function()
 				data.proxy:Remove()
 			end)
+		else
+			drawingCache[#drawingCache] = nil
 		end
 	end
 
 	drawingCache = {}
+	table.clear(drawingIndex)
 end)
 
-bi.addfunc("getrenderproperty", function(obj, prop)
-	if not bi.getfunc("isrenderobj")(obj) then
+env.register("getrenderproperty", function(obj, prop)
+	if not isrenderobj(obj) then
 		return nil
 	end
 	return obj[prop]
 end)
 
-bi.addfunc("setrenderproperty", function(obj, prop, value)
-	if not bi.getfunc("isrenderobj")(obj) then
+env.register("setrenderproperty", function(obj, prop, value)
+	if not isrenderobj(obj) then
 		return
 	end
 	obj[prop] = value
 end)
+end

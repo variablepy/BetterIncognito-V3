@@ -2,7 +2,6 @@ do
 local stringsub = string.sub
 local stringgsub = string.gsub
 local stringfind = string.find
-local stringformat = string.format
 local tostringfn = tostring
 local tonumberfn = tonumber
 local mathfloor = math.floor
@@ -19,37 +18,10 @@ local rawgetfn = rawget
 local rawsetfn = rawset
 local newproxyfn = newproxy
 local runningfn = coroutine.running
-local debugbase = rawgetfn(bi.realenv, "debug") or debug
-local nativeinfo = bi.nativeinfo
-local debugservice = bi.rawgame:GetService("HttpService")
+local debugbase = rawgetfn(env.realenv, "debug") or debug
+local nativeinfo = env.nativeinfo
 
-local function chunkid(source)
-	if typefn(source) ~= "string" then
-		return "?"
-	end
-	local first = stringsub(source, 1, 1)
-	local length = #source
-	if first == "=" then
-		if length <= 256 then
-			return stringsub(source, 2)
-		end
-		return stringsub(source, 2, 256)
-	elseif first == "@" then
-		if length <= 256 then
-			return stringsub(source, 2)
-		end
-		return "..." .. stringsub(source, length - 251)
-	end
-	local newline = stringfind(source, "[\r\n]")
-	local linelen = newline and (newline - 1) or length
-	if linelen > 241 then
-		linelen = 241
-	end
-	if linelen < length then
-		return stringformat("[string \"%s...\"]", stringsub(source, 1, linelen))
-	end
-	return stringformat("[string \"%s\"]", source)
-end
+local chunkid = env.chunkid
 
 local proto_data = setmetatablefn({}, { __mode = "k" })
 local meta_cache = setmetatablefn({}, { __mode = "k" })
@@ -109,7 +81,7 @@ local function meta_for(target)
 end
 
 local function debugtoken()
-	local token = debugservice:GenerateGUID(false)
+	local token = env.rs.HttpService:GenerateGUID(false)
 	local compact = stringgsub(token, "%-", "")
 	return token, compact
 end
@@ -122,7 +94,7 @@ local function debugchannel(compact, index, capacity)
 end
 
 local function debugfetch(operation, payload, timeout)
-	local body, problem = bi.bridge(operation, payload, timeout or 30)
+	local body, problem = env.bridgePost(operation, payload, timeout or 30, true)
 	if body == nil then
 		errorfn(problem, 0)
 	end
@@ -213,8 +185,8 @@ local function debug_nups(fn)
 	return count
 end
 
-local chunkresolve = bi.chunkresolve
-local chunkrecord = bi.chunkrecord
+local chunkresolve = env.chunkresolve
+local chunkrecord = env.chunkrecord
 
 local function record_for(fn)
 	if chunkrecord ~= nil and typefn(fn) == "function" then
@@ -763,7 +735,7 @@ local function debug_getproto(fn, index, activated)
 	end
 
 	local function shell_for(nups)
-		local loader = bi.getfunc and bi.getfunc("loadstring")
+		local loader = env.getfunc and env.getfunc("loadstring")
 		if typefn(loader) ~= "function" then
 			return nil
 		end
@@ -1137,7 +1109,7 @@ local function debug_patchchunk(chunk, chunkname)
 	end
 	return chunk
 end
-bi.patchchunk = debug_patchchunk
+env.patchchunk = debug_patchchunk
 
 local raw_getmetatable, raw_setmetatable = (function(selectfn)
 	local function raw_getmetatable(...)
@@ -1148,7 +1120,7 @@ local raw_getmetatable, raw_setmetatable = (function(selectfn)
 		local token, compact = debugtoken()
 		local first = debugchannel(compact, 1, 2)
 		local second = debugchannel(compact, 2, 2)
-		first[2] = bi.realvalue(value)
+		first[2] = env.realvalue(value)
 		local ok, body = pcallfn(debugfetch, "rawmt_get", {
 			token = token,
 			capacities = { 2, 2 },
@@ -1183,8 +1155,8 @@ local raw_getmetatable, raw_setmetatable = (function(selectfn)
 		if count < 2 or (metatable ~= nil and typefn(metatable) ~= "table") then
 			errorfn("table or nil expected", 2)
 		end
-		local realvalue = bi.realvalue(value)
-		local realmeta = bi.realvalue(metatable)
+		local realvalue = env.realvalue(value)
+		local realmeta = env.realvalue(metatable)
 		local token, compact = debugtoken()
 		local first = debugchannel(compact, 1, 2)
 		local second = debugchannel(compact, 2, 2)
@@ -1225,18 +1197,18 @@ local debug_proxy = setmetatablefn({
 	getmetatable = raw_getmetatable,
 	setmetatable = raw_setmetatable,
 }, { __index = debugbase })
-rawsetfn(bi.realenv, "debug", debug_proxy)
-bi.addfunc("getconstant", debug_getconstant)
-bi.addfunc("getconstants", debug_getconstants)
-bi.addfunc("setconstant", debug_setconstant)
-bi.addfunc("getupvalue", debug_getupvalue)
-bi.addfunc("getupvalues", debug_getupvalues)
-bi.addfunc("setupvalue", debug_setupvalue)
-bi.addfunc("getstack", debug_getstack)
-bi.addfunc("setstack", debug_setstack)
-bi.addfunc("getproto", debug_getproto)
-bi.addfunc("getprotos", debug_getprotos)
-bi.addfunc("getinfo", debug_getinfo)
-bi.addfunc("getrawmetatable", raw_getmetatable)
-bi.addfunc("setrawmetatable", raw_setmetatable)
+rawsetfn(env.realenv, "debug", debug_proxy)
+env.register("getconstant", debug_getconstant)
+env.register("getconstants", debug_getconstants)
+env.register("setconstant", debug_setconstant)
+env.register("getupvalue", debug_getupvalue)
+env.register("getupvalues", debug_getupvalues)
+env.register("setupvalue", debug_setupvalue)
+env.register("getstack", debug_getstack)
+env.register("setstack", debug_setstack)
+env.register("getproto", debug_getproto)
+env.register("getprotos", debug_getprotos)
+env.register("getinfo", debug_getinfo)
+env.register("getrawmetatable", raw_getmetatable)
+env.register("setrawmetatable", raw_setmetatable)
 end

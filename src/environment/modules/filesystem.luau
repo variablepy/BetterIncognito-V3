@@ -1,6 +1,13 @@
-bi.addfunc("readfile", function(path)
-	return bi.base64decode(bi.bridgePost("readfile", { path = path }))
-end)
+do
+local typefn = type
+local errorfn = error
+local tostringfn = tostring
+local sfind = string.find
+local sgsub = string.gsub
+local smatch = string.match
+local sgmatch = string.gmatch
+local slower = string.lower
+local ssub = string.sub
 
 local blockedextensions = {
 	"exe", "bat", "cmd", "com", "scr", "ps1", "vbs", "lnk",
@@ -9,98 +16,110 @@ local blockedextensions = {
 	"vhdx", "diagcab", "mst", "website", "xbap", "appref-ms",
 	"settingcontent-ms", "library-ms", "searchconnector-ms",
 }
+local blockedlookup = {}
+for index = 1, #blockedextensions do
+	blockedlookup[blockedextensions[index]] = true
+end
+blockedextensions = nil
 
 local function dangerouspath(path)
-	if type(path) ~= "string" or path == "" then
+	if typefn(path) ~= "string" or path == "" then
 		return true
 	end
-	if string.find(path, "\0", 1, true) or string.find(path, "..", 1, true) or string.find(path, ":", 1, true) then
+	if sfind(path, "\0", 1, true) or sfind(path, "..", 1, true) or sfind(path, ":", 1, true) then
 		return true
 	end
-	local cleaned = string.gsub(path, "[%. ]+$", "")
-	local ext = string.match(cleaned, "%.([^./\\]+)$")
-	if ext and table.find(blockedextensions, string.lower(ext)) then
-		return true
-	end
-	return false
+	local last = ssub(path, -1)
+	local cleaned = (last == "." or last == " ") and sgsub(path, "[%. ]+$", "") or path
+	local ext = smatch(cleaned, "%.([^./\\]+)$")
+	return ext ~= nil and blockedlookup[slower(ext)] == true
 end
 
-bi.addfunc("writefile", function(path, data)
+env.register("readfile", function(path)
+	return env.base64decode(env.bridgePost("readfile", { path = path }))
+end)
+
+env.register("writefile", function(path, data)
 	if dangerouspath(path) then
-		error("writefile blocked: unsafe path or file type", 2)
+		errorfn("writefile blocked: unsafe path or file type", 2)
 	end
-	bi.bridgePost("writefile?path=" .. bi.urlEncode(path), tostring(data or ""))
+	env.bridgePost("writefile?path=" .. env.urlEncode(path), tostringfn(data or ""))
 end)
 
-bi.addfunc("appendfile", function(path, data)
+env.register("appendfile", function(path, data)
 	if dangerouspath(path) then
-		error("appendfile blocked: unsafe path or file type", 2)
+		errorfn("appendfile blocked: unsafe path or file type", 2)
 	end
-	bi.bridgePost("appendfile?path=" .. bi.urlEncode(path), tostring(data or ""))
+	env.bridgePost("appendfile?path=" .. env.urlEncode(path), tostringfn(data or ""))
 end)
 
-bi.addfunc("isfile", function(path)
-	return bi.bridge("isfile", { path = path }) == "true"
+env.register("isfile", function(path)
+	return env.bridgePost("isfile", { path = path }, nil, true) == "true"
 end)
 
-bi.addfunc("isfolder", function(path)
-	return bi.bridge("isfolder", { path = path }) == "true"
+env.register("isfolder", function(path)
+	return env.bridgePost("isfolder", { path = path }, nil, true) == "true"
 end)
 
-bi.addfunc("makefolder", function(path)
-	bi.bridgePost("makefolder", { path = path })
+env.register("makefolder", function(path)
+	env.bridgePost("makefolder", { path = path })
 end)
 
-bi.addfunc("delfile", function(path)
-	bi.bridgePost("delfile", { path = path })
+env.register("delfile", function(path)
+	env.bridgePost("delfile", { path = path })
 end)
 
-bi.addfunc("delfolder", function(path)
-	bi.bridgePost("delfolder", { path = path })
+env.register("delfolder", function(path)
+	env.bridgePost("delfolder", { path = path })
 end)
 
-bi.addfunc("listfiles", function(path, recursive)
-	local body = bi.bridge("listfiles", { path = path, recursive = recursive == true })
+env.register("listfiles", function(path, recursive)
+	local body = env.bridgePost("listfiles", { path = path, recursive = recursive == true }, nil, true)
 	if body == nil or body == "" then
 		return {}
 	end
-	return bi.split(body, "[^\n]+")
-end)
-
-bi.addfunc("getcustomasset", function(path)
-	return bi.bridgePost("getcustomasset", { path = path })
-end)
-
-bi.addfunc("loadfile", function(path)
-	local source = bi.getfunc("readfile")(path)
-	if type(source) ~= "string" then
-		return nil, "loadfile could not read " .. tostring(path)
+	local files = {}
+	for piece in sgmatch(body, "[^\n]+") do
+		files[#files + 1] = piece
 	end
-	local chunk, problem = bi.getfunc("loadstring")(source, "=" .. tostring(path))
-	if type(chunk) ~= "function" then
-		return nil, problem or ("loadfile could not compile " .. tostring(path))
+	return files
+end)
+
+env.register("getcustomasset", function(path)
+	return env.bridgePost("getcustomasset", { path = path })
+end)
+
+env.register("loadfile", function(path)
+	local source = env.getfunc("readfile")(path)
+	if typefn(source) ~= "string" then
+		return nil, "loadfile could not read " .. tostringfn(path)
+	end
+	local chunk, problem = env.getfunc("loadstring")(source, "=" .. tostringfn(path))
+	if typefn(chunk) ~= "function" then
+		return nil, problem or ("loadfile could not compile " .. tostringfn(path))
 	end
 	return chunk
 end)
 
-bi.addfunc("dofile", function(path)
-	local chunk, problem = bi.getfunc("loadfile")(path)
-	if type(chunk) ~= "function" then
-		error(problem or ("dofile could not load " .. tostring(path)), 2)
+env.register("dofile", function(path)
+	local chunk, problem = env.getfunc("loadfile")(path)
+	if typefn(chunk) ~= "function" then
+		errorfn(problem or ("dofile could not load " .. tostringfn(path)), 2)
 	end
 	return chunk()
 end)
 
-bi.addfunc("renamefile", function(oldpath, newpath)
+env.register("renamefile", function(oldpath, newpath)
 	if dangerouspath(newpath) then
-		error("renamefile blocked: unsafe path or file type", 2)
+		errorfn("renamefile blocked: unsafe path or file type", 2)
 	end
-	bi.bridgePost("renamefile", { old = oldpath, new = newpath })
+	env.bridgePost("renamefile", { old = oldpath, new = newpath })
 end)
 
-bi.addfunc("movefile", function(oldpath, newpath)
+env.register("movefile", function(oldpath, newpath)
 	if dangerouspath(newpath) then
-		error("movefile blocked: unsafe path or file type", 2)
+		errorfn("movefile blocked: unsafe path or file type", 2)
 	end
-	bi.bridgePost("movefile", { old = oldpath, new = newpath })
+	env.bridgePost("movefile", { old = oldpath, new = newpath })
 end)
+end

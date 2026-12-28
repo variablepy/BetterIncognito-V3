@@ -1271,7 +1271,9 @@ class BetterIncognitoInterfaceAPI:
             if self._closing:
                 raise RuntimeError("consoleinput: console is closing")
             if self._console_input is not None:
-                raise RuntimeError("consoleinput: another input request is pending")
+                if not self._console_input["ready"]:
+                    raise RuntimeError("consoleinput: another input request is pending")
+                self._console_input = None
             self._console_input_counter += 1
             request_id = str(self._console_input_counter)
             self._console_input = {"id": request_id, "ready": False}
@@ -1326,7 +1328,9 @@ class BetterIncognitoInterfaceAPI:
             if self._closing:
                 raise RuntimeError("rconsoleinput: RConsole is closing")
             if self._rconsole_input is not None:
-                raise RuntimeError("rconsoleinput: another input request is pending")
+                if not self._rconsole_input["ready"]:
+                    raise RuntimeError("rconsoleinput: another input request is pending")
+                self._rconsole_input = None
             self._rconsole_input_counter += 1
             request_id = str(self._rconsole_input_counter)
             self._rconsole_input = {"id": request_id, "ready": False}
@@ -1359,10 +1363,12 @@ class BetterIncognitoInterfaceAPI:
             request.update(ready=True, text=text)
         return True
 
-    def RConsoleInputCancel(self):
+    def RConsoleInputCancel(self, request_id=None):
         with self._rconsole_lock:
             request = self._rconsole_input
             if request is not None and not request["ready"]:
+                if request_id is not None and request["id"] != request_id:
+                    return
                 request.update(ready=True, error="RConsole closed")
 
     def RConsoleInputPoll(self, request_id):

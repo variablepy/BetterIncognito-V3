@@ -1,187 +1,324 @@
-local bi = {}
-bi.rawgame = game
-bi.rawrequire = require
+local env = {
+	name = "BetterIncognito V3",
+	version = "3.0",
+	store = {},
+	bridgeUrl = "http://127.0.0.1:BRIDGEPORT",
+	bridgeToken = "BRIDGETOKEN",
+	rawgame = game,
+	rawrequire = require,
+}
 
-bi.name = "BetterIncognito V3"
-bi.version = "3.0"
-bi.store = {}
-bi.bridgeurl = "http://127.0.0.1:BRIDGEPORT"
-bi.bridgetoken = "BRIDGETOKEN"
+do
+local typefn = type
+local rawgetfn = rawget
+local rawsetfn = rawset
+local setmetatablefn = setmetatable
+local pcallfn = pcall
+local selectfn = select
+local tostringfn = tostring
+local pairsfn = pairs
+local errorfn = error
+local getfenvfn = getfenv
+local taskfn = task
+local coroutinefn = coroutine
+local tonumberfn = tonumber
+local mathfn = math
+local rawgame = env.rawgame
+local newinstance = Instance.new
+env.rawnewinstance = newinstance
 
-local httpservice = bi.rawgame:GetService("HttpService")
+local servicecache = {}
 
-local realenv = getfenv(0)
-local gametable = rawget(realenv, "_G")
-local sharedtable = rawget(realenv, "shared")
-
-if type(gametable) ~= "table" then
-	gametable = {}
+local function findservice(name)
+	if typefn(name) ~= "string" or name == "" then
+		errorfn("invalid service name", 2)
+	end
+	local found = servicecache[name]
+	if found ~= nil then
+		return found
+	end
+	local ok, service = pcallfn(function()
+		return rawgame:FindService(name)
+	end)
+	if not ok or service == nil then
+		return nil
+	end
+	servicecache[name] = service
+	return service
 end
-if type(sharedtable) ~= "table" then
-	sharedtable = {}
-end
 
-bi.realenv = realenv
-bi.gametable = gametable
-bi.sharedtable = sharedtable
-
-local exported = setmetatable({}, {
-	__index = function(_, key)
-		if key == "_G" then
-			return gametable
-		end
-		if key == "shared" then
-			return sharedtable
-		end
-		local value = rawget(bi.store, key)
-		if value ~= nil then
-			return value
-		end
-		return rawget(realenv, key)
-	end,
-	__newindex = function(_, key, value)
-		rawset(bi.store, key, value)
-		rawset(realenv, key, value)
-	end,
-})
-
-bi.exported = exported
-
-function bi.addfunc(name, value, ...)
-	rawset(bi.store, name, value)
-	rawset(realenv, name, value)
-	for index = 1, select("#", ...) do
-		local alias = select(index, ...)
-		rawset(bi.store, alias, value)
-		rawset(realenv, alias, value)
+local function clearservices()
+	for key in pairsfn(servicecache) do
+		servicecache[key] = nil
 	end
 end
 
-function bi.getfunc(name)
-	return rawget(bi.store, name)
+env.rs = setmetatablefn({}, {
+	__index = function(_, name)
+		if name == "find" then
+			return findservice
+		end
+		if name == "clear" then
+			return clearservices
+		end
+		if typefn(name) ~= "string" or name == "" then
+			errorfn("invalid service name", 2)
+		end
+		local service = servicecache[name]
+		if service ~= nil then
+			return service
+		end
+		service = rawgame:GetService(name)
+		servicecache[name] = service
+		return service
+	end,
+	__newindex = function()
+		errorfn("raw services are read-only", 2)
+	end,
+	__metatable = "RawServices",
+})
+
+env.clearServices = clearservices
+local httpservice = env.rs.HttpService
+local hostcache = nil
+
+function env.hostfolder()
+	if hostcache ~= nil and hostcache.Parent ~= nil then
+		return hostcache
+	end
+	local ok, service = pcallfn(function()
+		return env.rs.CoreGui
+	end)
+	if not ok or service == nil then
+		return nil
+	end
+	local okfind, found = pcallfn(function()
+		return service:FindFirstChild("bihost")
+	end)
+	if not okfind then
+		found = nil
+	end
+	if found == nil then
+		local okmake, made = pcallfn(function()
+			local folder = newinstance("Folder")
+			folder.Name = "bihost"
+			folder.Parent = service
+			return folder
+		end)
+		if not okmake or made == nil then
+			return nil
+		end
+		found = made
+	end
+	hostcache = found
+	return found
 end
 
-function bi.finish()
-	local gameg = setmetatable({}, {
+env.realenv = getfenvfn(0)
+env.gametable = rawgetfn(env.realenv, "_G") or {}
+env.sharedtable = rawgetfn(env.realenv, "shared") or {}
+
+env.exported = setmetatablefn({}, {
+	__index = function(_, key)
+		if key == "_G" then
+			return env.gametable
+		end
+		if key == "shared" then
+			return env.sharedtable
+		end
+		local value = rawgetfn(env.store, key)
+		if value ~= nil then
+			return value
+		end
+		return rawgetfn(env.realenv, key)
+	end,
+	__newindex = function(_, key, value)
+		if key == "_G" or key == "shared" then
+			if typefn(value) ~= "table" then
+				errorfn("invalid " .. key .. " value (table expected)", 2)
+			end
+			if key == "_G" then
+				env.gametable = value
+			else
+				env.sharedtable = value
+			end
+			rawsetfn(env.realenv, key, value)
+			return
+		end
+		rawsetfn(env.store, key, value)
+		rawsetfn(env.realenv, key, value)
+	end,
+})
+
+function env.register(name, value, ...)
+	if typefn(name) ~= "string" or name == "" then
+		errorfn("invalid function name", 2)
+	end
+	local count = selectfn("#", ...)
+	for index = 1, count do
+		local alias = selectfn(index, ...)
+		if typefn(alias) ~= "string" or alias == "" then
+			errorfn("invalid alias name", 2)
+		end
+	end
+	rawsetfn(env.store, name, value)
+	rawsetfn(env.realenv, name, value)
+	if count == 0 then
+		return
+	end
+	local seen = { [name] = true }
+	for index = 1, count do
+		local alias = selectfn(index, ...)
+		if not seen[alias] then
+			seen[alias] = true
+			rawsetfn(env.store, alias, value)
+			rawsetfn(env.realenv, alias, value)
+		end
+	end
+end
+
+function env.getfunc(name)
+	return rawgetfn(env.store, name)
+end
+
+function env.finish()
+	local gameg = setmetatablefn({}, {
 		__index = function(_, key)
-			return bi.reachable(key)
+			return env.reachable(key)
 		end,
 		__newindex = function(_, key, value)
-			rawset(realenv, key, value)
+			rawsetfn(env.realenv, key, value)
 		end,
 	})
 
 	local owng = {}
-	for key, value in pairs(gametable) do
-		rawset(owng, key, value)
+	for key, value in pairsfn(env.gametable) do
+		rawsetfn(owng, key, value)
 	end
 
-	rawset(bi.gameenv, "_G", gameg)
-	rawset(realenv, "_G", owng)
-	rawset(exported, "_G", owng)
+	env.gametable = owng
+	rawsetfn(env.gameenv, "_G", gameg)
+	rawsetfn(env.realenv, "_G", owng)
 
-	for name, value in pairs(bi.store) do
-		rawset(realenv, name, value)
+	for name, value in pairsfn(env.store) do
+		rawsetfn(env.realenv, name, value)
 	end
 end
 
-function bi.httpPost(path, payload, timeout)
-	local running = coroutine.running()
+function env.httpPost(path, payload, timeout)
+	local running = coroutinefn.running()
 	local done = false
 	local yielded = false
 	local status = 0
 	local body = ""
+	local failure = ""
 	local timedout = false
 	local timer = nil
 
 	local function wakeup()
 		if yielded then
-			task.spawn(running)
+			taskfn.spawn(running)
 		end
 	end
 
-	local dispatched, problem = pcall(function()
+	local dispatched, problem = pcallfn(function()
 		httpservice:RequestInternal({
-			Url = bi.bridgeurl .. path,
+			Url = env.bridgeUrl .. path,
 			Method = "POST",
 			Body = payload or "",
-			Headers = { ["Content-Type"] = "text/plain", ["X-BI-Session"] = bi.bridgetoken },
+			Headers = { ["Content-Type"] = "text/plain", ["X-BI-Session"] = env.bridgeToken },
 		}):Start(function(success, response)
+			if done then
+				return
+			end
 			if success and response ~= nil then
 				status = response.StatusCode
-				body = response.Body
+				body = response.Body or ""
+			elseif not success then
+				failure = tostringfn(response or "the bridge request failed")
+			else
+				failure = "the bridge returned no response"
 			end
-			if not done then
-				done = true
-				if timer ~= nil then
-					pcall(task.cancel, timer)
-				end
-				wakeup()
+			done = true
+			if timer ~= nil then
+				pcallfn(taskfn.cancel, timer)
+				timer = nil
 			end
+			wakeup()
 		end)
 	end)
 	if not dispatched then
-		return nil, tostring(problem)
+		return nil, tostringfn(problem)
 	end
 	if not done then
-		local waitfor = timeout or 8
-		timer = task.delay(waitfor, function()
+		local waitfor = tonumberfn(timeout) or 8
+		if waitfor ~= waitfor or waitfor < 0 or waitfor == mathfn.huge then
+			waitfor = 8
+		end
+		timer = taskfn.delay(waitfor, function()
 			if not done then
 				done = true
 				timedout = true
+				timer = nil
 				wakeup()
 			end
 		end)
 		yielded = true
 		while not done do
-			coroutine.yield()
+			coroutinefn.yield()
 		end
 	end
 	if timedout then
 		return nil, "the bridge did not answer in time"
 	end
 	if status == 0 then
-		return nil, "the bridge is unreachable"
+		return nil, failure ~= "" and failure or "the bridge is unreachable"
 	end
 	return body, status
 end
 
-function bi.bridge(operation, data, timeout)
-	local payload = "{}"
-	if type(data) == "table" then
-		payload = httpservice:JSONEncode(data)
-	elseif data ~= nil then
-		payload = tostring(data)
+function env.bridgePost(operation, data, timeout, mode)
+	local ok, payload = pcallfn(function()
+		if typefn(data) == "table" then
+			return httpservice:JSONEncode(data)
+		elseif data ~= nil then
+			return tostringfn(data)
+		end
+		return "{}"
+	end)
+	if not ok then
+		local problem = "the bridge could not encode the request: " .. tostringfn(payload)
+		if mode == "soft" or mode == true then
+			return nil, problem
+		end
+		errorfn(problem, 2)
 	end
-	local body, code = bi.httpPost("/fs/" .. operation, payload, timeout)
+	local body, code = env.httpPost("/fs/" .. tostringfn(operation), payload, timeout)
+	local problem = nil
 	if body == nil then
-		return nil, code or "the bridge did not answer in time"
+		problem = code or "the bridge did not answer in time"
+	elseif code == 403 then
+		problem = body ~= "" and body or "the operation was denied"
+	elseif code ~= 200 then
+		problem = body ~= "" and body or ("the bridge returned " .. tostringfn(code))
+	else
+		return body
 	end
-	if code == 403 then
-		return nil, body ~= "" and body or "the operation was denied"
+	if mode == "soft" or mode == true then
+		return nil, problem
 	end
-	if code ~= 200 then
-		return nil, body ~= "" and body or ("the bridge returned " .. tostring(code))
-	end
-	return body
+	errorfn(problem, 2)
 end
 
-function bi.bridgePost(operation, data, timeout)
-	local body, problem = bi.bridge(operation, data, timeout)
-	if body == nil then
-		error(problem, 3)
-	end
-	return body
+function env.urlEncode(value)
+	return httpservice:UrlEncode(tostringfn(value))
 end
 
-function bi.urlEncode(value)
-	return httpservice:UrlEncode(tostring(value))
-end
-
-function bi.jsonDecode(text)
+function env.jsonDecode(text)
 	return httpservice:JSONDecode(text)
 end
 
-function bi.jsonEncode(value)
+function env.jsonEncode(value)
 	return httpservice:JSONEncode(value)
+end
 end

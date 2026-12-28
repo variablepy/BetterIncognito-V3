@@ -1,34 +1,46 @@
+do
 local miscType = type
 local miscError = error
 local miscTostring = tostring
 local miscPcall = pcall
 local miscRawget = rawget
+local miscRawset = rawset
 local miscStringFind = string.find
 local miscAssert = assert
 local miscTonumber = tonumber
 local miscMathFloor = math.floor
+local miscStringSub = string.sub
+local miscStringGsub = string.gsub
+local miscTableCreate = table.create
+local miscTableMove = table.move
+local miscTableClear = table.clear
+local miscTaskSpawn = task.spawn
+local miscNewproxy = newproxy
+local miscGetmetatable = getmetatable
+local miscOSClock = os.clock
+local miscNewInstance = env.rawnewinstance or Instance.new
 
-bi.addfunc("identifyexecutor", function()
-	return bi.name, bi.version
+env.register("identifyexecutor", function()
+	return env.name, env.version
 end)
 
-bi.addfunc("getexecutorname", function()
-	return bi.name
+env.register("getexecutorname", function()
+	return env.name
 end)
 
-bi.addfunc("getexecutorversion", function()
-	return bi.version
+env.register("getexecutorversion", function()
+	return env.version
 end)
 
-bi.addfunc("getgenv", function()
-	return bi.exported
+env.register("getgenv", function()
+	return env.exported
 end)
 
-bi.addfunc("getrenv", function()
-	return bi.gameenv
+env.register("getrenv", function()
+	return env.gameenv
 end)
 
-bi.addfunc("request", function(options)
+env.register("request", function(options)
 	if miscType(options) ~= "table" then
 		miscError("invalid argument #1 to 'request' (table expected)", 2)
 	end
@@ -36,7 +48,7 @@ bi.addfunc("request", function(options)
 	if miscType(url) ~= "string" or url == "" then
 		miscError("request needs a Url", 2)
 	end
-	if bi.blockedurl(url) then
+	if env.blockedurl(url) then
 		miscError("request blocked: vulnerable Roblox API endpoint", 2)
 	end
 	local payload = {
@@ -62,9 +74,9 @@ bi.addfunc("request", function(options)
 		payload.headers = {}
 	end
 	if payload.headers["Fingerprint"] == nil and payload.headers["fingerprint"] == nil then
-		payload.headers["Fingerprint"] = bi.getfunc("gethwid")()
+		payload.headers["Fingerprint"] = env.getfunc("gethwid")()
 	end
-	local body, problem = bi.bridge("request", payload)
+	local body, problem = env.bridgePost("request", payload, nil, true)
 	if body == nil then
 		return {
 			Success = false,
@@ -75,7 +87,7 @@ bi.addfunc("request", function(options)
 		}
 	end
 
-	local okdecode, decoded = miscPcall(bi.jsonDecode, body)
+	local okdecode, decoded = miscPcall(env.jsonDecode, body)
 	if not okdecode or miscType(decoded) ~= "table" then
 		return {
 			Success = false,
@@ -86,7 +98,7 @@ bi.addfunc("request", function(options)
 		}
 	end
 	if miscType(decoded.Body) == "string" then
-		local decodedok, plain = miscPcall(bi.base64decode, decoded.Body)
+		local decodedok, plain = miscPcall(env.base64decode, decoded.Body)
 		if decodedok then
 			decoded.Body = plain
 		end
@@ -94,40 +106,39 @@ bi.addfunc("request", function(options)
 	return decoded
 end, "httprequest", "http_request")
 
-local UserInputService = bi.rawgame:GetService("UserInputService")
 local rbxactive = true
 
-UserInputService.WindowFocused:Connect(function()
+env.rs.UserInputService.WindowFocused:Connect(function()
 	rbxactive = true
 end)
 
-UserInputService.WindowFocusReleased:Connect(function()
+env.rs.UserInputService.WindowFocusReleased:Connect(function()
 	rbxactive = false
 end)
 
-bi.addfunc("isrbxactive", function()
+env.register("isrbxactive", function()
 	return rbxactive
 end, "isgameactive", "iswindowactive")
 
 local cachedhwid = nil
 
-bi.addfunc("gethwid", function()
+env.register("gethwid", function()
 	if cachedhwid ~= nil then
 		return cachedhwid
 	end
-	local body = bi.bridgePost("gethwid")
+	local body = env.bridgePost("gethwid")
 	cachedhwid = body
 	return body
 end)
 
-local http = bi.realenv.http
+local http = env.realenv.http
 if miscType(http) ~= "table" then
 	http = {}
 end
 http.request = function(options)
-	return bi.getfunc("request")(options)
+	return env.getfunc("request")(options)
 end
-bi.addfunc("http", http)
+env.register("http", http)
 
 local httpcache = {}
 local httpcachecount = 0
@@ -136,7 +147,7 @@ local function httpfetch(url, nocache)
 	if miscType(url) ~= "string" or url == "" then
 		miscError("invalid argument #1 to 'httpget' (string expected, got " .. miscType(url) .. ")", 3)
 	end
-	if bi.blockedurl(url) then
+	if env.blockedurl(url) then
 		miscError("httpget blocked: vulnerable Roblox API endpoint", 3)
 	end
 	if nocache ~= true then
@@ -149,11 +160,11 @@ local function httpfetch(url, nocache)
 	if nocache == true then
 		payload.nocache = true
 	end
-	local body, problem = bi.bridge("request", payload)
+	local body, problem = env.bridgePost("request", payload, nil, true)
 	if body == nil then
 		miscError("httpget failed: " .. miscTostring(problem), 2)
 	end
-	local okdecode, decoded = miscPcall(bi.jsonDecode, body)
+	local okdecode, decoded = miscPcall(env.jsonDecode, body)
 	if not okdecode or miscType(decoded) ~= "table" then
 		miscError("httpget failed: the bridge returned unreadable data", 2)
 	end
@@ -162,14 +173,14 @@ local function httpfetch(url, nocache)
 	end
 	local text = decoded.Body
 	if miscType(text) == "string" then
-		text = bi.base64decode(text)
+		text = env.base64decode(text)
 	end
 	if miscType(text) ~= "string" then
 		text = ""
 	end
 	if nocache ~= true then
 		if httpcachecount >= 128 then
-			table.clear(httpcache)
+			miscTableClear(httpcache)
 			httpcachecount = 0
 		end
 		if httpcache[url] == nil then
@@ -181,47 +192,47 @@ local function httpfetch(url, nocache)
 end
 
 local httpgetaliases = { "HttpGet", "HttpGetAsync", "httpget", "http_get" }
-bi.addfunc("httpget", httpfetch, "http_get", "HttpGet", "HttpGetAsync")
+env.register("httpget", httpfetch, "http_get", "HttpGet", "HttpGetAsync")
 
-bi.addfunc("setclipboard", function(text)
+env.register("setclipboard", function(text)
 	miscAssert(miscType(text) == "string", "setclipboard: expected string")
-	bi.bridgePost("setclipboard", { text = text })
+	env.bridgePost("setclipboard", { text = text })
 end, "toclipboard", "setrbxclipboard")
 
-bi.addfunc("setfpscap", function(fps)
+env.register("setfpscap", function(fps)
 	if miscType(fps) ~= "number" or fps ~= fps or fps < 0 or fps >= math.huge then
 		miscError("invalid argument #1 to 'setfpscap' (non-negative number expected)", 2)
 	end
-	bi.bridgePost("setfpscap", { fps = fps })
+	env.bridgePost("setfpscap", { fps = fps })
 end)
 
-bi.addfunc("getfpscap", function()
-	return miscTonumber(bi.bridgePost("getfpscap")) or 0
+env.register("getfpscap", function()
+	return miscTonumber(env.bridgePost("getfpscap")) or 0
 end)
 
 local gameproxy = nil
 
 local function capturegame()
-	local held = miscRawget(bi.gameenv, "game")
+	local held = miscRawget(env.gameenv, "game")
 	if held ~= nil then
 		return held
 	end
-	return bi.rawgame or bi.reachable("game")
+	return env.rawgame or env.reachable("game")
 end
 
 local function installgameproxy()
 	if gameproxy ~= nil then
 		return gameproxy
 	end
-	local realgame = bi.rawgame or capturegame()
+	local realgame = env.rawgame or capturegame()
 	if realgame == nil then
 		return nil
 	end
 
-	local proxy, meta = bi.objectproxy(realgame)
+	local proxy, meta = env.objectproxy(realgame)
 
 	meta.__index = function(_, key)
-		if bi.datamodelblocked(key) then
+		if env.datamodelblocked(key) then
 			miscError("This method is disabled for security reasons", 2)
 		end
 		if key == "GetService" or key == "FindService" or key == "Service" then
@@ -235,10 +246,10 @@ local function installgameproxy()
 					if service == nil then
 						return nil
 					end
-					return bi.serviceproxy(name, service, proxy)
+					return env.serviceproxy(name, service, proxy)
 				end
 				local service = realgame:GetService(name)
-				return bi.serviceproxy(name, service, proxy)
+				return env.serviceproxy(name, service, proxy)
 			end
 		end
 		if key == "HttpGet" or key == "HttpGetAsync" or key == "httpget" or key == "http_get" then
@@ -256,7 +267,7 @@ local function installgameproxy()
 				if miscType(contenttype) == "string" then
 					options.Headers = { ["Content-Type"] = contenttype }
 				end
-				local response = bi.getfunc("request")(options)
+				local response = env.getfunc("request")(options)
 				if miscType(response) == "table" and miscType(response.Body) == "string" then
 					return response.Body
 				end
@@ -266,17 +277,17 @@ local function installgameproxy()
 		local value = realgame[key]
 		if miscType(value) == "function" then
 			return function(_, ...)
-				return bi.callprotected(value, realgame, ...)
+				return env.callprotected(value, realgame, ...)
 			end
 		end
-		return bi.protect(value)
+		return env.protect(value)
 	end
 
 	meta.__newindex = function(_, key, value)
-		if bi.datamodelblocked(key) then
+		if env.datamodelblocked(key) then
 			miscError("This method is disabled for security reasons", 2)
 		end
-		realgame[key] = bi.unwrap(value)
+		realgame[key] = env.unwrap(value)
 	end
 
 	meta.__tostring = function()
@@ -284,21 +295,19 @@ local function installgameproxy()
 	end
 	meta.__metatable = "Protected DataModel"
 
-	rawset(bi.realenv, "game", proxy)
-	rawset(bi.exported, "game", proxy)
-	rawset(bi.store, "game", proxy)
-	rawset(bi.gameenv, "game", proxy)
-	for _, environment in ipairs({ bi.realenv, bi.exported, bi.store, bi.gameenv }) do
-		for _, name in ipairs(httpgetaliases) do
-			rawset(environment, name, httpfetch)
-		end
+	local function setglobal(name, value)
+		miscRawset(env.realenv, name, value)
+		miscRawset(env.exported, name, value)
+		miscRawset(env.store, name, value)
+		miscRawset(env.gameenv, name, value)
+	end
+
+	setglobal("game", proxy)
+	for _, name in ipairs(httpgetaliases) do
+		setglobal(name, httpfetch)
 	end
 	gameproxy = proxy
-	local protectedworkspace = bi.protect(bi.rawgame:GetService("Workspace"))
-	rawset(bi.realenv, "workspace", protectedworkspace)
-	rawset(bi.exported, "workspace", protectedworkspace)
-	rawset(bi.store, "workspace", protectedworkspace)
-	rawset(bi.gameenv, "workspace", protectedworkspace)
+	setglobal("workspace", env.protect(env.rs.Workspace))
 
 	local function proxyservice(name)
 		local real = nil
@@ -308,7 +317,7 @@ local function installgameproxy()
 		if real == nil then
 			return nil
 		end
-		return bi.serviceproxy(name, real, proxy)
+		return env.serviceproxy(name, real, proxy)
 	end
 
 	local statsproxy = proxyservice("Stats")
@@ -317,10 +326,7 @@ local function installgameproxy()
 			return statsproxy
 		end
 		for _, name in ipairs({ "stats", "Stats" }) do
-			rawset(bi.realenv, name, fn)
-			rawset(bi.exported, name, fn)
-			rawset(bi.store, name, fn)
-			rawset(bi.gameenv, name, fn)
+			setglobal(name, fn)
 		end
 	end
 
@@ -329,21 +335,15 @@ local function installgameproxy()
 		local fn = function()
 			return usersettingsproxy
 		end
-		rawset(bi.realenv, "settings", fn)
-		rawset(bi.exported, "settings", fn)
-		rawset(bi.store, "settings", fn)
-		rawset(bi.gameenv, "settings", fn)
-		rawset(bi.realenv, "UserSettings", fn)
-		rawset(bi.exported, "UserSettings", fn)
-		rawset(bi.store, "UserSettings", fn)
-		rawset(bi.gameenv, "UserSettings", fn)
+		setglobal("settings", fn)
+		setglobal("UserSettings", fn)
 	end
 	return proxy
 end
 
-bi.installgameproxy = installgameproxy
+env.installgameproxy = installgameproxy
 
-bi.addfunc("getscriptbytecode", function(target)
+env.register("getscriptbytecode", function(target)
 	if target == nil then
 		return nil
 	end
@@ -361,65 +361,49 @@ bi.addfunc("getscriptbytecode", function(target)
 	end)
 	local body = nil
 	if okname and miscType(full) == "string" and full ~= "" then
-		body = bi.bridge("getscriptbytecode", { path = full })
+		body = env.bridgePost("getscriptbytecode", { path = full }, nil, true)
 	end
 	if body == nil or body == "" then
-		local okhost, service = miscPcall(function()
-			return bi.rawgame:GetService("CoreGui")
-		end)
-		if okhost and service ~= nil then
-			local host = service:FindFirstChild("bihost")
-			if host == nil then
-				local okmade, made = miscPcall(function()
-					local folder = Instance.new("Folder")
-					folder.Name = "bihost"
-					folder.Parent = service
-					return folder
+		local host = env.hostfolder()
+		if host ~= nil then
+			env.scriptrefcounter = (env.scriptrefcounter or 0) + 1
+			local token = "bi_script_" .. miscTostring(env.scriptrefcounter)
+			local okholder, holder = miscPcall(function()
+				local value = miscNewInstance("ObjectValue")
+				value.Name = token
+				value.Value = env.unwrap(target)
+				value.Parent = host
+				return value
+			end)
+			if okholder and holder ~= nil then
+				body = env.bridgePost("getscriptbytecode", { token = token }, nil, true)
+				miscPcall(function()
+					holder.Value = nil
+					holder:Destroy()
 				end)
-				if okmade then
-					host = made
-				end
-			end
-			if host ~= nil then
-				bi.scriptrefcounter = (bi.scriptrefcounter or 0) + 1
-				local token = "bi_script_" .. miscTostring(bi.scriptrefcounter)
-				local okholder, holder = miscPcall(function()
-					local value = Instance.new("ObjectValue")
-					value.Name = token
-					value.Value = target
-					value.Parent = host
-					return value
-				end)
-				if okholder and holder ~= nil then
-					body = bi.bridge("getscriptbytecode", { token = token })
-					miscPcall(function()
-						holder.Value = nil
-						holder:Destroy()
-					end)
-				end
 			end
 		end
 	end
 	if body == nil or body == "" then
 		return nil
 	end
-	local okdec, decoded = miscPcall(bi.base64decode, body)
+	local okdec, decoded = miscPcall(env.base64decode, body)
 	if not okdec or decoded == "" then
 		return nil
 	end
 	return decoded
 end)
 
-bi.addfunc("dumpstring", function(target)
-	return bi.getfunc("getscriptbytecode")(target)
+env.register("dumpstring", function(target)
+	return env.getfunc("getscriptbytecode")(target)
 end)
 
-bi.addfunc("getscripthash", function(target)
-	local bytecode = bi.getfunc("getscriptbytecode")(target)
+env.register("getscripthash", function(target)
+	local bytecode = env.getfunc("getscriptbytecode")(target)
 	if miscType(bytecode) ~= "string" or bytecode == "" then
 		return nil
 	end
-	local cryptlib = bi.getfunc("crypt")
+	local cryptlib = env.getfunc("crypt")
 	if miscType(cryptlib) ~= "table" or miscType(cryptlib.hash) ~= "function" then
 		return nil
 	end
@@ -427,15 +411,15 @@ bi.addfunc("getscripthash", function(target)
 end)
 
 
-bi.addfunc("decompile", function(script)
-	local bytecode = bi.getfunc("getscriptbytecode")(script)
+env.register("decompile", function(script)
+	local bytecode = env.getfunc("getscriptbytecode")(script)
 	if miscType(bytecode) ~= "string" or bytecode == "" then
 		return nil
 	end
-	local encoded = bi.base64encode(bytecode)
-	local body = bi.jsonEncode({ script = encoded })
+	local encoded = env.base64encode(bytecode)
+	local body = env.jsonEncode({ script = encoded })
 	local ok, response = miscPcall(function()
-		return bi.getfunc("request")({
+		return env.getfunc("request")({
 			Url = "https://api.lua.expert/v1/decompile",
 			Method = "POST",
 			Headers = {
@@ -452,8 +436,8 @@ end)
 
 
 
-bi.addfunc("messagebox", function(text, caption, kind)
-	local body = bi.bridgePost("messagebox", {
+env.register("messagebox", function(text, caption, kind)
+	local body = env.bridgePost("messagebox", {
 		text = miscTostring(text),
 		caption = miscTostring(caption or ""),
 		kind = miscTonumber(kind) or 0,
@@ -463,13 +447,6 @@ end)
 
 do
 	local msgboxCounter = 0
-	local iconPresets = {
-		Error = 1,
-		Question = 2,
-		Warning = 3,
-		Information = 4,
-	}
-
 	local MessageBox = {}
 	MessageBox.Icons = table.freeze({
 		Error = 1,
@@ -477,6 +454,7 @@ do
 		Warning = 3,
 		Information = 4,
 	})
+	local iconPresets = MessageBox.Icons
 
 	function MessageBox.new(options)
 		if miscType(options) ~= "table" then
@@ -543,29 +521,29 @@ do
 		end
 
 		msgboxCounter += 1
-		local boxId = miscTostring(msgboxCounter) .. "_" .. miscTostring(miscMathFloor(os.clock() * 1000))
+		local boxId = miscTostring(msgboxCounter) .. "_" .. miscTostring(miscMathFloor(miscOSClock() * 1000))
 		local started = false
 
-		local self = newproxy(true)
-		local mt = getmetatable(self)
+		local self = miscNewproxy(true)
+		local mt = miscGetmetatable(self)
 
 		local function deliver(choice)
 			local fn = callback
 			callback = nil
 			if fn ~= nil then
-				task.spawn(fn, choice)
+				miscTaskSpawn(fn, choice)
 			end
 		end
 
 		local function runBox()
-			local body = bi.bridge("messagebox_custom", {
+			local body = env.bridgePost("messagebox_custom", {
 				id = boxId,
 				title = title,
 				text = text,
 				buttons = buttons,
 				icon = icon,
 				duration_ms = durationMs,
-			}, 86400)
+			}, 86400, true)
 			deliver(miscType(body) == "string" and body ~= "" and body or "InternalError")
 		end
 
@@ -582,12 +560,12 @@ do
 			if shouldYield then
 				runBox()
 			else
-				task.spawn(runBox)
+				miscTaskSpawn(runBox)
 			end
 		end
 
 		function methods:Close()
-			bi.bridge("messagebox_close", { id = boxId }, 8)
+			env.bridgePost("messagebox_close", { id = boxId }, 8, true)
 		end
 
 		methods.Destroy = methods.Close
@@ -607,29 +585,28 @@ do
 		return self
 	end
 
-	bi.addfunc("MessageBox", table.freeze(MessageBox))
+	env.register("MessageBox", table.freeze(MessageBox))
 end
 
 
-bi.addfunc("getclipboard", function()
-	return bi.bridgePost("getclipboard")
+env.register("getclipboard", function()
+	return env.bridgePost("getclipboard")
 end)
 
 local getgccapacity = 16384
-local getgcservice = bi.rawgame:GetService("HttpService")
 local getgcresultmt = table.freeze({ __mode = "v" })
 
-bi.addfunc("getgc", function(includetables)
+env.register("getgc", function(includetables)
 	if includetables ~= nil and miscType(includetables) ~= "boolean" then
 		miscError("invalid argument #1 to 'getgc' (boolean expected)", 2)
 	end
 	local include = includetables == true
-	local token = getgcservice:GenerateGUID(false)
-	local compact = string.gsub(token, "%-", "")
-	local marker = miscTonumber(string.sub(compact, 1, 5), 16) * 1048576 + miscTonumber(string.sub(compact, 6, 10), 16)
-	local buffer = table.create(getgccapacity)
+	local token = env.rs.HttpService:GenerateGUID(false)
+	local compact = miscStringGsub(token, "%-", "")
+	local marker = miscTonumber(miscStringSub(compact, 1, 5), 16) * 1048576 + miscTonumber(miscStringSub(compact, 6, 10), 16)
+	local buffer = miscTableCreate(getgccapacity)
 	buffer[1] = marker
-	local body = bi.bridgePost("getgc", {
+	local body = env.bridgePost("getgc", {
 		capacity = getgccapacity,
 		include_tables = include,
 		token = token,
@@ -638,23 +615,21 @@ bi.addfunc("getgc", function(includetables)
 	if miscType(count) ~= "number" or count ~= count or count < 0 or count > getgccapacity or count ~= miscMathFloor(count) then
 		miscError("getgc: invalid bridge response", 2)
 	end
-	local result = table.create(count)
+	local result = miscTableCreate(count)
 	if count > 0 then
-		table.move(buffer, 1, count, 1, result)
+		miscTableMove(buffer, 1, count, 1, result)
 	end
 	return setmetatable(result, getgcresultmt)
 end)
 
-bi.addfunc("queue_on_teleport", function(source)
+env.register("queue_on_teleport", function(source)
 	if miscType(source) ~= "string" then
 		miscError("invalid argument #1 to 'queue_on_teleport' (string expected)", 2)
 	end
-	bi.bridgePost("queue_on_teleport", { script = source })
+	env.bridgePost("queue_on_teleport", { script = source })
 end, "queueonteleport")
 
-bi.addfunc("clear_queue_on_teleport", function()
-	bi.bridgePost("clear_teleport_queue", {})
+env.register("clear_queue_on_teleport", function()
+	env.bridgePost("clear_teleport_queue", {})
 end, "clearqueueonteleport", "clearteleportqueue", "clear_teleport_queue")
-
-
-
+end

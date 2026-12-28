@@ -6,16 +6,16 @@ from . import bytecode
 from ..update.offsets import getoffsets
 
 _offs = getoffsets()
-containeroffset = _offs.get("ModuleScript.ByteCode")
-containerbuffer = _offs.get("ByteCode.Buffer")
-containerlength = _offs.get("ByteCode.Length")
-containercapacity = _offs.get("ByteCode.Capacity")
-containerdigest = _offs.get("ByteCode.Digest")
+containeroffset = _offs.ModuleScript.ByteCode
+containerbuffer = _offs.ByteCode.Buffer
+containerlength = _offs.ByteCode.Length
+containercapacity = _offs.ByteCode.Capacity
+containerdigest = _offs.ByteCode.Digest
 digestsize = 16
-containersize = _offs.get("ByteCode.Size")
-modulecachefield = _offs.get("ModuleScript.State")
-moduleflagfield = _offs.get("ModuleScript.Flag")
-moduleotherfield = _offs.get("ModuleScript.Others")
+containersize = _offs.ByteCode.Size
+modulecachefield = _offs.ModuleScript.State
+moduleflagfield = _offs.ModuleScript.Flag
+moduleotherfield = _offs.ModuleScript.Others
 capacitymask = 0x0F
 padbytes = 16
 holderpath = ("CoreGui", "bihost")

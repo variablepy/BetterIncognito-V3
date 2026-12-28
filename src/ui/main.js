@@ -724,6 +724,8 @@ function loadAutocompleteData(apiData) {
     addDataModelServiceMembers();
     applyBuiltinGlobalDocs();
     seedExecutorCompletions();
+    invalidateLuauGlobals();
+    refreshLuauAnalysis();
 }
 
 function executorDoc(signature, summary, returns) {
@@ -1623,7 +1625,8 @@ const editorColors = {
     'editorHoverWidget.background':'popup', 'editorHoverWidget.foreground':'text',
     'menu.background':'popup', 'menu.foreground':'text', 'menu.selectionBackground':'hover',
     'menu.selectionForeground':'text', 'menu.separatorBackground':'line', 'menu.border':'line',
-    'input.background':'surface', 'input.foreground':'text', 'focusBorder':'muted'
+    'input.background':'surface', 'input.foreground':'text', 'focusBorder':'muted',
+    'editorError.foreground':'error', 'editorWarning.foreground':'warning'
 };
 const syntaxColors = {
     C586C0:'keyword', CE9178:'string', '608B4E':'comment', B5CEA8:'number', DCDCAA:'functionName',
@@ -2840,6 +2843,131 @@ function associatedTabIds(root, name) {
     });
 }
 
+const luauMarkerOwner = 'luau-lsp';
+const luauAnalysisStates = new Map();
+let luauGlobalsCache = null;
+let luauAnalysisWarningLogged = false;
+
+function invalidateLuauGlobals() {
+    luauGlobalsCache = null;
+}
+
+function luauGlobalDefinitions() {
+    if (luauGlobalsCache) return luauGlobalsCache;
+    const reserved = new Set([...luaKeywords, ...luaConstants]);
+    const globals = [];
+    for (const [name, info] of autocompleteGlobals) {
+        if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name) || reserved.has(name)) continue;
+        globals.push({ name: name, callable: info.kind === 'function' });
+    }
+    luauGlobalsCache = globals;
+    return globals;
+}
+
+function luauAnalysisState(model) {
+    let state = luauAnalysisStates.get(model);
+    if (!state) {
+        state = { timer: null, sequence: 0, disposed: false };
+        luauAnalysisStates.set(model, state);
+    }
+    return state;
+}
+
+function scheduleLuauAnalysis(model, delay = 350) {
+    if (!model) return;
+    const state = luauAnalysisState(model);
+    if (state.disposed) return;
+    if (state.timer !== null) clearTimeout(state.timer);
+    state.timer = setTimeout(() => {
+        state.timer = null;
+        runLuauAnalysis(model);
+    }, delay);
+}
+
+function refreshLuauAnalysis() {
+    if (typeof monaco === 'undefined' || !monaco.editor) return;
+    Object.keys(editors).forEach(id => scheduleLuauAnalysis(editors[id], 0));
+}
+
+function disposeLuauAnalysis(model) {
+    if (!model) return;
+    const state = luauAnalysisStates.get(model);
+    if (state) {
+        if (state.timer !== null) clearTimeout(state.timer);
+        state.timer = null;
+        state.sequence++;
+        state.disposed = true;
+        luauAnalysisStates.delete(model);
+    }
+    try {
+        monaco.editor.setModelMarkers(model, luauMarkerOwner, []);
+    } catch (error) {}
+}
+
+function runLuauAnalysis(model) {
+    if (!model || !window.pywebview || !window.pywebview.api || typeof window.pywebview.api.AnalyzeLuau !== 'function') return;
+    const state = luauAnalysisState(model);
+    if (state.disposed) return;
+    const source = model.getValue();
+    const sequence = ++state.sequence;
+    if (!source.trim()) {
+        monaco.editor.setModelMarkers(model, luauMarkerOwner, []);
+        return;
+    }
+    let request;
+    try {
+        request = window.pywebview.api.AnalyzeLuau(source, luauGlobalDefinitions());
+    } catch (error) {
+        request = Promise.reject(error);
+    }
+    Promise.resolve(request).then(raw => {
+        if (state.disposed || sequence !== state.sequence) return;
+        let result = raw;
+        if (typeof raw === 'string') {
+            try {
+                result = JSON.parse(raw);
+            } catch (error) {
+                return;
+            }
+        }
+        if (!result || !Array.isArray(result.diagnostics)) return;
+        const lineCount = model.getLineCount();
+        const markers = [];
+        for (const diagnostic of result.diagnostics) {
+            if (!diagnostic) continue;
+            const line = Math.max(1, Math.min(lineCount, Number(diagnostic.line) || 1));
+            const maxColumn = model.getLineMaxColumn(line);
+            const start = Math.max(1, Math.min(maxColumn, Number(diagnostic.column) || 1));
+            let end = Math.max(start, Number(diagnostic.endColumn) || (start + 1));
+            end = Math.min(maxColumn, end);
+            if (end === start && start < maxColumn) end = start + 1;
+            markers.push({
+                severity: diagnostic.severity === 'error' ? monaco.MarkerSeverity.Error : monaco.MarkerSeverity.Warning,
+                startLineNumber: line,
+                startColumn: start,
+                endLineNumber: line,
+                endColumn: end,
+                message: String(diagnostic.message || diagnostic.code || 'Luau diagnostic'),
+                code: diagnostic.code ? String(diagnostic.code) : undefined,
+                source: result.engine === 'luau-compile' ? 'luau' : 'luau-lsp'
+            });
+        }
+        monaco.editor.setModelMarkers(model, luauMarkerOwner, markers);
+        if (result.pending && !state.disposed && sequence === state.sequence && state.timer === null) {
+            state.timer = setTimeout(() => {
+                state.timer = null;
+                runLuauAnalysis(model);
+            }, 1500);
+        }
+    }).catch(error => {
+        if (state.disposed || sequence !== state.sequence) return;
+        if (!luauAnalysisWarningLogged) {
+            luauAnalysisWarningLogged = true;
+            console.warn('Luau analysis failed:', error);
+        }
+    });
+}
+
 function createTab(fileName, fileContent, source, saved = !!fileName, restoreDuplicate = false, untitledName = null) {
     if (typeof monaco === 'undefined') {
         return editorReady.then(() => createTab(fileName, fileContent, source, saved, restoreDuplicate, untitledName));
@@ -2916,6 +3044,7 @@ function createTab(fileName, fileContent, source, saved = !!fileName, restoreDup
     editorSubscriptions[editorId] = model.onDidChangeContent(() => {
         markTabsDirty();
         updateTabUnsaved(editorId);
+        scheduleLuauAnalysis(model);
     });
     updateTabUnsaved(editorId);
     markTabsDirty();
@@ -2927,6 +3056,7 @@ function createTab(fileName, fileContent, source, saved = !!fileName, restoreDup
     });
 
     switchTab(editorId);
+    scheduleLuauAnalysis(model, 50);
     return editorId;
 }
 
@@ -2980,6 +3110,7 @@ function deleteTab(editorId, tab) {
     const nextTab = tab.nextElementSibling || tab.previousElementSibling;
     if (wasActive) sharedEditor.setModel(null);
     if (editorSubscriptions[editorId]) editorSubscriptions[editorId].dispose();
+    disposeLuauAnalysis(editorInstance);
     editorInstance.dispose();
     delete editors[editorId];
     delete editorViews[editorId];

@@ -5,7 +5,7 @@ from . import syscall
 from ..update.offsets import getoffsets
 
 kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
-_STRING_LENGTH_OFFSET = getoffsets().get("Misc.StringLength")
+_STRING_LENGTH_OFFSET = getoffsets().Misc.StringLength
 
 th32csnapprocess = 0x00000002
 th32csnapmodule = 0x00000008

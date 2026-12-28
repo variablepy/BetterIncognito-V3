@@ -20,7 +20,7 @@ class attachment:
         return False
 
     def fake(self):
-        pointer = self.offs.get("FakeDataModel.Pointer")
+        pointer = self.offs.FakeDataModel.Pointer
         if not pointer:
             return 0
         return self.mem.readptr(self.mem.base + pointer)
@@ -29,13 +29,13 @@ class attachment:
         fakeaddress = self.fake()
         if not fakeaddress:
             return 0
-        realoffset = self.offs.get("FakeDataModel.RealDataModel")
+        realoffset = self.offs.FakeDataModel.RealDataModel
         if not realoffset:
             return 0
         return self.mem.readptr(fakeaddress + realoffset)
 
     def visualengine(self):
-        pointer = self.offs.get("VisualEngine.Pointer")
+        pointer = self.offs.VisualEngine.Pointer
         if not pointer:
             return 0
         return self.mem.readptr(self.mem.base + pointer)
@@ -44,13 +44,13 @@ class attachment:
         engine = self.visualengine()
         if not engine:
             return 0
-        fakerelative = self.offs.get("VisualEngine.FakeDataModel")
+        fakerelative = self.offs.VisualEngine.FakeDataModel
         if not fakerelative:
             return 0
         fakeaddress = self.mem.readptr(engine + fakerelative)
         if not fakeaddress:
             return 0
-        realoffset = self.offs.get("FakeDataModel.RealDataModel")
+        realoffset = self.offs.FakeDataModel.RealDataModel
         if not realoffset:
             return 0
         return self.mem.readptr(fakeaddress + realoffset)
@@ -75,7 +75,7 @@ class attachment:
         addr = dm_addr if dm_addr is not None else self.datamodel.addr
         if not addr:
             return 0
-        offset = self.offs.get("DataModel.PlaceId")
+        offset = self.offs.DataModel.PlaceId
         if not offset:
             return 0
         return self.mem.readptr(addr + offset)
@@ -84,7 +84,7 @@ class attachment:
         addr = dm_addr if dm_addr is not None else self.datamodel.addr
         if not addr:
             return False
-        offset = self.offs.get("DataModel.GameLoaded")
+        offset = self.offs.DataModel.GameLoaded
         if offset:
             flag = self.mem.readbytes(addr + offset, 1)
             return bool(flag and flag != b"\x00")
@@ -100,7 +100,7 @@ class attachment:
         candidate = instance(self.mem, self.offs, realaddress)
         pid = self.placeid(realaddress)
         title = candidate.name()
-        if self.offs.get("DataModel.PlaceId"):
+        if self.offs.DataModel.PlaceId:
             if pid == 0:
                 return self.fail("roblox is on the home screen; join a game")
         elif not title:
@@ -136,7 +136,7 @@ class attachment:
     def workspace(self):
         if not self.datamodel:
             return instance(self.mem, self.offs)
-        raw = self.mem.readptr(self.datamodel.addr + self.offs.get("DataModel.Workspace"))
+        raw = self.mem.readptr(self.datamodel.addr + self.offs.DataModel.Workspace)
         return instance(self.mem, self.offs, raw)
 
     def players(self):

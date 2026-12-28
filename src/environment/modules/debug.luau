@@ -162,6 +162,26 @@ local function debug_fetch_function_meta(target, context)
 	return meta
 end
 
+local rootproto = nil
+do
+	local rootchunk = env.rootchunk
+	if typefn(rootchunk) == "function" then
+		local okmeta, meta = pcallfn(debug_meta, rootchunk)
+		if okmeta and meta ~= nil and typefn(meta.addr) == "number" then
+			rootproto = meta.addr
+			env.debugroot = rootproto
+		end
+	end
+end
+
+local function guard_request(request)
+	if rootproto == nil then
+		errorfn("debug: internal reflection is unavailable", 0)
+	end
+	request.root = rootproto
+	return request
+end
+
 local nups_cache = setmetatablefn({}, { __mode = "k" })
 
 local function debug_nups(fn)
@@ -172,10 +192,10 @@ local function debug_nups(fn)
 	local token, compact = debugtoken()
 	local channel = debugchannel(compact, 1, 2)
 	channel[2] = fn
-	local ok, result = pcallfn(debugfetch, "debug_nups", {
+	local ok, result = pcallfn(debugfetch, "debug_nups", guard_request({
 		token = token,
 		capacities = { 2 },
-	}, 30)
+	}), 30)
 	channel[2] = nil
 	if not ok then
 		errorfn(result, 0)
@@ -576,12 +596,13 @@ local function debug_getupvalues(fn)
 		local second = debugchannel(compact, 2, 2)
 		first[2] = fn
 		second[2] = false
-		local ok, body = pcallfn(debugfetch, "debug_upvalue", {
+		local request = guard_request({
 			token = token,
 			capacities = { 2, 2 },
 			mode = "get",
 			index = index,
-		}, 30)
+		})
+		local ok, body = pcallfn(debugfetch, "debug_upvalue", request, 30)
 		first[2] = nil
 		local value = second[2]
 		second[2] = nil
@@ -608,10 +629,10 @@ local function debug_getconstants(fn)
 	local token, compact = debugtoken()
 	local first = debugchannel(compact, 1, 2)
 	local buffer = debugchannel(compact, 2, 257)
-	local request = {
+	local request = guard_request({
 		token = token,
 		capacities = { 2, 257 },
-	}
+	})
 	if meta ~= nil then
 		request.proto = meta.addr
 	else
@@ -643,11 +664,11 @@ local function proto_count(fn, context)
 	local meta = meta_for(fn)
 	local token, compact = debugtoken()
 	local channel = debugchannel(compact, 1, 2)
-	local request = {
+	local request = guard_request({
 		token = token,
 		capacities = { 2 },
 		mode = "proto_count",
-	}
+	})
 	if meta ~= nil then
 		request.proto = meta.addr
 	else
@@ -677,11 +698,11 @@ local function debug_getprotos(fn)
 	local token, compact = debugtoken()
 	local first = debugchannel(compact, 1, 2)
 	local buffer = debugchannel(compact, 2, capacity)
-	local request = {
+	local request = guard_request({
 		token = token,
 		capacities = { 2, capacity },
 		mode = "proto_list",
-	}
+	})
 	if meta ~= nil then
 		request.proto = meta.addr
 	else
@@ -709,12 +730,12 @@ local function debug_getproto(fn, index, activated)
 		local token, compact = debugtoken()
 		local first = debugchannel(compact, 1, 2)
 		local buffer = debugchannel(compact, 2, 10)
-		local request = {
+		local request = guard_request({
 			token = token,
 			capacities = { 2, 10 },
 			mode = "proto_inactive",
 			index = position,
-		}
+		})
 		if targetmeta ~= nil then
 			request.proto = targetmeta.addr
 		else
@@ -766,12 +787,12 @@ local function debug_getproto(fn, index, activated)
 		local token, compact = debugtoken()
 		local first = debugchannel(compact, 1, 2)
 		local second = debugchannel(compact, 2, 2)
-		local request = {
+		local request = guard_request({
 			token = token,
 			capacities = { 2, 2 },
 			mode = "proto_one",
 			index = position,
-		}
+		})
 		if targetmeta ~= nil then
 			request.proto = targetmeta.addr
 		else
@@ -802,12 +823,12 @@ local function debug_getproto(fn, index, activated)
 		local token, compact = debugtoken()
 		local first = debugchannel(compact, 1, 2)
 		local buffer = debugchannel(compact, 2, 257)
-		local request = {
+		local request = guard_request({
 			token = token,
 			capacities = { 2, 257 },
 			mode = "proto_active",
 			index = index,
-		}
+		})
 		if meta ~= nil then
 			request.proto = meta.addr
 		else
@@ -840,12 +861,12 @@ local function debug_getproto(fn, index, activated)
 	local token, compact = debugtoken()
 	local first = debugchannel(compact, 1, 2)
 	local buffer = debugchannel(compact, 2, 10)
-	local request = {
+	local request = guard_request({
 		token = token,
 		capacities = { 2, 10 },
 		mode = "proto_inactive",
 		index = index,
-	}
+	})
 	if meta ~= nil then
 		request.proto = meta.addr
 	else
@@ -872,12 +893,13 @@ local function debug_upvalue_request(mode, target, index, value)
 	local second = debugchannel(compact, 2, 2)
 	first[2] = target
 	second[2] = value
-	local ok, result = pcallfn(debugfetch, "debug_upvalue", {
+	local request = guard_request({
 		token = token,
 		capacities = { 2, 2 },
 		mode = mode,
 		index = index,
-	}, 30)
+	})
+	local ok, result = pcallfn(debugfetch, "debug_upvalue", request, 30)
 	first[2] = nil
 	local answer = second[2]
 	second[2] = nil
@@ -907,12 +929,12 @@ local function debug_stack_request(mode, thread, level, index, value, wrapper)
 	first[3] = wrapper
 	first[4] = runningfn()
 	second[2] = value
-	local request = {
+	local request = guard_request({
 		token = token,
 		capacities = { 4, second_capacity },
 		mode = mode,
 		level = level,
-	}
+	})
 	if index ~= nil then
 		request.index = index
 	end
@@ -980,12 +1002,12 @@ local function debug_constant_request(mode, target, index, value)
 	local token, compact = debugtoken()
 	local first = debugchannel(compact, 1, 2)
 	local second = debugchannel(compact, 2, 2)
-	local request = {
+	local request = guard_request({
 		token = token,
 		capacities = { 2, 2 },
 		mode = mode,
 		index = index,
-	}
+	})
 	if meta ~= nil then
 		request.proto = meta.addr
 	else
@@ -1095,10 +1117,11 @@ local function debug_patchchunk(chunk, chunkname)
 	local channel = debugchannel(compact, 1, 4)
 	channel[2] = chunk
 	channel[3] = chunkname
-	local ok, result = pcallfn(debugfetch, "debug_source", {
+	local request = guard_request({
 		token = token,
 		capacities = { 4 },
-	}, 30)
+	})
+	local ok, result = pcallfn(debugfetch, "debug_source", request, 30)
 	channel[2] = nil
 	channel[3] = nil
 	if not ok then
@@ -1121,10 +1144,11 @@ local raw_getmetatable, raw_setmetatable = (function(selectfn)
 		local first = debugchannel(compact, 1, 2)
 		local second = debugchannel(compact, 2, 2)
 		first[2] = env.realvalue(value)
-		local ok, body = pcallfn(debugfetch, "rawmt_get", {
+		local request = guard_request({
 			token = token,
 			capacities = { 2, 2 },
-		}, 30)
+		})
+		local ok, body = pcallfn(debugfetch, "rawmt_get", request, 30)
 		first[2] = nil
 		if not ok then
 			second[1] = nil
@@ -1162,10 +1186,11 @@ local raw_getmetatable, raw_setmetatable = (function(selectfn)
 		local second = debugchannel(compact, 2, 2)
 		first[2] = realvalue
 		second[2] = realmeta
-		local ok, body = pcallfn(debugfetch, "rawmt_set", {
+		local request = guard_request({
 			token = token,
 			capacities = { 2, 2 },
-		}, 30)
+		})
+		local ok, body = pcallfn(debugfetch, "rawmt_set", request, 30)
 		first[2] = nil
 		second[2] = nil
 		second[1] = nil

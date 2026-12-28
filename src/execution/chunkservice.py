@@ -55,8 +55,8 @@ class service:
 
     def readstring(self, node):
         offs = self.offs or getoffsets()
-        valuefield = offs.get("Misc.Value")
-        lengthfield = offs.get("Misc.StringLength")
+        valuefield = offs.Misc.Value
+        lengthfield = offs.Misc.StringLength
         base = node.addr + valuefield
         pointer = self.mem.readptr(base)
         length = self.mem.readint(base + lengthfield)
@@ -72,16 +72,16 @@ class service:
 
     def readint(self, node):
         offs = self.offs or getoffsets()
-        return self.mem.readint(node.addr + offs.get("Misc.Value"))
+        return self.mem.readint(node.addr + offs.Misc.Value)
 
     def writeint(self, node, value):
         offs = self.offs or getoffsets()
-        return self.mem.writeint(node.addr + offs.get("Misc.Value"), value)
+        return self.mem.writeint(node.addr + offs.Misc.Value, value)
 
     def writebytes(self, node, text):
         offs = self.offs or getoffsets()
-        valuebase = node.addr + offs.get("Misc.Value")
-        lengthfield = offs.get("Misc.StringLength")
+        valuebase = node.addr + offs.Misc.Value
+        lengthfield = offs.Misc.StringLength
         payload = text.encode("utf-8")
         if len(payload) < lengthfield:
             block = payload + b"\x00" * (lengthfield - len(payload))
@@ -204,7 +204,7 @@ class service:
             holder = host.findchild(token) if host else None
             if holder and holder.addr and holder.classname() == "ObjectValue":
                 offs = self.offs or getoffsets()
-                target = self.mem.readptr(holder.addr + offs.get("ObjectValue.Value"))
+                target = self.mem.readptr(holder.addr + offs.ObjectValue.Value)
                 if target and 0x10000 < target < 0x7FFFFFFFFFFF:
                     node = instance(self.mem, self.offs, target)
         elif isinstance(name, str) and name:
@@ -227,13 +227,13 @@ class service:
 
         offs = self.offs or getoffsets()
         offsets = [
-            offs.get("LocalScript.ByteCode"),
-            offs.get("LocalScript.AltByteCode"),
-            offs.get("ModuleScript.ByteCode"),
+            offs.LocalScript.ByteCode,
+            offs.LocalScript.AltByteCode,
+            offs.ModuleScript.ByteCode,
         ]
-        buf_off = offs.get("ByteCode.Buffer")
-        len_off = offs.get("ByteCode.Length")
-        cap_off = offs.get("ByteCode.Capacity")
+        buf_off = offs.ByteCode.Buffer
+        len_off = offs.ByteCode.Length
+        cap_off = offs.ByteCode.Capacity
         for offset in offsets:
             container = self.mem.readptr(node.addr + offset)
             if not container or not (0x10000 < container < 0x7FFFFFFFFFFF):
@@ -264,7 +264,7 @@ class service:
             if not node or not node.addr:
                 return []
         offs = self.offs or getoffsets()
-        value_off = offs.get("ObjectValue.Value")
+        value_off = offs.ObjectValue.Value
         entries = []
         for child in node.children():
             try:
@@ -291,14 +291,14 @@ class service:
             if sc is None or not sc.addr:
                 return ("the ScriptContext is unavailable", True)
             lua_state = luastate.decrypt_lua_state(
-                self.mem, sc.addr, offs, offs.get("ScriptContext.EncryptedState")
+                self.mem, sc.addr, offs, offs.ScriptContext.EncryptedState
             )
             if not lua_state:
                 return ("the script VM state is unavailable", True)
-            global_state = self.mem.readptr(lua_state + offs.get("LuaState.Global"))
+            global_state = self.mem.readptr(lua_state + offs.LuaState.Global)
             if not global_state:
                 return ("the script global state is unavailable", True)
-            mainthread = self.mem.readptr(global_state + offs.get("GlobalState.MainThread"))
+            mainthread = self.mem.readptr(global_state + offs.GlobalState.MainThread)
             if not mainthread:
                 return ("the script main thread is unavailable", True)
             indices = []
@@ -341,7 +341,7 @@ class service:
             if not node or not node.addr:
                 return {}
         offs = self.offs or getoffsets()
-        value_off = offs.get("ObjectValue.Value")
+        value_off = offs.ObjectValue.Value
         refs = {}
         if not value_off:
             return refs
@@ -379,7 +379,7 @@ class service:
         if not math.isfinite(distance):
             return ("fireclickdetector: finite distance expected", True)
         offs = self.offs or getoffsets()
-        rva = offs.get("ClickDetector.Fire" + event_name)
+        rva = getattr(offs.ClickDetector, "Fire" + event_name)
         if rva <= 0:
             return (f"missing ClickDetector.Fire{event_name} offset", True)
         if self.mem is None or not self.mem.valid():
@@ -425,7 +425,7 @@ class service:
         if not isinstance(ident, str) or not ident:
             return ("fireproximityprompt: pending request is missing", True)
         offs = self.offs or getoffsets()
-        rva = offs.get("ProximityPrompt.Fire")
+        rva = offs.ProximityPrompt.Fire
         if rva <= 0:
             return ("missing ProximityPrompt.Fire offset", True)
         if self.mem is None or not self.mem.valid():
@@ -469,9 +469,9 @@ class service:
         if not isinstance(raw_state, int) or raw_state not in (0, 1):
             return ("firetouchinterest: touch state must be 0 or 1", True)
         offs = self.offs or getoffsets()
-        rva = offs.get("Instance.ReportTouch")
-        primitive_off = offs.get("Instance.Primitive")
-        world_off = offs.get("Instance.PrimitiveWorld")
+        rva = offs.Instance.ReportTouch
+        primitive_off = offs.Instance.Primitive
+        world_off = offs.Instance.PrimitiveWorld
         if rva <= 0:
             return ("missing Instance.ReportTouch offset", True)
         if primitive_off <= 0 or world_off <= 0:

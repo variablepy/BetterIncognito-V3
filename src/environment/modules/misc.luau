@@ -606,10 +606,15 @@ env.register("getgc", function(includetables)
 	local marker = miscTonumber(miscStringSub(compact, 1, 5), 16) * 1048576 + miscTonumber(miscStringSub(compact, 6, 10), 16)
 	local buffer = miscTableCreate(getgccapacity)
 	buffer[1] = marker
+	local root = env.debugroot
+	if miscType(root) ~= "number" then
+		miscError("getgc: reflection is unavailable", 2)
+	end
 	local body = env.bridgePost("getgc", {
 		capacity = getgccapacity,
 		include_tables = include,
 		token = token,
+		root = root,
 	}, 15)
 	local count = miscTonumber(body)
 	if miscType(count) ~= "number" or count ~= count or count < 0 or count > getgccapacity or count ~= miscMathFloor(count) then

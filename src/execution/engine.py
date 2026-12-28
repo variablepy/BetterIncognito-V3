@@ -11,16 +11,16 @@ journalparts = 11
 prefixbytes = bytes.fromhex("527a104a5b3209e0")
 
 _offs = getoffsets()
-stateoffset = _offs.get("ModuleScript.State")
-containeroffset = _offs.get("ModuleScript.ByteCode")
-namefield = _offs.get("Instance.Name")
-triggerfield = _offs.get("Input.Trigger")
-menuisopenfield = _offs.get("ModuleScript.MenuIsOpen")
+stateoffset = _offs.ModuleScript.State
+containeroffset = _offs.ModuleScript.ByteCode
+namefield = _offs.Instance.Name
+triggerfield = _offs.Input.Trigger
+menuisopenfield = _offs.ModuleScript.MenuIsOpen
 
-containerbuffer = _offs.get("ByteCode.Buffer")
-containerlength = _offs.get("ByteCode.Length")
-containercapacity = _offs.get("ByteCode.Capacity")
-containerdigest = _offs.get("ByteCode.Digest")
+containerbuffer = _offs.ByteCode.Buffer
+containerlength = _offs.ByteCode.Length
+containercapacity = _offs.ByteCode.Capacity
+containerdigest = _offs.ByteCode.Digest
 
 digestsize = 16
 padbytes = 64

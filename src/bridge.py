@@ -178,6 +178,16 @@ def getgc_objects(body):
         marker = int(compact[:5], 16) * (1 << 20) + int(compact[5:10], 16)
     except ValueError:
         raise ValueError("getgc: invalid buffer token") from None
+    root_proto = None
+    if "root" in body and body.get("root") is not None:
+        root_value = body.get("root")
+        if isinstance(root_value, bool):
+            raise ValueError("getgc: internal root is unavailable")
+        if isinstance(root_value, float) and root_value.is_integer():
+            root_value = int(root_value)
+        if not isinstance(root_value, int) or root_value <= 0:
+            raise ValueError("getgc: internal root is unavailable")
+        root_proto = root_value
     mem = runner.mem
     root = runner.root
     offs = runner.offs
@@ -186,7 +196,7 @@ def getgc_objects(body):
     with gc_collect_lock:
         try:
             count = luastate.collect_gc_objects(
-                mem, root, offs, include_tables, capacity, marker
+                mem, root, offs, include_tables, capacity, marker, root_proto
             )
         except ValueError:
             raise
@@ -208,8 +218,8 @@ def fpscap_address(context):
     mem = runner.mem
     offs = runner.offs
     base = getattr(mem, "base", 0) or 0
-    pointer = offs.get("TaskScheduler.Pointer")
-    offset = offs.get("TaskScheduler.MaxFPS")
+    pointer = offs.TaskScheduler.Pointer
+    offset = offs.TaskScheduler.MaxFPS
     if mem is None or not mem.valid() or not base or not pointer or not offset:
         raise ValueError(context + ": the task scheduler offset is not configured")
     scheduler = mem.readptr(base + pointer)

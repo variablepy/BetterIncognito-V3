@@ -16,7 +16,7 @@ def _valid_ptr(addr):
 def decrypt_lua_state(mem, script_context_addr, offs, state_off=None):
     if not mem or not script_context_addr:
         return 0
-    enc_off = state_off if state_off is not None else offs.get("ScriptContext.EncryptedState")
+    enc_off = state_off if state_off is not None else offs.ScriptContext.EncryptedState
     if not enc_off:
         return 0
     enc = script_context_addr + enc_off
@@ -45,15 +45,15 @@ def vm_state(mem, root, offs, core=False):
     sc = find_script_context(root)
     if sc is None or not sc.addr:
         return None
-    state_off = offs.get("ScriptContext.CoreEncryptedState" if core else "ScriptContext.EncryptedState")
+    state_off = offs.ScriptContext.CoreEncryptedState if core else offs.ScriptContext.EncryptedState
     lua_state = decrypt_lua_state(mem, sc.addr, offs, state_off)
     if not _valid_ptr(lua_state):
         return None
-    global_state = mem.readptr(lua_state + offs.get("LuaState.Global", 0x20))
+    global_state = mem.readptr(lua_state + offs.LuaState.Global)
     if not _valid_ptr(global_state):
         return None
-    mainthread = mem.readptr(global_state + offs.get("GlobalState.MainThread", 0x1E8))
-    raw_white = mem.readbytes(global_state + offs.get("GlobalState.CurrentWhite", 0x12), 1)
+    mainthread = mem.readptr(global_state + offs.GlobalState.MainThread)
+    raw_white = mem.readbytes(global_state + offs.GlobalState.CurrentWhite, 1)
     currentwhite = raw_white[0] if raw_white else 0
     return {
         "lua_state": lua_state,
@@ -66,9 +66,9 @@ def vm_state(mem, root, offs, core=False):
 def is_module_loaded(mem, instance_addr, offs, mainthread, any_vm=False):
     if not mem or not _valid_ptr(instance_addr) or not _valid_ptr(mainthread):
         return False
-    state_base = offs.get("ModuleScript.ModuleVmStates", 0x130)
-    result_off = offs.get("ModuleScript.State", 0x138) - state_base
-    others_rel = offs.get("ModuleScript.Others", 0x160) - state_base
+    state_base = offs.ModuleScript.ModuleVmStates
+    result_off = offs.ModuleScript.State - state_base
+    others_rel = offs.ModuleScript.Others - state_base
     raw = mem.readbytes(instance_addr + state_base, 0x38)
     if len(raw) < 0x38:
         return False
@@ -84,8 +84,8 @@ def is_module_loaded(mem, instance_addr, offs, mainthread, any_vm=False):
     map_base = others & ~7
     if not _valid_ptr(map_base):
         return False
-    head_off = offs.get("ModuleStateMap.Head", 0x8)
-    count_off = offs.get("ModuleStateMap.Count", 0x10)
+    head_off = offs.ModuleStateMap.Head
+    count_off = offs.ModuleStateMap.Count
     states = mem.readbytes(map_base, max(head_off + 8, count_off + 8))
     if len(states) < count_off + 8:
         return False
@@ -93,9 +93,9 @@ def is_module_loaded(mem, instance_addr, offs, mainthread, any_vm=False):
     count = struct.unpack_from("<Q", states, count_off)[0]
     if not _valid_ptr(head) or count > 4096:
         return False
-    node_next_off = offs.get("ModuleStateMap.NodeNext", 0x0)
-    node_vm_off = offs.get("ModuleStateMap.NodeVm", 0x10)
-    node_status_off = offs.get("ModuleStateMap.NodeStatus", 0x18)
+    node_next_off = offs.ModuleStateNode.Next
+    node_vm_off = offs.ModuleStateNode.Vm
+    node_status_off = offs.ModuleStateNode.Status
     node_len = node_status_off + 1
     head_node = mem.readbytes(head, node_len)
     if len(head_node) < node_len:
@@ -120,17 +120,17 @@ def is_module_loaded(mem, instance_addr, offs, mainthread, any_vm=False):
 
 
 def _iter_gc_objects(mem, global_state, offs, max_pages=4096):
-    list_next_off = offs.get("LuaPage.ListNext", 0x8)
-    page_size_off = offs.get("LuaPage.PageSize", 0x20)
-    block_size_off = offs.get("LuaPage.BlockSize", 0x24)
-    free_next_off = offs.get("LuaPage.FreeNext", 0x30)
-    busy_off = offs.get("LuaPage.BusyBlocks", 0x34)
-    flags_off = offs.get("LuaPage.Flags", 0x38)
-    data_off = offs.get("LuaPage.Data", 0x40)
+    list_next_off = offs.LuaPage.ListNext
+    page_size_off = offs.LuaPage.PageSize
+    block_size_off = offs.LuaPage.BlockSize
+    free_next_off = offs.LuaPage.FreeNext
+    busy_off = offs.LuaPage.BusyBlocks
+    flags_off = offs.LuaPage.Flags
+    data_off = offs.LuaPage.Data
 
     for page_off in (
-        offs.get("GlobalState.AllGcPages", 0x1B8),
-        offs.get("GlobalState.AllGcPagesCage", 0x4B0),
+        offs.GlobalState.AllGcPages,
+        offs.GlobalState.AllGcPagesCage,
     ):
         if not page_off:
             continue
@@ -172,7 +172,7 @@ def _iter_gc_objects(mem, global_state, offs, max_pages=4096):
 def _read_weak_ptr(mem, userdata_addr, offs):
     if not _valid_ptr(userdata_addr):
         return 0
-    script_off = offs.get("RobloxExtraSpace.Script", 0x90)
+    script_off = offs.RobloxExtraSpace.Script
     raw = mem.readbytes(userdata_addr + script_off, 16)
     if len(raw) < 16:
         return 0
@@ -203,8 +203,8 @@ def _write_barrier(mem, offs, global_state, table_addr, marked_off, gcstate=1):
     raw = mem.readbytes(table_addr + marked_off, 1)
     if len(raw) < 1 or not (raw[0] & 0x04):
         return True
-    gray_off = offs.get("GlobalState.GrayAgain", 0x28)
-    gclist_off = offs.get("LuaTable.GcList", 0x18)
+    gray_off = offs.GlobalState.GrayAgain
+    gclist_off = offs.LuaTable.GcList
     head = mem.readptr(global_state + gray_off)
     if not mem.writeptr(table_addr + gclist_off, head):
         return False
@@ -214,10 +214,10 @@ def _write_barrier(mem, offs, global_state, table_addr, marked_off, gcstate=1):
 
 
 def _collect_root_priority(mem, offs, threads, currentwhite, buffer_addr):
-    stack_off = offs.get("LuaState.Stack", 0x38)
-    top_off = offs.get("LuaState.Top", 0x18)
-    stack_last_off = offs.get("LuaState.StackLast", 0x28)
-    tt_off = offs.get("TValue.Type", 0xC)
+    stack_off = offs.LuaState.Stack
+    top_off = offs.LuaState.Top
+    stack_last_off = offs.LuaState.StackLast
+    tt_off = offs.TValue.Type
     header_len = max(stack_off + 8, top_off + 8, stack_last_off + 8)
     other = (currentwhite ^ 3) & 3
     result = {}
@@ -272,17 +272,17 @@ def _collect_root_priority(mem, offs, threads, currentwhite, buffer_addr):
     return result
 
 
-def _collect_gc_pages(mem, global_state, offs, currentwhite, include_tables, capacity, marker, gcstate=1):
-    list_next_off = offs.get("LuaPage.ListNext", 0x8)
-    page_size_off = offs.get("LuaPage.PageSize", 0x20)
-    block_size_off = offs.get("LuaPage.BlockSize", 0x24)
-    free_next_off = offs.get("LuaPage.FreeNext", 0x30)
-    busy_off = offs.get("LuaPage.BusyBlocks", 0x34)
-    flags_off = offs.get("LuaPage.Flags", 0x38)
-    data_off = offs.get("LuaPage.Data", 0x40)
-    size_off = offs.get("LuaTable.SizeArray", 0x8)
-    array_off = offs.get("LuaTable.Array", 0x28)
-    marked_off = offs.get("LuaObject.Marked", 0x2)
+def _collect_gc_pages(mem, global_state, offs, currentwhite, include_tables, capacity, marker, gcstate=1, root_protos=None):
+    list_next_off = offs.LuaPage.ListNext
+    page_size_off = offs.LuaPage.PageSize
+    block_size_off = offs.LuaPage.BlockSize
+    free_next_off = offs.LuaPage.FreeNext
+    busy_off = offs.LuaPage.BusyBlocks
+    flags_off = offs.LuaPage.Flags
+    data_off = offs.LuaPage.Data
+    size_off = offs.LuaTable.SizeArray
+    array_off = offs.LuaTable.Array
+    marked_off = offs.LuaObject.Marked
     marker_bits = struct.unpack("<Q", struct.pack("<d", float(marker)))[0]
     other = (currentwhite ^ 3) & 3
     limit = capacity
@@ -293,12 +293,18 @@ def _collect_gc_pages(mem, global_state, offs, currentwhite, include_tables, cap
     buffer_addr = 0
     buffer_array = 0
     threads = []
+    root_upvalues = []
+    root_closures = 0
     max_pages = 16384
     header_len = data_off + 8
-    class_count = offs.get("GlobalState.GcSizeClasses", 40)
+    class_count = offs.GlobalState.GcSizeClasses
+    closure_is_c = offs.Closure.IsC
+    closure_nups = offs.Closure.NuPvalues
+    closure_proto = offs.Closure.Proto
+    closure_uprefs = offs.Closure.UpRefs
 
     def scan_page(page):
-        nonlocal buffer_addr, buffer_array
+        nonlocal buffer_addr, buffer_array, root_closures
         if not _valid_ptr(page) or page in seen or len(seen) >= max_pages:
             return
         seen.add(page)
@@ -383,6 +389,29 @@ def _collect_gc_pages(mem, global_state, offs, currentwhite, include_tables, cap
             if (region[offset + marked_off] & 0x0B) == other:
                 continue
             if tag == 7:
+                if (
+                    root_protos is not None
+                    and root_closures < 0x10000
+                    and block_size >= closure_proto + 8
+                    and offset + closure_proto + 8 <= region_len
+                    and region[offset + closure_is_c] == 0
+                ):
+                    proto = struct.unpack_from("<Q", region, offset + closure_proto)[0]
+                    if proto in root_protos:
+                        root_closures += 1
+                        nups = region[offset + closure_nups]
+                        if (
+                            nups <= 0x40
+                            and closure_uprefs + nups * 16 <= block_size
+                            and offset + closure_uprefs + nups * 16 <= region_len
+                            and len(root_upvalues) < 0x20000
+                        ):
+                            for index in range(nups):
+                                slot = offset + closure_uprefs + index * 16
+                                raw = region[slot:slot + 16]
+                                payload, slot_tag = _tvalue_parts(raw)
+                                if slot_tag == LUA_TUPVAL and _valid_ptr(payload):
+                                    root_upvalues.append(payload)
                 if len(functions) < limit:
                     functions.append(addr)
             elif tag == 8:
@@ -391,8 +420,8 @@ def _collect_gc_pages(mem, global_state, offs, currentwhite, include_tables, cap
 
     free_cursors = []
     for free_off in (
-        offs.get("GlobalState.FreeGcPages", 0x78),
-        offs.get("GlobalState.FreeGcPagesCage", 0x4C8),
+        offs.GlobalState.FreeGcPages,
+        offs.GlobalState.FreeGcPagesCage,
     ):
         if not free_off or class_count <= 0:
             continue
@@ -401,7 +430,7 @@ def _collect_gc_pages(mem, global_state, offs, currentwhite, include_tables, cap
             candidate = struct.unpack_from("<Q", heads, index * 8)[0]
             if _valid_ptr(candidate):
                 free_cursors.append(candidate)
-    page_next_off = offs.get("LuaPage.Next", 0x18)
+    page_next_off = offs.LuaPage.Next
     for _ in range(4):
         following = []
         for page in free_cursors:
@@ -415,8 +444,8 @@ def _collect_gc_pages(mem, global_state, offs, currentwhite, include_tables, cap
             break
         free_cursors = following
     for root_off in (
-        offs.get("GlobalState.AllGcPages", 0x1B8),
-        offs.get("GlobalState.AllGcPagesCage", 0x4B0),
+        offs.GlobalState.AllGcPages,
+        offs.GlobalState.AllGcPagesCage,
     ):
         if not root_off or len(seen) >= max_pages:
             continue
@@ -462,6 +491,35 @@ def _collect_gc_pages(mem, global_state, offs, currentwhite, include_tables, cap
     if priority_userdatas:
         userdatas = priority_userdatas + [
             address for address in userdatas if address not in priority_sets[8]
+        ]
+
+    root_tables = set()
+    if root_protos is not None:
+        seen_upvals = set()
+        for upvalue in root_upvalues:
+            if upvalue in seen_upvals:
+                continue
+            seen_upvals.add(upvalue)
+            head = mem.readbytes(upvalue, 1)
+            if len(head) < 1 or head[0] != LUA_TUPVAL:
+                continue
+            target = mem.readptr(upvalue + offs.UpVal.Value)
+            if not _valid_ptr(target):
+                continue
+            raw = mem.readbytes(target, 16)
+            payload, tag = _tvalue_parts(raw)
+            if tag == LUA_TTABLE and _valid_ptr(payload):
+                root_tables.add(payload)
+        safety = _Safety(mem, offs, root_protos, root_tables)
+        functions = [
+            address for address in functions if safety.closure_collectible(address)
+        ]
+        if include_tables:
+            tables = [
+                address for address in tables if not safety.table_unsafe(address)
+            ]
+        userdatas = [
+            address for address in userdatas if not safety.userdata_unsafe(address)
         ]
 
     groups = []
@@ -517,9 +575,9 @@ def _collect_gc_pages(mem, global_state, offs, currentwhite, include_tables, cap
 
 
 def _pause_gc(mem, global_state, offs, context="getgc"):
-    threshold_off = offs.get("GlobalState.GcThreshold", 0x0)
-    disabled_off = offs.get("GlobalState.GcDisabled", 0x10)
-    white_off = offs.get("GlobalState.CurrentWhite", 0x12)
+    threshold_off = offs.GlobalState.GcThreshold
+    disabled_off = offs.GlobalState.GcDisabled
+    white_off = offs.GlobalState.CurrentWhite
     header_len = max(threshold_off + 8, white_off + 1)
     raw = mem.readbytes(global_state, header_len)
     if len(raw) < header_len:
@@ -535,9 +593,9 @@ def _pause_gc(mem, global_state, offs, context="getgc"):
 
 
 def _restore_gc(mem, global_state, offs, saved_threshold, saved_disabled, context="getgc"):
-    threshold_off = offs.get("GlobalState.GcThreshold", 0x0)
-    total_off = offs.get("GlobalState.TotalBytes", 0x8)
-    disabled_off = offs.get("GlobalState.GcDisabled", 0x10)
+    threshold_off = offs.GlobalState.GcThreshold
+    total_off = offs.GlobalState.TotalBytes
+    disabled_off = offs.GlobalState.GcDisabled
     raw_total = mem.readbytes(global_state + total_off, 8)
     total = struct.unpack("<Q", raw_total)[0] if len(raw_total) >= 8 else 0
     headroom = total + (1 << 20)
@@ -552,19 +610,22 @@ def _restore_gc(mem, global_state, offs, saved_threshold, saved_disabled, contex
     return error
 
 
-def _collect_state(mem, root, offs, core, include_tables, capacity, marker):
+def _collect_state(mem, root, offs, core, include_tables, capacity, marker, root_proto=None):
     info = vm_state(mem, root, offs, core=core)
     if info is None:
         return None
     global_state = info["global"]
-    state_off = offs.get("GlobalState.GcState", 0x11)
-    white_off = offs.get("GlobalState.CurrentWhite", 0x12)
-    disabled_off = offs.get("GlobalState.GcDisabled", 0x10)
-    threshold_off = offs.get("GlobalState.GcThreshold", 0x0)
+    state_off = offs.GlobalState.GcState
+    white_off = offs.GlobalState.CurrentWhite
+    disabled_off = offs.GlobalState.GcDisabled
+    threshold_off = offs.GlobalState.GcThreshold
     saved_threshold, saved_disabled = _pause_gc(mem, global_state, offs)
     restore_error = ""
     count = 0
     try:
+        root_protos = None
+        if root_proto is not None:
+            root_protos = _proto_tree(mem, offs, root_proto, "getgc")
         deadline = time.monotonic() + 2.0
         while True:
             raw_state = mem.readbytes(global_state + state_off, 1)
@@ -593,6 +654,7 @@ def _collect_state(mem, root, offs, core, include_tables, capacity, marker):
                     capacity,
                     marker,
                     gcstate,
+                    root_protos,
                 )
             except _BufferMissing:
                 if attempt == 1:
@@ -617,13 +679,15 @@ def _collect_state(mem, root, offs, core, include_tables, capacity, marker):
     return count
 
 
-def collect_gc_objects(mem, root, offs, include_tables, capacity, marker):
+def collect_gc_objects(mem, root, offs, include_tables, capacity, marker, root_proto=None):
     if not mem or not root or not getattr(root, "addr", 0):
         raise ValueError("getgc: the executor is not attached")
     available = False
     for core in (True, False):
         try:
-            result = _collect_state(mem, root, offs, core, include_tables, capacity, marker)
+            result = _collect_state(
+                mem, root, offs, core, include_tables, capacity, marker, root_proto
+            )
         except _BufferMissing:
             available = True
             continue
@@ -653,9 +717,9 @@ def walk_running_scripts(mem, root, offs, include_core=False, max_pages=4096):
 
     seen_scripts = set()
     addresses = []
-    global_off = offs.get("LuaState.Global", 0x20)
-    userdata_off = offs.get("LuaState.Userdata", 0x10)
-    marked_off = offs.get("LuaObject.Marked", 0x2)
+    global_off = offs.LuaState.Global
+    userdata_off = offs.LuaState.Userdata
+    marked_off = offs.LuaObject.Marked
     for info in vms:
         global_state = info["global"]
         for obj_addr, region, offset in _iter_gc_objects(mem, global_state, offs, max_pages=max_pages):
@@ -700,9 +764,9 @@ def walk_gc_instances(mem, root, offs, max_pages=4096):
     info = vm_state(mem, root, offs, core=False)
     if info is None:
         return []
-    len_off = offs.get("Udata.Length", 0x4)
-    data_off = offs.get("Udata.Data", 0x10)
-    global_off = offs.get("LuaState.Global", 0x20)
+    len_off = offs.Udata.Length
+    data_off = offs.Udata.Data
+    global_off = offs.LuaState.Global
     seen = set()
     results = []
     for obj_addr, region, offset in _iter_gc_objects(mem, info["global"], offs, max_pages=max_pages):
@@ -782,7 +846,12 @@ def _constant_value(raw):
     if len(raw) < 16:
         return b"\x00" * 16
     _payload, tag = _tvalue_parts(raw)
-    if tag == LUA_TTABLE or tag == LUA_TFUNCTION or tag >= LUA_TDEADKEY:
+    if (
+        tag == LUA_TTABLE
+        or tag == LUA_TFUNCTION
+        or tag == LUA_TOBJECT
+        or tag >= LUA_TDEADKEY
+    ):
         return b"\x00" * 16
     return raw
 
@@ -807,18 +876,18 @@ def _debug_vms(mem, root, offs):
 
 def _scan_markers(mem, info, offs, wanted, found, capacities):
     global_state = info["global"]
-    list_next_off = offs.get("LuaPage.ListNext", 0x8)
-    page_size_off = offs.get("LuaPage.PageSize", 0x20)
-    block_size_off = offs.get("LuaPage.BlockSize", 0x24)
-    free_next_off = offs.get("LuaPage.FreeNext", 0x30)
-    busy_off = offs.get("LuaPage.BusyBlocks", 0x34)
-    flags_off = offs.get("LuaPage.Flags", 0x38)
-    data_off = offs.get("LuaPage.Data", 0x40)
-    size_off = offs.get("LuaTable.SizeArray", 0x8)
-    array_off = offs.get("LuaTable.Array", 0x28)
-    marked_off = offs.get("LuaObject.Marked", 0x2)
-    table_size = offs.get("LuaTable.Size", 0x30)
-    class_count = offs.get("GlobalState.GcSizeClasses", 40)
+    list_next_off = offs.LuaPage.ListNext
+    page_size_off = offs.LuaPage.PageSize
+    block_size_off = offs.LuaPage.BlockSize
+    free_next_off = offs.LuaPage.FreeNext
+    busy_off = offs.LuaPage.BusyBlocks
+    flags_off = offs.LuaPage.Flags
+    data_off = offs.LuaPage.Data
+    size_off = offs.LuaTable.SizeArray
+    array_off = offs.LuaTable.Array
+    marked_off = offs.LuaObject.Marked
+    table_size = offs.LuaTable.Size
+    class_count = offs.GlobalState.GcSizeClasses
     other = (info.get("currentwhite", 0) ^ 3) & 3
     seen = set()
     max_pages = 16384
@@ -896,8 +965,8 @@ def _scan_markers(mem, info, offs, wanted, found, capacities):
 
     free_cursors = []
     for free_off in (
-        offs.get("GlobalState.FreeGcPages", 0x78),
-        offs.get("GlobalState.FreeGcPagesCage", 0x4C8),
+        offs.GlobalState.FreeGcPages,
+        offs.GlobalState.FreeGcPagesCage,
     ):
         if not free_off or class_count <= 0:
             continue
@@ -906,7 +975,7 @@ def _scan_markers(mem, info, offs, wanted, found, capacities):
             candidate = struct.unpack_from("<Q", heads, index * 8)[0]
             if _valid_ptr(candidate):
                 free_cursors.append(candidate)
-    page_next_off = offs.get("LuaPage.Next", 0x18)
+    page_next_off = offs.LuaPage.Next
     for _ in range(4):
         if not remaining():
             break
@@ -922,8 +991,8 @@ def _scan_markers(mem, info, offs, wanted, found, capacities):
             break
         free_cursors = following
     for root_off in (
-        offs.get("GlobalState.AllGcPages", 0x1B8),
-        offs.get("GlobalState.AllGcPagesCage", 0x4B0),
+        offs.GlobalState.AllGcPages,
+        offs.GlobalState.AllGcPagesCage,
     ):
         if not root_off or not remaining() or len(seen) >= max_pages:
             continue
@@ -941,10 +1010,10 @@ class _DebugGc:
         self.mem = mem
         self.global_state = global_state
         self.offs = offs
-        self.threshold_off = offs.get("GlobalState.GcThreshold", 0x0)
-        self.disabled_off = offs.get("GlobalState.GcDisabled", 0x10)
-        self.state_off = offs.get("GlobalState.GcState", 0x11)
-        self.white_off = offs.get("GlobalState.CurrentWhite", 0x12)
+        self.threshold_off = offs.GlobalState.GcThreshold
+        self.disabled_off = offs.GlobalState.GcDisabled
+        self.state_off = offs.GlobalState.GcState
+        self.white_off = offs.GlobalState.CurrentWhite
         self.gcstate = 0
         self.currentwhite = 0
         self.saved_threshold = 0
@@ -1086,7 +1155,7 @@ def _channel_write(mem, offs, guard, channel, raw, slot=2):
     address = channel["array"] + (slot - 1) * 16
     if not mem.writebytes(address, raw):
         raise ValueError("debug: the channel value could not be written")
-    marked_off = offs.get("LuaObject.Marked", 0x2)
+    marked_off = offs.LuaObject.Marked
     if not _write_barrier(
         mem, offs, guard.global_state, channel["table"], marked_off, guard.gcstate
     ):
@@ -1101,19 +1170,19 @@ def _gray_container(mem, offs, guard, addr):
         return False
     tt = head[0]
     if tt == LUA_TTABLE:
-        gclist_off = offs.get("LuaTable.GcList", 0x18)
+        gclist_off = offs.LuaTable.GcList
     elif tt in (LUA_TFUNCTION, 11, 12):
-        gclist_off = offs.get("Closure.GcList", 0x08)
+        gclist_off = offs.Closure.GcList
     elif tt == LUA_TTHREAD:
-        gclist_off = offs.get("LuaState.GcList", 0x60)
+        gclist_off = offs.LuaState.GcList
     elif tt == LUA_TPROTO:
-        gclist_off = offs.get("Proto.GcList", 0x38)
+        gclist_off = offs.Proto.GcList
     else:
         return True
     marked = head[2]
     if not (marked & 0x04):
         return True
-    gray_off = offs.get("GlobalState.GrayAgain", 0x28)
+    gray_off = offs.GlobalState.GrayAgain
     old = mem.readptr(guard.global_state + gray_off)
     if not mem.writeptr(addr + gclist_off, old):
         return False
@@ -1137,8 +1206,8 @@ def _barrier_upvalue(mem, offs, guard, closure_addr, container):
 
 
 def _closure_fields(mem, offs, closure_addr):
-    is_c = mem.readbytes(closure_addr + offs.get("Closure.IsC", 0x05), 1)
-    count = mem.readbytes(closure_addr + offs.get("Closure.NuPvalues", 0x06), 1)
+    is_c = mem.readbytes(closure_addr + offs.Closure.IsC, 1)
+    count = mem.readbytes(closure_addr + offs.Closure.NuPvalues, 1)
     if len(is_c) < 1 or len(count) < 1:
         raise ValueError("debug: the closure could not be read")
     return is_c[0] != 0, count[0]
@@ -1148,15 +1217,15 @@ def _closure_proto(mem, offs, closure_addr):
     is_c, _count = _closure_fields(mem, offs, closure_addr)
     if is_c:
         raise ValueError("debug: C closures carry no prototype")
-    proto = mem.readptr(closure_addr + offs.get("Closure.Proto", 0x18))
+    proto = mem.readptr(closure_addr + offs.Closure.Proto)
     if not _valid_ptr(proto):
         raise ValueError("debug: the closure has no prototype")
     return proto
 
 
 def _proto_constants(mem, offs, proto):
-    base = mem.readptr(proto + offs.get("Proto.Constants", 0x48))
-    raw = mem.readbytes(proto + offs.get("Proto.SizeK", 0xA4), 4)
+    base = mem.readptr(proto + offs.Proto.Constants)
+    raw = mem.readbytes(proto + offs.Proto.SizeK, 4)
     if len(raw) < 4:
         raise ValueError("debug: the prototype constants could not be read")
     count = struct.unpack("<i", raw)[0]
@@ -1166,16 +1235,314 @@ def _proto_constants(mem, offs, proto):
 
 
 def _proto_children(mem, offs, proto):
-    raw = mem.readbytes(proto + offs.get("Proto.SizeChildren", 0xB4), 4)
+    raw = mem.readbytes(proto + offs.Proto.SizeChildren, 4)
     if len(raw) < 4:
         raise ValueError("debug.getproto: the nested prototypes could not be read")
     count = struct.unpack("<i", raw)[0]
     if count < 0 or count > 0x10000:
         raise ValueError("debug.getproto: the nested prototypes could not be read")
-    children = mem.readptr(proto + offs.get("Proto.Children", 0x18))
+    children = mem.readptr(proto + offs.Proto.Children)
     if count > 0 and not _valid_ptr(children):
         raise ValueError("debug.getproto: the nested prototypes could not be read")
     return children, count
+
+
+def _parse_root_value(body, context="debug"):
+    if not isinstance(body, dict):
+        return None
+    if "root" not in body or body.get("root") is None:
+        return None
+    value = body.get("root")
+    if isinstance(value, bool):
+        raise ValueError(context + ": internal root is unavailable")
+    if isinstance(value, float) and value.is_integer():
+        value = int(value)
+    if not isinstance(value, int) or not _valid_ptr(value):
+        raise ValueError(context + ": internal root is unavailable")
+    return value
+
+
+def _proto_tree(mem, offs, root, context="debug"):
+    if not _valid_ptr(root):
+        raise ValueError(context + ": internal root is unavailable")
+    seen = set()
+    pending = [root]
+    while pending:
+        proto = pending.pop()
+        if proto in seen:
+            continue
+        if len(seen) >= 0x20000:
+            raise ValueError(context + ": too many internal prototypes")
+        head = mem.readbytes(proto, 1)
+        if len(head) < 1 or head[0] != LUA_TPROTO:
+            raise ValueError(context + ": internal root is unavailable")
+        seen.add(proto)
+        try:
+            children, count = _proto_children(mem, offs, proto)
+        except ValueError:
+            raise ValueError(context + ": internal root is unavailable") from None
+        for position in range(count):
+            child = mem.readptr(children + position * 8)
+            if not _valid_ptr(child):
+                raise ValueError(context + ": internal root is unavailable")
+            pending.append(child)
+    return seen
+
+
+class _Safety:
+    def __init__(self, mem, offs, root_protos, internal_tables=None):
+        self.mem = mem
+        self.offs = offs
+        self.root_protos = root_protos
+        self.internal_tables = internal_tables if internal_tables is not None else set()
+        self.cache = {}
+        self.max_visited = 0x10000
+        self.max_cells = 0x400000
+
+    def closure_internal(self, address):
+        if not _valid_ptr(address):
+            return True
+        head = self.mem.readbytes(address, 1)
+        if len(head) < 1 or head[0] != LUA_TFUNCTION:
+            return False
+        is_c = self.mem.readbytes(
+            address + self.offs.Closure.IsC, 1
+        )
+        if len(is_c) < 1:
+            return True
+        if is_c[0] != 0:
+            return False
+        proto = self.mem.readptr(address + self.offs.Closure.Proto)
+        if not _valid_ptr(proto):
+            return True
+        return proto in self.root_protos
+
+    def shell_internal(self, address):
+        if not _valid_ptr(address):
+            return True
+        head = self.mem.readbytes(address, 1)
+        if len(head) < 1 or head[0] != LUA_TFUNCTION:
+            return True
+        is_c = self.mem.readbytes(
+            address + self.offs.Closure.IsC, 1
+        )
+        if len(is_c) < 1 or is_c[0] != 0:
+            return True
+        proto = self.mem.readptr(address + self.offs.Closure.Proto)
+        if proto == 0:
+            return False
+        if not _valid_ptr(proto):
+            return True
+        proto_head = self.mem.readbytes(proto, 1)
+        if len(proto_head) < 1 or proto_head[0] != LUA_TPROTO:
+            return True
+        return proto in self.root_protos
+
+    def closure_collectible(self, address):
+        if not _valid_ptr(address):
+            return False
+        head = self.mem.readbytes(address, 1)
+        if len(head) < 1 or head[0] != LUA_TFUNCTION:
+            return False
+        is_c = self.mem.readbytes(
+            address + self.offs.Closure.IsC, 1
+        )
+        if len(is_c) < 1 or is_c[0] != 0:
+            return False
+        proto = self.mem.readptr(address + self.offs.Closure.Proto)
+        if not _valid_ptr(proto):
+            return False
+        return proto not in self.root_protos
+
+    def userdata_unsafe(self, address):
+        if not _valid_ptr(address):
+            return True
+        head = self.mem.readbytes(address, 1)
+        if len(head) < 1 or head[0] != LUA_TUSERDATA:
+            return True
+        meta, _scheme = _userdata_metatable(self.mem, self.offs, address, "getgc")
+        if not meta:
+            return False
+        return self.table_unsafe(meta)
+
+    def proto_internal(self, proto):
+        return proto in self.root_protos
+
+    def value_unsafe(self, raw):
+        if len(raw) < 16:
+            return True
+        payload, tag = _tvalue_parts(raw)
+        if tag == LUA_TTABLE:
+            return self.table_unsafe(payload)
+        if tag == LUA_TFUNCTION:
+            return self.closure_internal(payload)
+        if tag == LUA_TCLASS or tag == LUA_TOBJECT or tag >= LUA_TDEADKEY:
+            return True
+        return False
+
+    def filter_tvalue(self, raw):
+        if self.value_unsafe(raw):
+            return b"\x00" * 16
+        return raw
+
+    def table_unsafe(self, address):
+        if address in self.internal_tables:
+            self.cache[address] = True
+            return True
+        cached = self.cache.get(address)
+        if cached is not None:
+            return cached
+        if not _valid_ptr(address):
+            return True
+        mem = self.mem
+        offs = self.offs
+        size_off = offs.LuaTable.SizeArray
+        lsize_off = offs.LuaTable.LSizeNode
+        meta_off = offs.LuaTable.Metatable
+        node_off = offs.LuaTable.Node
+        array_off = offs.LuaTable.Array
+        table_size = offs.LuaTable.Size
+        pending = [address]
+        visited = set()
+        cells = 0
+        unsafe = False
+
+        def check_raw(raw):
+            if len(raw) < 16:
+                return True
+            payload, tag = _tvalue_parts(raw)
+            if tag == LUA_TTABLE:
+                if payload in self.internal_tables:
+                    return True
+                if payload in self.cache:
+                    return self.cache[payload]
+                pending.append(payload)
+                return False
+            if tag == LUA_TFUNCTION:
+                return self.closure_internal(payload)
+            if tag == LUA_TCLASS or tag == LUA_TOBJECT or tag >= LUA_TDEADKEY:
+                return True
+            return False
+
+        def check_key(key):
+            key_tag = key[12] & 0x0F
+            if key_tag == 0 or key_tag == LUA_TDEADKEY:
+                return False
+            if key_tag == LUA_TTABLE:
+                payload = struct.unpack_from("<Q", key, 0)[0]
+                if payload in self.internal_tables:
+                    return True
+                if payload in self.cache:
+                    return self.cache[payload]
+                pending.append(payload)
+                return False
+            if key_tag == LUA_TFUNCTION:
+                payload = struct.unpack_from("<Q", key, 0)[0]
+                return self.closure_internal(payload)
+            if key_tag == LUA_TCLASS or key_tag == LUA_TOBJECT or key_tag >= LUA_TDEADKEY:
+                return True
+            return False
+
+        while pending and not unsafe:
+            current = pending.pop()
+            if current in visited:
+                continue
+            if current in self.internal_tables:
+                self.cache[current] = True
+                unsafe = True
+                break
+            if current in self.cache:
+                if self.cache[current]:
+                    unsafe = True
+                continue
+            if len(visited) >= self.max_visited:
+                unsafe = True
+                break
+            header = mem.readbytes(current, table_size)
+            if len(header) < table_size or header[0] != LUA_TTABLE:
+                unsafe = True
+                break
+            visited.add(current)
+            meta = struct.unpack_from("<Q", header, meta_off)[0]
+            if meta:
+                meta_head = mem.readbytes(meta, 1)
+                if len(meta_head) < 1 or meta_head[0] != LUA_TTABLE:
+                    unsafe = True
+                    break
+                if meta in self.internal_tables:
+                    unsafe = True
+                    break
+                if meta in self.cache:
+                    if self.cache[meta]:
+                        unsafe = True
+                        break
+                else:
+                    pending.append(meta)
+            size_array = struct.unpack_from("<i", header, size_off)[0]
+            if size_array < 0 or size_array > 0x100000:
+                unsafe = True
+                break
+            cells += size_array
+            if cells > self.max_cells:
+                unsafe = True
+                break
+            if size_array > 0:
+                array = struct.unpack_from("<Q", header, array_off)[0]
+                if not _valid_ptr(array):
+                    unsafe = True
+                    break
+                blob = mem.readbytes(array, size_array * 16)
+                if len(blob) < size_array * 16:
+                    unsafe = True
+                    break
+                for position in range(0, len(blob), 16):
+                    if check_raw(blob[position:position + 16]):
+                        unsafe = True
+                        break
+                if unsafe:
+                    break
+            lsizenode = header[lsize_off]
+            if lsizenode > 20:
+                unsafe = True
+                break
+            if lsizenode > 0:
+                node_count = 1 << lsizenode
+                node_ptr = struct.unpack_from("<Q", header, node_off)[0]
+                if not _valid_ptr(node_ptr):
+                    unsafe = True
+                    break
+                cells += node_count
+                if cells > self.max_cells:
+                    unsafe = True
+                    break
+                nodes = mem.readbytes(node_ptr, node_count * 32)
+                if len(nodes) < node_count * 32:
+                    unsafe = True
+                    break
+                for position in range(0, len(nodes), 32):
+                    if check_raw(nodes[position:position + 16]):
+                        unsafe = True
+                        break
+                    key = nodes[position + 16:position + 32]
+                    if check_key(key):
+                        unsafe = True
+                        break
+                if unsafe:
+                    break
+        if not unsafe:
+            for current in visited:
+                self.cache[current] = False
+        self.cache[address] = unsafe
+        return unsafe
+
+
+def _debug_safety(mem, offs, body, context="debug", internal_tables=None):
+    root = _parse_root_value(body, context)
+    if root is None:
+        return None
+    return _Safety(
+        mem, offs, _proto_tree(mem, offs, root, context), internal_tables
+    )
 
 
 _MASK64 = 0xFFFFFFFFFFFFFFFF
@@ -1209,11 +1576,11 @@ def _decode_pointer(mem, addr, offset, scheme):
 def _string_pointer(mem, offs, pointer):
     if not _valid_ptr(pointer):
         return 0
-    data_off = offs.get("TString.Data", 0x18)
+    data_off = offs.TString.Data
     head = mem.readbytes(pointer, data_off)
     if len(head) < data_off or head[0] != LUA_TSTRING:
         return 0
-    length = struct.unpack_from("<I", head, offs.get("TString.Length", 0x14))[0]
+    length = struct.unpack_from("<I", head, offs.TString.Length)[0]
     if length > 0x100000:
         return 0
     return pointer
@@ -1224,7 +1591,7 @@ def _proto_codehash(mem, offs, proto, sizecode):
     if sizecode > 0:
         if sizecode > 0x100000:
             raise ValueError("debug: invalid prototype code size")
-        code = mem.readptr(proto + offs.get("Proto.Code", 0x50))
+        code = mem.readptr(proto + offs.Proto.Code)
         if not _valid_ptr(code):
             raise ValueError("debug: the prototype code could not be read")
         blob = mem.readbytes(code, sizecode * 4)
@@ -1239,27 +1606,27 @@ def _proto_codehash(mem, offs, proto, sizecode):
 def _proto_meta(mem, offs, proto):
     if not _valid_ptr(proto):
         raise ValueError("debug: prototype is no longer available")
-    header_end = offs.get("Proto.SizeChildren", 0xB4) + 4
+    header_end = offs.Proto.SizeChildren + 4
     if header_end < 0xB8:
         header_end = 0xB8
     header = mem.readbytes(proto, header_end)
     if len(header) < header_end or header[0] != LUA_TPROTO:
         raise ValueError("debug: prototype is no longer available")
-    linedefined = struct.unpack_from("<i", header, offs.get("Proto.LineDefined", 0xA0))[0]
-    sizecode = struct.unpack_from("<i", header, offs.get("Proto.SizeCode", 0xB0))[0]
-    childcount = struct.unpack_from("<i", header, offs.get("Proto.SizeChildren", 0xB4))[0]
+    linedefined = struct.unpack_from("<i", header, offs.Proto.LineDefined)[0]
+    sizecode = struct.unpack_from("<i", header, offs.Proto.SizeCode)[0]
+    childcount = struct.unpack_from("<i", header, offs.Proto.SizeChildren)[0]
     if sizecode < 0 or childcount < 0 or childcount > 0x10000:
         raise ValueError("debug: the prototype could not be read")
-    debugname = _decode_pointer(mem, proto, offs.get("Proto.DebugName", 0x40), "add")
-    source = _decode_pointer(mem, proto, offs.get("Proto.Source", 0x68), "xor")
+    debugname = _decode_pointer(mem, proto, offs.Proto.DebugName, "add")
+    source = _decode_pointer(mem, proto, offs.Proto.Source, "xor")
     return {
         "addr": proto,
         "name_ptr": _string_pointer(mem, offs, debugname),
         "source_ptr": _string_pointer(mem, offs, source),
         "linedefined": linedefined,
-        "numparams": header[offs.get("Proto.NumParams", 0x7)],
-        "is_vararg": header[offs.get("Proto.IsVararg", 0x3)],
-        "nups": header[offs.get("Proto.Nups", 0x5)],
+        "numparams": header[offs.Proto.NumParams],
+        "is_vararg": header[offs.Proto.IsVararg],
+        "nups": header[offs.Proto.Nups],
         "codehash": _proto_codehash(mem, offs, proto, sizecode),
         "childcount": childcount,
     }
@@ -1281,7 +1648,7 @@ def _meta_tvalues(meta):
 
 def _write_meta_channel(mem, offs, guard, channel, metas):
     needed = 1 + len(metas) * _PROTO_META_SLOTS
-    size_raw = mem.readbytes(channel["table"] + offs.get("LuaTable.SizeArray", 0x8), 4)
+    size_raw = mem.readbytes(channel["table"] + offs.LuaTable.SizeArray, 4)
     if len(size_raw) < 4:
         raise ValueError("debug: the metadata buffer could not be read")
     capacity = struct.unpack("<i", size_raw)[0]
@@ -1293,7 +1660,7 @@ def _write_meta_channel(mem, offs, guard, channel, metas):
     data = b"".join(_meta_tvalues(meta) for meta in metas)
     if not mem.writebytes(array + 16, data):
         raise ValueError("debug: the metadata could not be copied")
-    marked_off = offs.get("LuaObject.Marked", 0x2)
+    marked_off = offs.LuaObject.Marked
     if not _write_barrier(
         mem, offs, guard.global_state, channel["table"], marked_off, guard.gcstate
     ):
@@ -1337,10 +1704,10 @@ def _upvalue_target(mem, offs, slot_addr):
     object_tag = mem.readbytes(payload, 1)
     if len(object_tag) < 1 or object_tag[0] != tag:
         return slot_addr, -1
-    target = mem.readptr(payload + offs.get("UpVal.Value", 0x08))
+    target = mem.readptr(payload + offs.UpVal.Value)
     if not _valid_ptr(target):
         return 0, 0
-    own = payload + offs.get("UpVal.OwnValue", 0x10)
+    own = payload + offs.UpVal.OwnValue
     return target, payload if target == own else 0
 
 
@@ -1357,10 +1724,13 @@ def _debug_index(body, message):
 
 def debug_nups(mem, root, offs, body):
     def run(channels, vm, guard):
+        safety = _debug_safety(mem, offs, body, "debug")
         raw = _channel_read(mem, channels[0])
         payload, tag = _tvalue_parts(raw)
         if tag != LUA_TFUNCTION or not _valid_ptr(payload):
             raise ValueError("debug: function expected")
+        if safety is not None and safety.closure_internal(payload):
+            return "0"
         _is_c, count = _closure_fields(mem, offs, payload)
         return str(count)
 
@@ -1371,21 +1741,27 @@ def debug_upvalue(mem, root, offs, body):
     mode = body.get("mode")
     if mode not in ("get", "set"):
         raise ValueError("debug: invalid upvalue request")
+    context = "debug.getupvalue" if mode == "get" else "debug.setupvalue"
     index = _debug_index(body, "debug: invalid upvalue index")
 
     def run(channels, vm, guard):
+        safety = _debug_safety(mem, offs, body, context)
         raw = _channel_read(mem, channels[0])
         payload, tag = _tvalue_parts(raw)
         if tag != LUA_TFUNCTION or not _valid_ptr(payload):
             raise ValueError("debug.getupvalue: function expected")
         closure_addr = payload
+        if safety is not None and safety.closure_internal(closure_addr):
+            if mode == "set":
+                raise ValueError("debug.setupvalue: internal function is protected")
+            return "0"
         is_c, count = _closure_fields(mem, offs, closure_addr)
         if index < 1 or index > count:
             return "0"
         base_off = (
-            offs.get("Closure.CUpvalues", 0x30)
+            offs.Closure.CUpvalues
             if is_c
-            else offs.get("Closure.UpRefs", 0x20)
+            else offs.Closure.UpRefs
         )
         slot = closure_addr + base_off + (index - 1) * 16
         target, container = _upvalue_target(mem, offs, slot)
@@ -1395,6 +1771,8 @@ def debug_upvalue(mem, root, offs, body):
             value = mem.readbytes(target, 16)
             if len(value) < 16:
                 raise ValueError("debug.getupvalue: the value could not be read")
+            if safety is not None:
+                value = safety.filter_tvalue(value)
             _channel_write(mem, offs, guard, channels[1], value)
             return "1"
         source = _channel_read(mem, channels[1])
@@ -1409,6 +1787,7 @@ def debug_upvalue(mem, root, offs, body):
 
 def debug_constants(mem, root, offs, body):
     def run(channels, vm, guard):
+        safety = _debug_safety(mem, offs, body, "debug.getconstants")
         raw = _channel_read(mem, channels[0])
         proto = _requested_proto(mem, offs, body)
         if proto is None:
@@ -1416,10 +1795,12 @@ def debug_constants(mem, root, offs, body):
             if tag != LUA_TFUNCTION or not _valid_ptr(payload):
                 raise ValueError("debug.getconstants: function expected")
             proto = _closure_proto(mem, offs, payload)
+        if safety is not None and safety.proto_internal(proto):
+            raise ValueError("debug.getconstants: internal prototype is protected")
         base, count = _proto_constants(mem, offs, proto)
         buffer_addr = channels[1]["table"]
         array = channels[1]["array"]
-        size_raw = mem.readbytes(buffer_addr + offs.get("LuaTable.SizeArray", 0x8), 4)
+        size_raw = mem.readbytes(buffer_addr + offs.LuaTable.SizeArray, 4)
         if len(size_raw) < 4:
             raise ValueError("debug.getconstants: the buffer has no array part")
         capacity = struct.unpack("<i", size_raw)[0]
@@ -1439,7 +1820,7 @@ def debug_constants(mem, root, offs, body):
             )
             if not mem.writebytes(array + 16, filtered):
                 raise ValueError("debug.getconstants: the constants could not be copied")
-            marked_off = offs.get("LuaObject.Marked", 0x2)
+            marked_off = offs.LuaObject.Marked
             if not _write_barrier(
                 mem, offs, guard.global_state, buffer_addr, marked_off, guard.gcstate
             ):
@@ -1453,9 +1834,11 @@ def debug_constant(mem, root, offs, body):
     mode = body.get("mode")
     if mode not in ("get", "set"):
         raise ValueError("debug: invalid constant request")
+    context = "debug.getconstant" if mode == "get" else "debug.setconstant"
     index = _debug_index(body, "debug.getconstant: invalid index")
 
     def run(channels, vm, guard):
+        safety = _debug_safety(mem, offs, body, context)
         raw = _channel_read(mem, channels[0])
         proto = _requested_proto(mem, offs, body)
         if proto is None:
@@ -1463,6 +1846,8 @@ def debug_constant(mem, root, offs, body):
             if tag != LUA_TFUNCTION or not _valid_ptr(payload):
                 raise ValueError("debug.getconstant: function expected")
             proto = _closure_proto(mem, offs, payload)
+        if safety is not None and safety.proto_internal(proto):
+            raise ValueError(context + ": internal prototype is protected")
         base, count = _proto_constants(mem, offs, proto)
         if index < 1 or index > count:
             if mode == "get":
@@ -1497,10 +1882,10 @@ def debug_constant(mem, root, offs, body):
 
 
 def _collect_active_closures(mem, global_state, offs, proto, currentwhite, limit=256):
-    is_c_off = offs.get("Closure.IsC", 0x05)
-    preload_off = offs.get("Closure.Preload", 0x04)
-    proto_off = offs.get("Closure.Proto", 0x18)
-    marked_off = offs.get("LuaObject.Marked", 0x2)
+    is_c_off = offs.Closure.IsC
+    preload_off = offs.Closure.Preload
+    proto_off = offs.Closure.Proto
+    marked_off = offs.LuaObject.Marked
     other = (currentwhite ^ 3) & 3
     result = []
     for address, region, offset in _iter_gc_objects(mem, global_state, offs, 16384):
@@ -1522,7 +1907,7 @@ def _collect_active_closures(mem, global_state, offs, proto, currentwhite, limit
 def _write_functions_channel(mem, offs, guard, channel, addresses):
     buffer_addr = channel["table"]
     array = channel["array"]
-    raw = mem.readbytes(buffer_addr + offs.get("LuaTable.SizeArray", 0x8), 4)
+    raw = mem.readbytes(buffer_addr + offs.LuaTable.SizeArray, 4)
     if len(raw) < 4:
         raise ValueError("debug.getproto: the result buffer could not be read")
     capacity = struct.unpack("<i", raw)[0]
@@ -1541,7 +1926,7 @@ def _write_functions_channel(mem, offs, guard, channel, addresses):
     )
     if not mem.writebytes(array + 16, payload):
         raise ValueError("debug.getproto: the active prototypes could not be copied")
-    marked_off = offs.get("LuaObject.Marked", 0x2)
+    marked_off = offs.LuaObject.Marked
     if not _write_barrier(
         mem, offs, guard.global_state, buffer_addr, marked_off, guard.gcstate
     ):
@@ -1566,7 +1951,10 @@ def debug_proto(mem, root, offs, body):
     channel_count = 1 if mode == "proto_count" else 2
 
     def run(channels, vm, guard):
+        safety = _debug_safety(mem, offs, body, "debug.getproto")
         proto = _target_proto(mem, offs, channels, body, "debug.getproto")
+        if safety is not None and safety.proto_internal(proto):
+            raise ValueError("debug.getproto: internal prototype is protected")
         children, count = _proto_children(mem, offs, proto)
         if mode == "proto_count":
             return str(count)
@@ -1575,6 +1963,8 @@ def debug_proto(mem, root, offs, body):
             child = mem.readptr(children + position * 8)
             if not _valid_ptr(child):
                 raise ValueError("debug.getproto: the prototype could not be read")
+            if safety is not None and safety.proto_internal(child):
+                raise ValueError("debug.getproto: internal prototype is protected")
             return child
 
         if mode == "proto_meta":
@@ -1602,6 +1992,12 @@ def debug_proto(mem, root, offs, body):
             addresses = _collect_active_closures(
                 mem, guard.global_state, offs, target, guard.currentwhite
             )
+            if safety is not None:
+                addresses = [
+                    address
+                    for address in addresses
+                    if safety.closure_collectible(address)
+                ]
             return str(_write_functions_channel(mem, offs, guard, channels[1], addresses))
 
         if mode == "proto_list":
@@ -1614,20 +2010,20 @@ def debug_proto(mem, root, offs, body):
         def attach(child, shell):
             if not _valid_ptr(shell):
                 raise ValueError("debug.getproto: the shell is gone")
-            required = mem.readbytes(child + offs.get("Proto.Nups", 0x05), 1)
-            carried = mem.readbytes(shell + offs.get("Closure.NuPvalues", 0x06), 1)
+            required = mem.readbytes(child + offs.Proto.Nups, 1)
+            carried = mem.readbytes(shell + offs.Closure.NuPvalues, 1)
             if len(required) < 1 or len(carried) < 1:
                 raise ValueError("debug.getproto: the prototype could not be read")
             if required[0] > carried[0]:
                 raise ValueError("debug.getproto: the prototype reads more upvalues than the shell carries")
-            stack_need = mem.readbytes(child + offs.get("Proto.MaxStackSize", 0x4), 1)
-            shell_stack = mem.readbytes(shell + offs.get("Closure.StackSize", 0x3), 1)
+            stack_need = mem.readbytes(child + offs.Proto.MaxStackSize, 1)
+            shell_stack = mem.readbytes(shell + offs.Closure.StackSize, 1)
             if len(stack_need) < 1 or len(shell_stack) < 1:
                 raise ValueError("debug.getproto: the prototype could not be read")
             if stack_need[0] > shell_stack[0]:
-                if not mem.writeuint8(shell + offs.get("Closure.StackSize", 0x3), stack_need[0]):
+                if not mem.writeuint8(shell + offs.Closure.StackSize, stack_need[0]):
                     raise ValueError("debug.getproto: the prototype could not be attached")
-            if not mem.writeptr(shell + offs.get("Closure.Proto", 0x18), child):
+            if not mem.writeptr(shell + offs.Closure.Proto, child):
                 raise ValueError("debug.getproto: the prototype could not be attached")
             if not _gray_container(mem, offs, guard, shell):
                 raise ValueError("debug.getproto: the prototype could not be attached")
@@ -1638,6 +2034,8 @@ def debug_proto(mem, root, offs, body):
         shell_addr, shell_tag = _tvalue_parts(shell_raw)
         if shell_tag != LUA_TFUNCTION or not _valid_ptr(shell_addr):
             raise ValueError("debug.getproto: the shell is gone")
+        if safety is not None and safety.shell_internal(shell_addr):
+            raise ValueError("debug.getproto: the shell is protected")
         attach(child_at(index - 1), shell_addr)
         return "1"
 
@@ -1645,9 +2043,10 @@ def debug_proto(mem, root, offs, body):
 
 
 def debug_source(mem, root, offs, body):
-    source_off = offs.get("Proto.Source", 0x68)
+    source_off = offs.Proto.Source
 
     def run(channels, vm, guard):
+        safety = _debug_safety(mem, offs, body, "debug")
         raw = _channel_read(mem, channels[0], 2)
         name_raw = _channel_read(mem, channels[0], 3)
         payload, tag = _tvalue_parts(raw)
@@ -1659,9 +2058,11 @@ def debug_source(mem, root, offs, body):
         if not _string_pointer(mem, offs, name_ptr):
             raise ValueError("debug: chunk name expected")
         proto = _closure_proto(mem, offs, payload)
+        if safety is not None and safety.proto_internal(proto):
+            raise ValueError("debug: internal prototype is protected")
         pending = [proto]
         seen = set()
-        written = 0
+        ordered = []
         while pending:
             current = pending.pop()
             if current in seen:
@@ -1672,17 +2073,25 @@ def debug_source(mem, root, offs, body):
             head = mem.readbytes(current, 1)
             if len(head) < 1 or head[0] != LUA_TPROTO:
                 raise ValueError("debug: the prototype could not be read")
+            if safety is not None and safety.proto_internal(current):
+                raise ValueError("debug: internal prototype is protected")
+            ordered.append(current)
+            try:
+                children, count = _proto_children(mem, offs, current)
+            except ValueError:
+                raise ValueError("debug: the prototype could not be read") from None
+            for position in range(count):
+                child = mem.readptr(children + position * 8)
+                if _valid_ptr(child):
+                    pending.append(child)
+        written = 0
+        for current in ordered:
             stored = (name_ptr ^ (current + source_off)) & _MASK64
             if not mem.writeptr(current + source_off, stored):
                 raise ValueError("debug: the prototype source could not be written")
             if not _gray_container(mem, offs, guard, current):
                 raise ValueError("debug: the prototype source could not be written")
             written += 1
-            children, count = _proto_children(mem, offs, current)
-            for position in range(count):
-                child = mem.readptr(children + position * 8)
-                if _valid_ptr(child):
-                    pending.append(child)
         return str(written)
 
     return _debug_run(mem, root, offs, body, 1, run)
@@ -1723,7 +2132,7 @@ def _raw_encode_metatable(value, field, scheme):
 
 
 def _userdata_metatable(mem, offs, addr, context):
-    field = addr + offs.get("Udata.Metatable", 0x8)
+    field = addr + offs.Udata.Metatable
     raw = mem.readbytes(field, 8)
     if len(raw) < 8:
         raise ValueError(context + ": the instance could not be read")
@@ -1743,7 +2152,7 @@ def _raw_get_metatable(mem, offs, guard, payload, tag):
     if tag == LUA_TTABLE:
         if not _raw_table_ptr(mem, payload):
             return 0
-        metatable = mem.readptr(payload + offs.get("LuaTable.Metatable", 0x10))
+        metatable = mem.readptr(payload + offs.LuaTable.Metatable)
         return metatable if _raw_table_ptr(mem, metatable) else 0
     if tag == LUA_TUSERDATA:
         if not _valid_ptr(payload):
@@ -1759,18 +2168,18 @@ def _raw_get_metatable(mem, offs, guard, payload, tag):
         head = mem.readbytes(payload, 1)
         if len(head) < 1 or head[0] != LUA_TOBJECT:
             return 0
-        lclass = mem.readptr(payload + offs.get("LuaObject.LClass", 0x10))
+        lclass = mem.readptr(payload + offs.LuaObject.LClass)
         if not _valid_ptr(lclass):
             return 0
         class_head = mem.readbytes(lclass, 1)
         if len(class_head) < 1 or class_head[0] != LUA_TCLASS:
             return 0
-        metatable = mem.readptr(lclass + offs.get("LuauClass.InstanceMetatable", 0x50))
+        metatable = mem.readptr(lclass + offs.LuauClass.InstanceMetatable)
         return metatable if _raw_table_ptr(mem, metatable) else 0
     if tag < 0 or tag >= LUA_TAG_COUNT:
         return 0
     metatable = mem.readptr(
-        guard.global_state + offs.get("GlobalState.Mt", 0x338) + tag * 8
+        guard.global_state + offs.GlobalState.Mt + tag * 8
     )
     return metatable if _raw_table_ptr(mem, metatable) else 0
 
@@ -1778,7 +2187,7 @@ def _raw_get_metatable(mem, offs, guard, payload, tag):
 def _raw_metatable_barrier(mem, offs, guard, container, new_mt):
     if not _valid_ptr(container) or not _valid_ptr(new_mt):
         return True
-    marked_off = offs.get("LuaObject.Marked", 0x2)
+    marked_off = offs.LuaObject.Marked
     container_raw = mem.readbytes(container + marked_off, 1)
     if len(container_raw) < 1:
         return False
@@ -1792,8 +2201,8 @@ def _raw_metatable_barrier(mem, offs, guard, container, new_mt):
     if not (metatable_mark & 0x03):
         return True
     if guard.gcstate in (1, 2, 3):
-        gray_off = offs.get("GlobalState.Gray", 0x18)
-        gclist_off = offs.get("LuaTable.GcList", 0x18)
+        gray_off = offs.GlobalState.Gray
+        gclist_off = offs.LuaTable.GcList
         head = mem.readptr(guard.global_state + gray_off)
         if not mem.writeptr(new_mt + gclist_off, head):
             return False
@@ -1808,11 +2217,14 @@ def _raw_metatable_barrier(mem, offs, guard, container, new_mt):
 
 def rawmt_get(mem, root, offs, body):
     def run(channels, vm, guard):
+        safety = _debug_safety(mem, offs, body, "getrawmetatable")
         raw = _channel_read(mem, channels[0])
         payload, tag = _tvalue_parts(raw)
         metatable = _raw_get_metatable(mem, offs, guard, payload, tag)
         if not metatable:
             return "0"
+        if safety is not None and safety.table_unsafe(metatable):
+            raise ValueError("getrawmetatable: the metatable is protected")
         answer = (
             struct.pack("<Q", metatable)
             + b"\x00" * 4
@@ -1826,6 +2238,7 @@ def rawmt_get(mem, root, offs, body):
 
 def rawmt_set(mem, root, offs, body):
     def run(channels, vm, guard):
+        safety = _debug_safety(mem, offs, body, "setrawmetatable")
         target_raw = _channel_read(mem, channels[0])
         metatable_raw = _channel_read(mem, channels[1])
         target_payload, target_tag = _tvalue_parts(target_raw)
@@ -1842,12 +2255,16 @@ def rawmt_set(mem, root, offs, body):
             new_mt = metatable_payload
         else:
             raise ValueError("table or nil expected")
+        if safety is not None and new_mt and safety.table_unsafe(new_mt):
+            raise ValueError("setrawmetatable: the metatable is protected")
         if target_tag == LUA_TTABLE:
             head = mem.readbytes(target_payload, 1)
             if len(head) < 1 or head[0] != LUA_TTABLE:
                 raise ValueError("setrawmetatable: the table could not be read")
+            if safety is not None and safety.table_unsafe(target_payload):
+                raise ValueError("setrawmetatable: the target is protected")
             if not mem.writeptr(
-                target_payload + offs.get("LuaTable.Metatable", 0x10), new_mt
+                target_payload + offs.LuaTable.Metatable, new_mt
             ):
                 raise ValueError("setrawmetatable: the metatable could not be written")
             if new_mt and not _raw_metatable_barrier(
@@ -1861,10 +2278,12 @@ def rawmt_set(mem, root, offs, body):
             head = mem.readbytes(target_payload, 1)
             if len(head) < 1 or head[0] != LUA_TUSERDATA:
                 raise ValueError("setrawmetatable: the instance could not be read")
-            _old, scheme = _userdata_metatable(
+            old_meta, scheme = _userdata_metatable(
                 mem, offs, target_payload, "setrawmetatable"
             )
-            field = target_payload + offs.get("Udata.Metatable", 0x8)
+            if safety is not None and old_meta and safety.table_unsafe(old_meta):
+                raise ValueError("setrawmetatable: the instance is protected")
+            field = target_payload + offs.Udata.Metatable
             stored = _raw_encode_metatable(new_mt, field, scheme)
             if not mem.writeptr(field, stored):
                 raise ValueError("setrawmetatable: the metatable could not be written")
@@ -1879,14 +2298,16 @@ def rawmt_set(mem, root, offs, body):
             head = mem.readbytes(target_payload, 1)
             if len(head) < 1 or head[0] != LUA_TOBJECT:
                 raise ValueError("setrawmetatable: the instance could not be read")
-            lclass = mem.readptr(target_payload + offs.get("LuaObject.LClass", 0x10))
+            lclass = mem.readptr(target_payload + offs.LuaObject.LClass)
             if not _valid_ptr(lclass):
                 raise ValueError("setrawmetatable: the instance could not be read")
             class_head = mem.readbytes(lclass, 1)
             if len(class_head) < 1 or class_head[0] != LUA_TCLASS:
                 raise ValueError("setrawmetatable: the instance could not be read")
+            if safety is not None:
+                raise ValueError("setrawmetatable: the instance is protected")
             if not mem.writeptr(
-                lclass + offs.get("LuauClass.InstanceMetatable", 0x50), new_mt
+                lclass + offs.LuauClass.InstanceMetatable, new_mt
             ):
                 raise ValueError("setrawmetatable: the metatable could not be written")
             if new_mt and not _raw_metatable_barrier(
@@ -1898,7 +2319,7 @@ def rawmt_set(mem, root, offs, body):
             raise ValueError("setrawmetatable: unsupported value type")
         if not mem.writeptr(
             guard.global_state
-            + offs.get("GlobalState.Mt", 0x338)
+            + offs.GlobalState.Mt
             + target_tag * 8,
             new_mt,
         ):
@@ -1924,7 +2345,7 @@ def _debug_integer(body, key, message, required=True):
 
 
 def _frame_function(mem, offs, frame):
-    slot = mem.readptr(frame + offs.get("CallInfo.Func", 0x8))
+    slot = mem.readptr(frame + offs.CallInfo.Func)
     if not _valid_ptr(slot):
         return 0, -1
     raw = mem.readbytes(slot, 16)
@@ -1937,15 +2358,15 @@ def _is_lua_frame(mem, offs, frame):
     payload, tag = _frame_function(mem, offs, frame)
     if tag != LUA_TFUNCTION or not _valid_ptr(payload):
         return False
-    raw = mem.readbytes(payload + offs.get("Closure.IsC", 0x05), 1)
+    raw = mem.readbytes(payload + offs.Closure.IsC, 1)
     return len(raw) == 1 and raw[0] == 0
 
 
 def _resolve_stack_frame(mem, offs, state, running_state, wrapper, level, context):
-    frame_size = offs.get("CallInfo.Size", 0x30)
-    ci = mem.readptr(state + offs.get("LuaState.Ci", 0x40))
-    base_ci = mem.readptr(state + offs.get("LuaState.BaseCi", 0x80))
-    end_ci = mem.readptr(state + offs.get("LuaState.EndCi", 0x78))
+    frame_size = offs.CallInfo.Size
+    ci = mem.readptr(state + offs.LuaState.Ci)
+    base_ci = mem.readptr(state + offs.LuaState.BaseCi)
+    end_ci = mem.readptr(state + offs.LuaState.EndCi)
     if not _valid_ptr(ci):
         raise ValueError(context + ": the thread has no frame")
     if (
@@ -1983,10 +2404,10 @@ def _resolve_stack_frame(mem, offs, state, running_state, wrapper, level, contex
         frame = ci - level * frame_size
     if not _is_lua_frame(mem, offs, frame):
         raise ValueError(context + ": Lua stack frame expected")
-    base = mem.readptr(frame + offs.get("CallInfo.Base", 0x00))
-    top = mem.readptr(frame + offs.get("CallInfo.Top", 0x10))
-    stack = mem.readptr(state + offs.get("LuaState.Stack", 0x38))
-    stack_last = mem.readptr(state + offs.get("LuaState.StackLast", 0x28))
+    base = mem.readptr(frame + offs.CallInfo.Base)
+    top = mem.readptr(frame + offs.CallInfo.Top)
+    stack = mem.readptr(state + offs.LuaState.Stack)
+    stack_last = mem.readptr(state + offs.LuaState.StackLast)
     if (
         not _valid_ptr(base)
         or not _valid_ptr(top)
@@ -2001,7 +2422,7 @@ def _resolve_stack_frame(mem, offs, state, running_state, wrapper, level, contex
     count = (top - base) // 16
     if count > 0x10000:
         raise ValueError(context + ": invalid stack frame bounds")
-    return base, count
+    return base, count, frame
 
 
 def debug_stack(mem, root, offs, body):
@@ -2015,6 +2436,7 @@ def debug_stack(mem, root, offs, body):
         raise ValueError(context + ": invalid stack index")
 
     def run(channels, vm, guard):
+        safety = _debug_safety(mem, offs, body, context)
         thread_raw = _channel_read(mem, channels[0], 2)
         wrapper_raw = _channel_read(mem, channels[0], 3)
         running_raw = _channel_read(mem, channels[0], 4)
@@ -2032,8 +2454,8 @@ def debug_stack(mem, root, offs, body):
             running_state = default_state
         if not _valid_ptr(state):
             raise ValueError(context + ": the thread has no frame")
-        thread_global = mem.readptr(state + offs.get("LuaState.Global", 0x20))
-        running_global = mem.readptr(running_state + offs.get("LuaState.Global", 0x20))
+        thread_global = mem.readptr(state + offs.LuaState.Global)
+        running_global = mem.readptr(running_state + offs.LuaState.Global)
         if (
             _valid_ptr(thread_global)
             and _valid_ptr(running_global)
@@ -2045,9 +2467,17 @@ def debug_stack(mem, root, offs, body):
             if wrapper_tag == LUA_TFUNCTION and _valid_ptr(wrapper_payload)
             else 0
         )
-        base, count = _resolve_stack_frame(
+        base, count, frame = _resolve_stack_frame(
             mem, offs, state, running_state, wrapper, level, context
         )
+        if safety is not None:
+            frame_closure, frame_tag = _frame_function(mem, offs, frame)
+            if (
+                frame_tag != LUA_TFUNCTION
+                or not _valid_ptr(frame_closure)
+                or safety.closure_internal(frame_closure)
+            ):
+                raise ValueError(context + ": internal stack frame is protected")
         if mode == "get":
             if index is not None:
                 if index > count:
@@ -2055,10 +2485,12 @@ def debug_stack(mem, root, offs, body):
                 value = mem.readbytes(base + (index - 1) * 16, 16)
                 if len(value) < 16:
                     raise ValueError("debug.getstack: the value could not be read")
+                if safety is not None:
+                    value = safety.filter_tvalue(value)
                 _channel_write(mem, offs, guard, channels[1], value)
                 return "1"
             capacity_raw = mem.readbytes(
-                channels[1]["table"] + offs.get("LuaTable.SizeArray", 0x8), 4
+                channels[1]["table"] + offs.LuaTable.SizeArray, 4
             )
             if len(capacity_raw) < 4:
                 raise ValueError("debug.getstack: the buffer has no array part")
@@ -2070,9 +2502,16 @@ def debug_stack(mem, root, offs, body):
                 raise ValueError("debug.getstack: the stack frame is too large")
             if count > 0:
                 blob = mem.readbytes(base, count * 16)
-                if len(blob) < count * 16 or not mem.writebytes(array + 16, blob):
+                if len(blob) < count * 16:
                     raise ValueError("debug.getstack: the stack could not be copied")
-                marked_off = offs.get("LuaObject.Marked", 0x2)
+                if safety is not None:
+                    blob = b"".join(
+                        safety.filter_tvalue(blob[position:position + 16])
+                        for position in range(0, count * 16, 16)
+                    )
+                if not mem.writebytes(array + 16, blob):
+                    raise ValueError("debug.getstack: the stack could not be copied")
+                marked_off = offs.LuaObject.Marked
                 if not _write_barrier(
                     mem,
                     offs,
@@ -2088,14 +2527,14 @@ def debug_stack(mem, root, offs, body):
         if index > count:
             raise ValueError("debug.setstack: invalid stack index")
         slot = base + (index - 1) * 16
-        frame_size = offs.get("CallInfo.Size", 0x30)
-        ci = mem.readptr(state + offs.get("LuaState.Ci", 0x40))
-        base_ci = mem.readptr(state + offs.get("LuaState.BaseCi", 0x80))
+        frame_size = offs.CallInfo.Size
+        ci = mem.readptr(state + offs.LuaState.Ci)
+        base_ci = mem.readptr(state + offs.LuaState.BaseCi)
         if _valid_ptr(ci) and _valid_ptr(base_ci) and ci >= base_ci:
             active = base_ci + frame_size
             steps = 0
             while active <= ci and steps < 0x10000:
-                func_slot = mem.readptr(active + offs.get("CallInfo.Func", 0x8))
+                func_slot = mem.readptr(active + offs.CallInfo.Func)
                 if func_slot == slot:
                     raise ValueError(
                         "debug.setstack: cannot replace an active call frame function"

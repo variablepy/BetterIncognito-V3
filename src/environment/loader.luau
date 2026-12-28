@@ -114,6 +114,7 @@ function env.hostfolder()
 	return found
 end
 
+env.rootchunk = debug.info(1, "f")
 env.realenv = getfenvfn(0)
 env.gametable = rawgetfn(env.realenv, "_G") or {}
 env.sharedtable = rawgetfn(env.realenv, "shared") or {}

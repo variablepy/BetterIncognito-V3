@@ -22,6 +22,7 @@ if basedir not in sys.path:
     sys.path.insert(0, basedir)
 
 from src.runtime import runtime
+from src.execution import analyzer
 from src.update import paths
 from src.ui.manager import EventManager
 from src.ui.filewatcher import DirectoryWatcher
@@ -416,6 +417,13 @@ class BetterIncognitoInterfaceAPI:
             return "{}"
         with open(path, 'r', encoding='utf-8') as file:
             return file.read()
+
+    def AnalyzeLuau(self, source, known_globals=None):
+        try:
+            result = analyzer.analyze(source, known_globals)
+        except Exception as problem:
+            result = {'ok': False, 'engine': 'none', 'diagnostics': [], 'error': str(problem)}
+        return json.dumps(result)
 
     def MinimizeWindow(self):
         self._attached_window.minimize()

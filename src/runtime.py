@@ -394,7 +394,7 @@ class runtime:
         return False
 
     def completionflag(self, root):
-        value_off = getoffsets().get("Misc.Value")
+        value_off = getoffsets().Misc.Value
         for hostname in ("CoreGui", "Workspace"):
             host = root.findchild(hostname)
             if not host or not host.addr:
@@ -440,7 +440,7 @@ class runtime:
         return (probe, "")
 
     def loaded(self, probe, offs, root):
-        flagoffset = offs.get("DataModel.GameLoaded")
+        flagoffset = offs.DataModel.GameLoaded
         if flagoffset:
             flag = probe.readbytes(root.addr + flagoffset, 1)
             if flag and flag != b"\x00":
@@ -455,7 +455,7 @@ class runtime:
         if not address:
             return (0, None, 0, False)
         root = instance(probe, offs, address)
-        place_off = offs.get("DataModel.PlaceId")
+        place_off = offs.DataModel.PlaceId
         if place_off:
             place_id = layer.placeid(address)
             in_menu = place_id == 0
@@ -505,7 +505,7 @@ class runtime:
         context = self.findscriptcontext(root)
         if not context or not context.addr:
             return (None, None)
-        bypass_off = getoffsets().get("ScriptContext.RequireBypass")
+        bypass_off = getoffsets().ScriptContext.RequireBypass
         address = context.addr + bypass_off
         previous = probe.readuint8(address)
         probe.writeuint8(address, value)
@@ -877,7 +877,7 @@ class runtime:
         generation = bridge.listener.get("generation", 0)
         if generation <= 0:
             return False
-        value_off = (runner.offs or getoffsets()).get("Misc.Value")
+        value_off = (runner.offs or getoffsets()).Misc.Value
         mark = node.findchild("bigen")
         if mark is None or not mark.addr:
             return False
@@ -901,13 +901,13 @@ class runtime:
         offs = getoffsets()
         for event in ("MouseClick", "RightMouseClick", "MouseHoverEnter", "MouseHoverLeave"):
             name = "Fire" + event
-            if offs.get("ClickDetector." + name) <= 0:
+            if getattr(offs.ClickDetector, name) <= 0:
                 return (False, f"missing ClickDetector.{name} for {CLIENT_VERSION}")
-        if offs.get("ProximityPrompt.Fire") <= 0:
+        if offs.ProximityPrompt.Fire <= 0:
             return (False, f"missing ProximityPrompt.Fire for {CLIENT_VERSION}")
-        if offs.get("Instance.ReportTouch") <= 0:
+        if offs.Instance.ReportTouch <= 0:
             return (False, f"missing Instance.ReportTouch for {CLIENT_VERSION}")
-        if offs.get("Instance.Primitive") <= 0 or offs.get("Instance.PrimitiveWorld") <= 0:
+        if offs.Instance.Primitive <= 0 or offs.Instance.PrimitiveWorld <= 0:
             return (False, f"missing Instance physics offsets for {CLIENT_VERSION}")
 
         if self.runner is not None:

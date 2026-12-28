@@ -265,6 +265,9 @@ class GlobalState:
     PtrEncKeyNew: int = 0x5488
     PtrEncActive: int = 0x54C8
     GcStats: int = 0x54D0
+    GcStartTimestamp: int = 0x5570
+    GcAtomicStartTimestamp: int = 0x5578
+    GcEndTimestamp: int = 0x5580
     LastProtoId: int = 0x5588
     LastClassId: int = 0x558C
     GcSizeClasses: ClassVar[int] = 40

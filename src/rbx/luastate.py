@@ -7,6 +7,7 @@ LUA_TTHREAD = 9
 SCRIPT_CLASSES = ("LocalScript", "ModuleScript", "Script", "CoreScript")
 _MIN_PTR = 0x10000
 _MAX_PTR = 0x7FFFFFFFFFFF
+_GC_BUSY_TIMEOUT = 30.0
 
 
 def _valid_ptr(addr):
@@ -53,12 +54,14 @@ def vm_state(mem, root, offs, core=False):
     if not _valid_ptr(global_state):
         return None
     mainthread = mem.readptr(global_state + offs.GlobalState.MainThread)
-    raw_white = mem.readbytes(global_state + offs.GlobalState.CurrentWhite, 1)
-    currentwhite = raw_white[0] if raw_white else 0
+    raw_color = mem.readbytes(global_state + offs.GlobalState.GcState, 2)
+    gcstate = raw_color[0] if len(raw_color) >= 1 else 0
+    currentwhite = raw_color[1] if len(raw_color) >= 2 else 0
     return {
         "lua_state": lua_state,
         "global": global_state,
         "mainthread": mainthread if _valid_ptr(mainthread) else lua_state,
+        "gcstate": gcstate,
         "currentwhite": currentwhite,
     }
 
@@ -188,8 +191,17 @@ def _read_weak_ptr(mem, userdata_addr, offs):
     return target
 
 
+def _dead_bits(currentwhite, gcstate=-1):
+    white = currentwhite & 3
+    if gcstate == 3:
+        return white
+    return white ^ 3
+
+
 def _is_dead(global_info, marked):
-    other = (global_info.get("currentwhite", 0) ^ 3) & 3
+    other = _dead_bits(
+        global_info.get("currentwhite", 0), global_info.get("gcstate", -1)
+    )
     return (marked & 0x0B) == other
 
 
@@ -198,8 +210,6 @@ class _BufferMissing(Exception):
 
 
 def _write_barrier(mem, offs, global_state, table_addr, marked_off, gcstate=1):
-    if gcstate == 3:
-        return True
     raw = mem.readbytes(table_addr + marked_off, 1)
     if len(raw) < 1 or not (raw[0] & 0x04):
         return True
@@ -213,13 +223,13 @@ def _write_barrier(mem, offs, global_state, table_addr, marked_off, gcstate=1):
     return mem.writeuint8(table_addr + marked_off, raw[0] & 0xFB)
 
 
-def _collect_root_priority(mem, offs, threads, currentwhite, buffer_addr):
+def _collect_root_priority(mem, offs, threads, currentwhite, buffer_addr, gcstate=1):
     stack_off = offs.LuaState.Stack
     top_off = offs.LuaState.Top
     stack_last_off = offs.LuaState.StackLast
     tt_off = offs.TValue.Type
     header_len = max(stack_off + 8, top_off + 8, stack_last_off + 8)
-    other = (currentwhite ^ 3) & 3
+    other = _dead_bits(currentwhite, gcstate)
     result = {}
     visited = set()
     total_bytes = 0
@@ -284,7 +294,7 @@ def _collect_gc_pages(mem, global_state, offs, currentwhite, include_tables, cap
     array_off = offs.LuaTable.Array
     marked_off = offs.LuaObject.Marked
     marker_bits = struct.unpack("<Q", struct.pack("<d", float(marker)))[0]
-    other = (currentwhite ^ 3) & 3
+    other = _dead_bits(currentwhite, gcstate)
     limit = capacity
     functions = []
     tables = []
@@ -461,7 +471,7 @@ def _collect_gc_pages(mem, global_state, offs, currentwhite, include_tables, cap
         raise _BufferMissing()
 
     priority = _collect_root_priority(
-        mem, offs, threads, currentwhite, buffer_addr
+        mem, offs, threads, currentwhite, buffer_addr, gcstate
     )
     priority_functions = []
     priority_tables = []
@@ -592,6 +602,49 @@ def _pause_gc(mem, global_state, offs, context="getgc"):
     return saved_threshold, saved_disabled
 
 
+def _gc_atomic_active(mem, global_state, offs, context):
+    raw = mem.readbytes(global_state + offs.GlobalState.GcStartTimestamp, 16)
+    if len(raw) < 16:
+        raise ValueError(context + ": the GC state is unreadable")
+    start, atomic_start = struct.unpack("<dd", raw)
+    if start != start or atomic_start != atomic_start:
+        return True
+    return atomic_start > 0.0 and atomic_start > start
+
+
+def _wait_gc_pause(mem, global_state, offs, context="getgc"):
+    disabled_off = offs.GlobalState.GcDisabled
+    threshold_off = offs.GlobalState.GcThreshold
+    state_off = offs.GlobalState.GcState
+    deadline = time.monotonic() + _GC_BUSY_TIMEOUT
+    while True:
+        raw = mem.readbytes(global_state + state_off, 2)
+        if len(raw) < 2:
+            raise ValueError(context + ": the GC state is unreadable")
+        if raw[0] != 3:
+            break
+        if not _gc_atomic_active(mem, global_state, offs, context):
+            time.sleep(0.002)
+            raw = mem.readbytes(global_state + state_off, 2)
+            if len(raw) < 2:
+                raise ValueError(context + ": the GC state is unreadable")
+            if raw[0] != 3 or not _gc_atomic_active(
+                mem, global_state, offs, context
+            ):
+                break
+        if time.monotonic() >= deadline:
+            raise ValueError(context + ": the GC is busy")
+        time.sleep(0.001)
+    if not mem.writebytes(global_state + disabled_off, b"\x01"):
+        raise ValueError(context + ": the GC could not be paused")
+    if not mem.writebytes(global_state + threshold_off, b"\xff" * 8):
+        raise ValueError(context + ": the GC could not be paused")
+    raw = mem.readbytes(global_state + state_off, 2)
+    if len(raw) < 2:
+        raise ValueError(context + ": the GC state is unreadable")
+    return raw[0], raw[1]
+
+
 def _restore_gc(mem, global_state, offs, saved_threshold, saved_disabled, context="getgc"):
     threshold_off = offs.GlobalState.GcThreshold
     total_off = offs.GlobalState.TotalBytes
@@ -616,9 +669,6 @@ def _collect_state(mem, root, offs, core, include_tables, capacity, marker, root
         return None
     global_state = info["global"]
     state_off = offs.GlobalState.GcState
-    white_off = offs.GlobalState.CurrentWhite
-    disabled_off = offs.GlobalState.GcDisabled
-    threshold_off = offs.GlobalState.GcThreshold
     saved_threshold, saved_disabled = _pause_gc(mem, global_state, offs)
     restore_error = ""
     count = 0
@@ -626,24 +676,10 @@ def _collect_state(mem, root, offs, core, include_tables, capacity, marker, root
         root_protos = None
         if root_proto is not None:
             root_protos = _proto_tree(mem, offs, root_proto, "getgc")
-        deadline = time.monotonic() + 2.0
-        while True:
-            raw_state = mem.readbytes(global_state + state_off, 1)
-            if len(raw_state) < 1:
-                raise ValueError("getgc: the GC state is unreadable")
-            if raw_state[0] != 3:
-                break
-            if time.monotonic() >= deadline:
-                raise ValueError("getgc: the GC is busy")
-            time.sleep(0.001)
-        mem.writebytes(global_state + disabled_off, b"\x01")
-        mem.writebytes(global_state + threshold_off, b"\xff" * 8)
         for attempt in range(2):
-            raw = mem.readbytes(global_state + disabled_off, white_off - disabled_off + 1)
-            if len(raw) < white_off - disabled_off + 1:
-                raise ValueError("getgc: the GC color is unreadable")
-            gcstate = raw[state_off - disabled_off]
-            white = raw[white_off - disabled_off]
+            gcstate, white = _wait_gc_pause(
+                mem, global_state, offs, "getgc"
+            )
             try:
                 count = _collect_gc_pages(
                     mem,
@@ -888,7 +924,9 @@ def _scan_markers(mem, info, offs, wanted, found, capacities):
     marked_off = offs.LuaObject.Marked
     table_size = offs.LuaTable.Size
     class_count = offs.GlobalState.GcSizeClasses
-    other = (info.get("currentwhite", 0) ^ 3) & 3
+    other = _dead_bits(
+        info.get("currentwhite", 0), info.get("gcstate", -1)
+    )
     seen = set()
     max_pages = 16384
     header_len = data_off + 8
@@ -1010,10 +1048,6 @@ class _DebugGc:
         self.mem = mem
         self.global_state = global_state
         self.offs = offs
-        self.threshold_off = offs.GlobalState.GcThreshold
-        self.disabled_off = offs.GlobalState.GcDisabled
-        self.state_off = offs.GlobalState.GcState
-        self.white_off = offs.GlobalState.CurrentWhite
         self.gcstate = 0
         self.currentwhite = 0
         self.saved_threshold = 0
@@ -1026,25 +1060,9 @@ class _DebugGc:
         )
         self.paused = True
         try:
-            deadline = time.monotonic() + 2.0
-            while True:
-                raw = self.mem.readbytes(self.global_state + self.state_off, 1)
-                if len(raw) < 1:
-                    raise ValueError("debug: the GC state is unreadable")
-                if raw[0] != 3:
-                    break
-                if time.monotonic() >= deadline:
-                    raise ValueError("debug: the GC is busy")
-                time.sleep(0.001)
-            if not self.mem.writebytes(self.global_state + self.disabled_off, b"\x01"):
-                raise ValueError("debug: the GC could not be paused")
-            if not self.mem.writebytes(self.global_state + self.threshold_off, b"\xff" * 8):
-                raise ValueError("debug: the GC could not be paused")
-            raw = self.mem.readbytes(self.global_state + self.state_off, 2)
-            if len(raw) < 2:
-                raise ValueError("debug: the GC state is unreadable")
-            self.gcstate = raw[0]
-            self.currentwhite = raw[1]
+            self.gcstate, self.currentwhite = _wait_gc_pause(
+                self.mem, self.global_state, self.offs, "debug"
+            )
         except BaseException:
             self.restore()
             raise
@@ -1107,6 +1125,7 @@ def _debug_run(mem, root, offs, body, count, callback):
             guard = _DebugGc(mem, info["global"], offs)
             guard.pause()
             info["currentwhite"] = guard.currentwhite
+            info["gcstate"] = guard.gcstate
             guards.append(guard)
         wanted = {}
         for marker in markers:
@@ -1945,12 +1964,12 @@ def debug_constant(mem, root, offs, body):
     return _debug_run(mem, root, offs, body, 2, run)
 
 
-def _collect_active_closures(mem, global_state, offs, proto, currentwhite, limit=256):
+def _collect_active_closures(mem, global_state, offs, proto, currentwhite, limit=256, gcstate=1):
     is_c_off = offs.Closure.IsC
     preload_off = offs.Closure.Preload
     proto_off = offs.Closure.Proto
     marked_off = offs.LuaObject.Marked
-    other = (currentwhite ^ 3) & 3
+    other = _dead_bits(currentwhite, gcstate)
     result = []
     for address, region, offset in _iter_gc_objects(mem, global_state, offs, 16384):
         if len(result) >= limit:
@@ -2054,7 +2073,12 @@ def debug_proto(mem, root, offs, body):
                 raise ValueError("debug.getproto: no prototype at index " + str(index))
             target = child_at(index - 1)
             addresses = _collect_active_closures(
-                mem, guard.global_state, offs, target, guard.currentwhite
+                mem,
+                guard.global_state,
+                offs,
+                target,
+                guard.currentwhite,
+                gcstate=guard.gcstate,
             )
             if safety is not None:
                 addresses = [

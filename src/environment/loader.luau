@@ -252,9 +252,9 @@ function env.httpPost(path, payload, timeout)
 		return nil, tostringfn(problem)
 	end
 	if not done then
-		local waitfor = tonumberfn(timeout) or 8
+		local waitfor = tonumberfn(timeout) or 30
 		if waitfor ~= waitfor or waitfor < 0 or waitfor == mathfn.huge then
-			waitfor = 8
+			waitfor = 30
 		end
 		timer = taskfn.delay(waitfor, function()
 			if not done then

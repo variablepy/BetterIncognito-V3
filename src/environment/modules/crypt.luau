@@ -622,7 +622,7 @@ function crypt.random(size)
 	assertfn(typefn(size) == "number", "invalid argument #1 to 'random' (number expected, got " .. typefn(size) .. ")")
 	assertfn(size >= 0 and size % 1 == 0, "invalid argument #1 to 'random' (non-negative integer expected)")
 	assertfn(size <= 1048576, "invalid argument #1 to 'random' (size too large)")
-	local body = env.bridgePost("crypt_random", { size = size }, 15, true)
+	local body = env.bridgePost("crypt_random", { size = size }, 60, true)
 	if body == nil then
 		errorfn("crypt.random: the bridge is unavailable", 2)
 	end

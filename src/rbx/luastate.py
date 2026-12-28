@@ -1265,6 +1265,12 @@ def _parse_root_value(body, context="debug"):
 def _proto_tree(mem, offs, root, context="debug"):
     if not _valid_ptr(root):
         raise ValueError(context + ": internal root is unavailable")
+    state = (getattr(mem, "pid", 0), getattr(mem, "base", 0), root)
+    cached = getattr(mem, "_proto_tree_cache", None)
+    if cached is not None and cached[0] == state:
+        head = mem.readbytes(root, 1)
+        if len(head) == 1 and head[0] == LUA_TPROTO:
+            return cached[1]
     seen = set()
     pending = [root]
     while pending:
@@ -1286,6 +1292,10 @@ def _proto_tree(mem, offs, root, context="debug"):
             if not _valid_ptr(child):
                 raise ValueError(context + ": internal root is unavailable")
             pending.append(child)
+    try:
+        mem._proto_tree_cache = (state, seen)
+    except Exception:
+        pass
     return seen
 
 
@@ -1743,6 +1753,7 @@ def debug_upvalue(mem, root, offs, body):
         raise ValueError("debug: invalid upvalue request")
     context = "debug.getupvalue" if mode == "get" else "debug.setupvalue"
     index = _debug_index(body, "debug: invalid upvalue index")
+    checked = body.get("checked") is True
 
     def run(channels, vm, guard):
         safety = _debug_safety(mem, offs, body, context)
@@ -1752,12 +1763,14 @@ def debug_upvalue(mem, root, offs, body):
             raise ValueError("debug.getupvalue: function expected")
         closure_addr = payload
         if safety is not None and safety.closure_internal(closure_addr):
+            if checked:
+                return "2"
             if mode == "set":
                 raise ValueError("debug.setupvalue: internal function is protected")
             return "0"
         is_c, count = _closure_fields(mem, offs, closure_addr)
         if index < 1 or index > count:
-            return "0"
+            return "2" if checked else "0"
         base_off = (
             offs.Closure.CUpvalues
             if is_c
@@ -1781,6 +1794,57 @@ def debug_upvalue(mem, root, offs, body):
         if not _barrier_upvalue(mem, offs, guard, closure_addr, container):
             raise ValueError("debug.setupvalue: the value could not be written")
         return "1"
+
+    return _debug_run(mem, root, offs, body, 2, run)
+
+
+def debug_upvalues(mem, root, offs, body):
+    def run(channels, vm, guard):
+        safety = _debug_safety(mem, offs, body, "debug.getupvalues")
+        raw = _channel_read(mem, channels[0])
+        payload, tag = _tvalue_parts(raw)
+        if tag != LUA_TFUNCTION or not _valid_ptr(payload):
+            raise ValueError("debug.getupvalues: function expected")
+        if safety is not None and safety.closure_internal(payload):
+            return "0"
+        is_c, count = _closure_fields(mem, offs, payload)
+        if is_c:
+            raise ValueError("debug.getupvalues: C closures are not supported")
+        if count <= 0:
+            return "0"
+        buffer_addr = channels[1]["table"]
+        array = channels[1]["array"]
+        size_raw = mem.readbytes(buffer_addr + offs.LuaTable.SizeArray, 4)
+        if len(size_raw) < 4:
+            raise ValueError("debug.getupvalues: the buffer has no array part")
+        capacity = struct.unpack("<i", size_raw)[0]
+        if not _valid_ptr(array) or capacity <= 1:
+            raise ValueError("debug.getupvalues: the buffer has no array part")
+        limit = capacity - 1
+        if limit > count:
+            limit = count
+        values = []
+        slot = payload + offs.Closure.UpRefs
+        for index in range(limit):
+            target, _container = _upvalue_target(mem, offs, slot + index * 16)
+            if target == 0:
+                break
+            value = mem.readbytes(target, 16)
+            if len(value) < 16:
+                raise ValueError("debug.getupvalues: the value could not be read")
+            if safety is not None:
+                value = safety.filter_tvalue(value)
+            values.append(value)
+        written = len(values)
+        if written > 0:
+            if not mem.writebytes(array + 16, b"".join(values)):
+                raise ValueError("debug.getupvalues: the values could not be copied")
+            marked_off = offs.LuaObject.Marked
+            if not _write_barrier(
+                mem, offs, guard.global_state, buffer_addr, marked_off, guard.gcstate
+            ):
+                raise ValueError("debug.getupvalues: the values could not be copied")
+        return str(written)
 
     return _debug_run(mem, root, offs, body, 2, run)
 
@@ -1975,7 +2039,7 @@ def debug_proto(mem, root, offs, body):
 
         if mode == "proto_inactive":
             if index < 1 or index > count:
-                raise ValueError("debug.getproto: the prototype index is out of range")
+                raise ValueError("debug.getproto: no prototype at index " + str(index))
             _write_meta_channel(
                 mem,
                 offs,
@@ -1987,7 +2051,7 @@ def debug_proto(mem, root, offs, body):
 
         if mode == "proto_active":
             if index < 1 or index > count:
-                raise ValueError("debug.getproto: the prototype index is out of range")
+                raise ValueError("debug.getproto: no prototype at index " + str(index))
             target = child_at(index - 1)
             addresses = _collect_active_closures(
                 mem, guard.global_state, offs, target, guard.currentwhite
@@ -1998,7 +2062,12 @@ def debug_proto(mem, root, offs, body):
                     for address in addresses
                     if safety.closure_collectible(address)
                 ]
-            return str(_write_functions_channel(mem, offs, guard, channels[1], addresses))
+            found = _write_functions_channel(mem, offs, guard, channels[1], addresses)
+            if found == 0 and body.get("child") is True:
+                _write_meta_channel(
+                    mem, offs, guard, channels[1], [_proto_meta(mem, offs, target)]
+                )
+            return str(found)
 
         if mode == "proto_list":
             metas = []
@@ -2029,7 +2098,7 @@ def debug_proto(mem, root, offs, body):
                 raise ValueError("debug.getproto: the prototype could not be attached")
 
         if index < 1 or index > count:
-            raise ValueError("debug.getproto: the prototype index is out of range")
+            raise ValueError("debug.getproto: no prototype at index " + str(index))
         shell_raw = _channel_read(mem, channels[1])
         shell_addr, shell_tag = _tvalue_parts(shell_raw)
         if shell_tag != LUA_TFUNCTION or not _valid_ptr(shell_addr):

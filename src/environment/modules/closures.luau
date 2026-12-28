@@ -384,7 +384,7 @@ env.register("loadstring", function(source, chunkname)
 	end
 
 	local path = "/chunk?c=" .. piece.Name .. "&n=" .. env.urlEncode("=" .. display)
-	local body, code = env.httpPost(path, source, 8)
+	local body, code = env.httpPost(path, source, 60)
 	if code == 200 then
 		local ok, chunk = pcall(env.rawrequire, env.unwrap(piece))
 		if ok and typefn(chunk) == "function" then

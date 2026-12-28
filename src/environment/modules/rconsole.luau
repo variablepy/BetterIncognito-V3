@@ -88,7 +88,7 @@ local function input()
 		end
 	end)
 	if not ok then
-		pcallfn(post, "rconsoleinput", { operation = "cancel", id = id }, 2)
+		pcallfn(post, "rconsoleinput", { operation = "cancel", id = id }, 10)
 		errorfn("rconsoleinput: " .. tostringfn(result), 2)
 	end
 	return result

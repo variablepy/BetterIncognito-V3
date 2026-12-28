@@ -94,7 +94,7 @@ local function debugchannel(compact, index, capacity)
 end
 
 local function debugfetch(operation, payload, timeout)
-	local body, problem = env.bridgePost(operation, payload, timeout or 30, true)
+	local body, problem = env.bridgePost(operation, payload, timeout or 60, true)
 	if body == nil then
 		errorfn(problem, 0)
 	end
@@ -139,7 +139,7 @@ local function debug_meta(target)
 		token = token,
 		capacities = { 2, 10 },
 		mode = "proto_meta",
-	}, 30)
+	}, 60)
 	first[2] = nil
 	if not ok or body ~= "1" then
 		buffer[1] = nil
@@ -195,7 +195,7 @@ local function debug_nups(fn)
 	local ok, result = pcallfn(debugfetch, "debug_nups", guard_request({
 		token = token,
 		capacities = { 2 },
-	}), 30)
+	}), 60)
 	channel[2] = nil
 	if not ok then
 		errorfn(result, 0)
@@ -356,14 +356,6 @@ local function upvalue_target(fn, context)
 		errorfn("debug." .. context .. ": bad argument #1 (invalid stack level)", 3)
 	end
 	errorfn("debug." .. context .. ": bad argument #1 (function or level expected, got " .. typefn(fn) .. ")", 3)
-end
-
-local function upvalue_count(fn, context)
-	local count = debug_nups(fn)
-	if count < 0 then
-		errorfn("debug." .. context .. ": C closures are not supported", 3)
-	end
-	return count
 end
 
 local function debug_getinfo(target, options)
@@ -585,35 +577,26 @@ local function debug_getupvalues(fn)
 	if debug_is_c(fn) then
 		errorfn("debug.getupvalues: C closures are not supported", 2)
 	end
-	local count = upvalue_count(fn, "getupvalues")
-	if count == 0 then
-		return {}
+	local token, compact = debugtoken()
+	local first = debugchannel(compact, 1, 2)
+	local buffer = debugchannel(compact, 2, 257)
+	first[2] = fn
+	local request = guard_request({
+		token = token,
+		capacities = { 2, 257 },
+	})
+	local ok, body = pcallfn(debugfetch, "debug_upvalues", request, 60)
+	first[2] = nil
+	if not ok then
+		buffer[1] = nil
+		errorfn("debug.getupvalues: " .. tostringfn(body), 2)
 	end
+	local count = tonumberfn(body) or 0
 	local result = tablecreate(count)
 	for index = 1, count do
-		local token, compact = debugtoken()
-		local first = debugchannel(compact, 1, 2)
-		local second = debugchannel(compact, 2, 2)
-		first[2] = fn
-		second[2] = false
-		local request = guard_request({
-			token = token,
-			capacities = { 2, 2 },
-			mode = "get",
-			index = index,
-		})
-		local ok, body = pcallfn(debugfetch, "debug_upvalue", request, 30)
-		first[2] = nil
-		local value = second[2]
-		second[2] = nil
-		if not ok then
-			errorfn("debug.getupvalues: " .. tostringfn(body), 2)
-		end
-		if body ~= "1" then
-			break
-		end
-		result[index] = value
+		result[index] = buffer[index + 1]
 	end
+	buffer[1] = nil
 	return result
 end
 
@@ -638,7 +621,7 @@ local function debug_getconstants(fn)
 	else
 		first[2] = fn
 	end
-	local ok, body = pcallfn(debugfetch, "debug_constants", request, 30)
+	local ok, body = pcallfn(debugfetch, "debug_constants", request, 60)
 	first[2] = nil
 	if not ok then
 		buffer[1] = nil
@@ -660,8 +643,17 @@ local function slot_index(value, context, position)
 	return number
 end
 
+local proto_counts = setmetatablefn({}, { __mode = "k" })
+
 local function proto_count(fn, context)
 	local meta = meta_for(fn)
+	if meta ~= nil and typefn(meta.childcount) == "number" then
+		return meta.childcount
+	end
+	local cached = proto_counts[fn]
+	if cached ~= nil then
+		return cached
+	end
 	local token, compact = debugtoken()
 	local channel = debugchannel(compact, 1, 2)
 	local request = guard_request({
@@ -674,13 +666,14 @@ local function proto_count(fn, context)
 	else
 		channel[2] = fn
 	end
-	local ok, body = pcallfn(debugfetch, "debug_proto", request, 30)
+	local ok, body = pcallfn(debugfetch, "debug_proto", request, 60)
 	channel[2] = nil
 	if not ok then
 		errorfn(body, 2)
 	end
 	local count = tonumberfn(body)
 	assertfn(count and count >= 0, "debug." .. context .. ": invalid bridge response (" .. stringsub(tostringfn(body), 1, 48) .. ")")
+	proto_counts[fn] = count
 	return count
 end
 
@@ -709,7 +702,7 @@ local function debug_getprotos(fn)
 		first[2] = fn
 	end
 	local owner = meta ~= nil and meta.owner or fn
-	local ok, body = pcallfn(debugfetch, "debug_proto", request, 30)
+	local ok, body = pcallfn(debugfetch, "debug_proto", request, 60)
 	first[2] = nil
 	if not ok then
 		buffer[1] = nil
@@ -725,36 +718,6 @@ local function debug_getprotos(fn)
 end
 
 local function debug_getproto(fn, index, activated)
-	local function child_meta(target, position)
-		local targetmeta = meta_for(target)
-		local token, compact = debugtoken()
-		local first = debugchannel(compact, 1, 2)
-		local buffer = debugchannel(compact, 2, 10)
-		local request = guard_request({
-			token = token,
-			capacities = { 2, 10 },
-			mode = "proto_inactive",
-			index = position,
-		})
-		if targetmeta ~= nil then
-			request.proto = targetmeta.addr
-		else
-			first[2] = target
-		end
-		local ok, body = pcallfn(debugfetch, "debug_proto", request, 30)
-		first[2] = nil
-		if not ok then
-			buffer[1] = nil
-			return nil
-		end
-		local child = read_meta_channel(buffer, 2)
-		buffer[1] = nil
-		if typefn(child.addr) ~= "number" then
-			return nil
-		end
-		return child
-	end
-
 	local function shell_for(nups)
 		local loader = env.getfunc and env.getfunc("loadstring")
 		if typefn(loader) ~= "function" then
@@ -799,7 +762,7 @@ local function debug_getproto(fn, index, activated)
 			first[2] = target
 		end
 		second[2] = shell
-		local ok, body = pcallfn(debugfetch, "debug_proto", request, 30)
+		local ok, body = pcallfn(debugfetch, "debug_proto", request, 60)
 		first[2] = nil
 		second[2] = nil
 		if not ok then
@@ -817,8 +780,6 @@ local function debug_getproto(fn, index, activated)
 	if meta == nil and debug_is_c(fn) then
 		errorfn("debug.getproto: C closures are not supported", 2)
 	end
-	local count = proto_count(fn, "getproto")
-	assertfn(index <= count, "debug.getproto: no prototype at index " .. tostringfn(index))
 	if activated then
 		local token, compact = debugtoken()
 		local first = debugchannel(compact, 1, 2)
@@ -828,13 +789,14 @@ local function debug_getproto(fn, index, activated)
 			capacities = { 2, 257 },
 			mode = "proto_active",
 			index = index,
+			child = true,
 		})
 		if meta ~= nil then
 			request.proto = meta.addr
 		else
 			first[2] = fn
 		end
-		local ok, body = pcallfn(debugfetch, "debug_proto", request, 30)
+		local ok, body = pcallfn(debugfetch, "debug_proto", request, 60)
 		first[2] = nil
 		if not ok then
 			buffer[1] = nil
@@ -845,10 +807,13 @@ local function debug_getproto(fn, index, activated)
 		for position = 1, found do
 			result[position] = buffer[position + 1]
 		end
-		buffer[1] = nil
+		local child = nil
 		if found == 0 then
-			local child = child_meta(fn, index)
-			local nups = child ~= nil and tonumberfn(child.nups) or nil
+			child = read_meta_channel(buffer, 2)
+		end
+		buffer[1] = nil
+		if child ~= nil and typefn(child.addr) == "number" then
+			local nups = tonumberfn(child.nups)
 			if nups ~= nil then
 				local shell = shell_for(nups)
 				if shell ~= nil and attach(fn, index, shell) then
@@ -872,7 +837,7 @@ local function debug_getproto(fn, index, activated)
 	else
 		first[2] = fn
 	end
-	local ok, body = pcallfn(debugfetch, "debug_proto", request, 30)
+	local ok, body = pcallfn(debugfetch, "debug_proto", request, 60)
 	first[2] = nil
 	if not ok then
 		buffer[1] = nil
@@ -887,7 +852,7 @@ local function debug_getproto(fn, index, activated)
 	return make_proxy(child, owner)
 end
 
-local function debug_upvalue_request(mode, target, index, value)
+local function debug_upvalue_request(mode, target, index, value, checked)
 	local token, compact = debugtoken()
 	local first = debugchannel(compact, 1, 2)
 	local second = debugchannel(compact, 2, 2)
@@ -898,13 +863,18 @@ local function debug_upvalue_request(mode, target, index, value)
 		capacities = { 2, 2 },
 		mode = mode,
 		index = index,
+		checked = checked,
 	})
-	local ok, result = pcallfn(debugfetch, "debug_upvalue", request, 30)
+	local ok, result = pcallfn(debugfetch, "debug_upvalue", request, 60)
 	first[2] = nil
 	local answer = second[2]
 	second[2] = nil
 	if not ok then
 		errorfn("debug: " .. tostringfn(result), 2)
+	end
+	if checked and result == "2" then
+		local name = mode == "get" and "getupvalue" or "setupvalue"
+		errorfn("debug." .. name .. ": invalid upvalue index " .. tostringfn(index), 3)
 	end
 	if result ~= "1" then
 		return nil
@@ -938,7 +908,7 @@ local function debug_stack_request(mode, thread, level, index, value, wrapper)
 	if index ~= nil then
 		request.index = index
 	end
-	local ok, result = pcallfn(debugfetch, "debug_stack", request, 30)
+	local ok, result = pcallfn(debugfetch, "debug_stack", request, 60)
 	first[2] = nil
 	first[3] = nil
 	first[4] = nil
@@ -976,11 +946,10 @@ local function debug_getupvalue(fn, index)
 		end
 		return nil
 	end
-	local count = debug_is_c(fn) and 0 or upvalue_count(fn, "getupvalue")
-	if index > count then
+	if debug_is_c(fn) then
 		errorfn("debug.getupvalue: invalid upvalue index " .. tostringfn(index), 2)
 	end
-	return debug_upvalue_request("get", fn, index, false)
+	return debug_upvalue_request("get", fn, index, false, true)
 end
 
 local function debug_setupvalue(fn, index, value)
@@ -990,11 +959,10 @@ local function debug_setupvalue(fn, index, value)
 		errorfn("debug.setupvalue: inactive prototype has no bound upvalues", 2)
 	end
 	index = slot_index(index, "setupvalue")
-	local count = debug_is_c(fn) and 0 or upvalue_count(fn, "setupvalue")
-	if index > count then
+	if debug_is_c(fn) then
 		errorfn("debug.setupvalue: invalid upvalue index " .. tostringfn(index), 2)
 	end
-	debug_upvalue_request("set", fn, index, value)
+	debug_upvalue_request("set", fn, index, value, true)
 end
 
 local function debug_constant_request(mode, target, index, value)
@@ -1014,7 +982,7 @@ local function debug_constant_request(mode, target, index, value)
 		first[2] = target
 	end
 	second[2] = value
-	local ok, result = pcallfn(debugfetch, "debug_constant", request, 30)
+	local ok, result = pcallfn(debugfetch, "debug_constant", request, 60)
 	first[2] = nil
 	local answer = second[2]
 	second[2] = nil
@@ -1121,7 +1089,7 @@ local function debug_patchchunk(chunk, chunkname)
 		token = token,
 		capacities = { 4 },
 	})
-	local ok, result = pcallfn(debugfetch, "debug_source", request, 30)
+	local ok, result = pcallfn(debugfetch, "debug_source", request, 60)
 	channel[2] = nil
 	channel[3] = nil
 	if not ok then
@@ -1148,7 +1116,7 @@ local raw_getmetatable, raw_setmetatable = (function(selectfn)
 			token = token,
 			capacities = { 2, 2 },
 		})
-		local ok, body = pcallfn(debugfetch, "rawmt_get", request, 30)
+		local ok, body = pcallfn(debugfetch, "rawmt_get", request, 60)
 		first[2] = nil
 		if not ok then
 			second[1] = nil
@@ -1190,7 +1158,7 @@ local raw_getmetatable, raw_setmetatable = (function(selectfn)
 			token = token,
 			capacities = { 2, 2 },
 		})
-		local ok, body = pcallfn(debugfetch, "rawmt_set", request, 30)
+		local ok, body = pcallfn(debugfetch, "rawmt_set", request, 60)
 		first[2] = nil
 		second[2] = nil
 		second[1] = nil

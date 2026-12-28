@@ -76,7 +76,7 @@ env.register("request", function(options)
 	if payload.headers["Fingerprint"] == nil and payload.headers["fingerprint"] == nil then
 		payload.headers["Fingerprint"] = env.getfunc("gethwid")()
 	end
-	local body, problem = env.bridgePost("request", payload, nil, true)
+	local body, problem = env.bridgePost("request", payload, 60, true)
 	if body == nil then
 		return {
 			Success = false,
@@ -160,7 +160,7 @@ local function httpfetch(url, nocache)
 	if nocache == true then
 		payload.nocache = true
 	end
-	local body, problem = env.bridgePost("request", payload, nil, true)
+	local body, problem = env.bridgePost("request", payload, 60, true)
 	if body == nil then
 		miscError("httpget failed: " .. miscTostring(problem), 2)
 	end
@@ -565,7 +565,7 @@ do
 		end
 
 		function methods:Close()
-			env.bridgePost("messagebox_close", { id = boxId }, 8, true)
+			env.bridgePost("messagebox_close", { id = boxId }, 30, true)
 		end
 
 		methods.Destroy = methods.Close
@@ -615,7 +615,7 @@ env.register("getgc", function(includetables)
 		include_tables = include,
 		token = token,
 		root = root,
-	}, 15)
+	}, 60)
 	local count = miscTonumber(body)
 	if miscType(count) ~= "number" or count ~= count or count < 0 or count > getgccapacity or count ~= miscMathFloor(count) then
 		miscError("getgc: invalid bridge response", 2)

@@ -315,13 +315,13 @@ local connectionMeta = {
 
 local function closeRemote(id, wait)
 	if wait then
-		pcallfn(wsCall, "ws_close", id, 8)
+		pcallfn(wsCall, "ws_close", id, 30)
 	elseif taskfn ~= nil and taskfn.spawn ~= nil then
 		taskfn.spawn(function()
-			pcallfn(wsCall, "ws_close", id, 8)
+			pcallfn(wsCall, "ws_close", id, 30)
 		end)
 	else
-		pcallfn(wsCall, "ws_close", id, 8)
+		pcallfn(wsCall, "ws_close", id, 30)
 	end
 end
 
@@ -351,7 +351,7 @@ local function pollOnce(state)
 		finalize(state, "WebSocket: the connection was superseded", false, true)
 		return
 	end
-	local body, problem, status = wsCall("ws_poll", state.id, 8)
+	local body, problem, status = wsCall("ws_poll", state.id, 30)
 	if state.finalized then
 		return
 	end
@@ -430,7 +430,7 @@ end
 
 local function websocketConnect(url)
 	validateUrl(url)
-	local id, problem = wsCall("ws_connect", url, 15)
+	local id, problem = wsCall("ws_connect", url, 45)
 	if id == nil then
 		errorfn("WebSocket.connect: " .. tostringfn(problem), 2)
 	end
@@ -459,7 +459,7 @@ local function websocketConnect(url)
 		if state.finalized then
 			errorfn("WebSocket:Send: the connection is not open", 2)
 		end
-		local ok, sendProblem = wsCall("ws_send", state.id .. "\n" .. data, 8)
+		local ok, sendProblem = wsCall("ws_send", state.id .. "\n" .. data, 30)
 		if ok == nil then
 			errorfn(tostringfn(sendProblem), 2)
 		end

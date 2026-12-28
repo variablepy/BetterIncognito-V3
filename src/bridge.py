@@ -655,7 +655,7 @@ def wsopen(url):
     if parts.query:
         path += "?" + parts.query
     key = base64.b64encode(os.urandom(16)).decode("ascii")
-    sock = socket.create_connection((host, port), timeout=10)
+    sock = socket.create_connection((host, port), timeout=30)
     client = None
     try:
         if secure:
@@ -742,9 +742,9 @@ def _get_http_conn(scheme, netloc):
         return conn, pool, key
     import http.client
     if scheme == "https":
-        conn = http.client.HTTPSConnection(netloc, timeout=30)
+        conn = http.client.HTTPSConnection(netloc, timeout=60)
     else:
-        conn = http.client.HTTPConnection(netloc, timeout=30)
+        conn = http.client.HTTPConnection(netloc, timeout=60)
     pool[key] = conn
     return conn, pool, key
 
@@ -1807,6 +1807,7 @@ routes = {
     "getgc": lambda body: getgc_objects(body),
     "debug_nups": lambda body: debug_call(luastate.debug_nups, body),
     "debug_upvalue": lambda body: debug_call(luastate.debug_upvalue, body),
+    "debug_upvalues": lambda body: debug_call(luastate.debug_upvalues, body),
     "debug_constants": lambda body: debug_call(luastate.debug_constants, body),
     "debug_constant": lambda body: debug_call(luastate.debug_constant, body),
     "debug_proto": lambda body: debug_call(luastate.debug_proto, body),
@@ -1817,6 +1818,11 @@ routes = {
 }
 
 class handler(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+    disable_nagle_algorithm = True
+    wbufsize = 65536
+    timeout = 300
+
     def log_message(self, fmt, *args):
         return
 
@@ -1829,6 +1835,9 @@ class handler(BaseHTTPRequestHandler):
     def send(self, code, payload, contenttype="text/plain"):
         body = payload if isinstance(payload, bytes) else str(payload).encode("utf-8")
         self.send_response(code)
+        if code == 204:
+            self.end_headers()
+            return
         self.send_header("Content-Type", contenttype)
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()

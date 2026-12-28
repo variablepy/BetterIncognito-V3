@@ -61,7 +61,7 @@ local function expectString(value, message)
 end
 
 local function request(prefix, operation, payload)
-	local ok, body, problem = pcallfn(env.bridgePost, operation, payload, 8, "soft")
+	local ok, body, problem = pcallfn(env.bridgePost, operation, payload, 30, "soft")
 	if not ok then
 		errorfn(prefix .. ": " .. tostringfn(body), 3)
 	end

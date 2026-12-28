@@ -294,7 +294,7 @@ env.register("fireclickdetector", function(detector, distance, event_name)
 				distance = sformat("%.9g", distance),
 				event = event_name,
 			},
-			15
+			60
 		)
 	end
 	clickcleanup(folder)
@@ -330,7 +330,7 @@ env.register("fireproximityprompt", function(prompt)
 	local ok = false
 	local body = nil
 	if prepared then
-		ok, body = pcallfn(env.bridgePost, "fireproximityprompt", { id = id }, 15)
+		ok, body = pcallfn(env.bridgePost, "fireproximityprompt", { id = id }, 60)
 	end
 	clickcleanup(folder)
 
@@ -387,7 +387,7 @@ env.register("firetouchinterest", function(part1, part2, toggle)
 	local ok = false
 	local body = nil
 	if prepared then
-		ok, body = pcallfn(env.bridgePost, "firetouchinterest", { id = id, state = state }, 15)
+		ok, body = pcallfn(env.bridgePost, "firetouchinterest", { id = id, state = state }, 60)
 	end
 	clickcleanup(folder)
 
@@ -434,7 +434,7 @@ local function collectstates(mode, includeCore, candidates)
 			mode = mode,
 			folder = name,
 			include_core = includeCore == true,
-		}, 15)
+		}, 60)
 	end)
 	local out = {}
 	if typefn(body) == "string" and body ~= "" then

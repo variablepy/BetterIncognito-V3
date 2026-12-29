@@ -5,10 +5,12 @@ local stringfind = string.find
 local tostringfn = tostring
 local tonumberfn = tonumber
 local mathfloor = math.floor
+local mathhuge = math.huge
 local tablecreate = table.create
 local tableconcat = table.concat
 local unpackfn = table.unpack or unpack
 local assertfn = assert
+local pairsfn = pairs
 local typefn = type
 local pcallfn = pcall
 local errorfn = error
@@ -566,6 +568,143 @@ local function debug_getinfo(target, options)
 		return result
 	end
 	errorfn("debug.getinfo: function or proto expected", 2)
+end
+
+local function debug_setinfo(target, info)
+	if typefn(info) ~= "table" then
+		errorfn("invalid argument #2 to 'debug.setinfo' (table expected)", 2)
+	end
+	local name = info.name
+	if name ~= nil and typefn(name) ~= "string" then
+		errorfn("debug.setinfo: invalid type for 'name' (string expected, got " .. typefn(name) .. ")", 2)
+	end
+	local source = info.source
+	if source ~= nil and typefn(source) ~= "string" then
+		errorfn("debug.setinfo: invalid type for 'source' (string expected, got " .. typefn(source) .. ")", 2)
+	end
+	local short_src = info.short_src
+	if short_src ~= nil and typefn(short_src) ~= "string" then
+		errorfn("debug.setinfo: invalid type for 'short_src' (string expected, got " .. typefn(short_src) .. ")", 2)
+	end
+	local currentline = info.currentline
+	if currentline ~= nil then
+		if typefn(currentline) ~= "number" then
+			errorfn("debug.setinfo: invalid type for 'currentline' (number expected, got " .. typefn(currentline) .. ")", 2)
+		end
+		if currentline ~= currentline or currentline == mathhuge or currentline == -mathhuge then
+			errorfn("debug.setinfo: invalid type for 'currentline' (finite number expected)", 2)
+		end
+		currentline = mathfloor(currentline)
+	end
+	local linedefined = info.linedefined
+	if linedefined ~= nil then
+		if typefn(linedefined) ~= "number" then
+			errorfn("debug.setinfo: invalid type for 'linedefined' (number expected, got " .. typefn(linedefined) .. ")", 2)
+		end
+		if linedefined ~= linedefined or linedefined == mathhuge or linedefined == -mathhuge then
+			errorfn("debug.setinfo: invalid type for 'linedefined' (finite number expected)", 2)
+		end
+		linedefined = mathfloor(linedefined)
+	end
+	if source == nil and short_src ~= nil and short_src ~= "" then
+		source = "=" .. short_src
+	end
+	local line = currentline
+	if line == nil then
+		line = linedefined
+	end
+	local meta = meta_for(target)
+	local fn = nil
+	if meta == nil then
+		if typefn(target) == "function" then
+			fn = actual_function(target)
+		elseif typefn(target) == "number" then
+			if target ~= mathfloor(target) or target < 1 then
+				errorfn("debug.setinfo: invalid function or stack level", 2)
+			end
+			local resolved = chunkresolve ~= nil and chunkresolve(target, 3, nil) or nil
+			if resolved == nil then
+				errorfn("debug.setinfo: invalid function or stack level", 2)
+			end
+			fn = resolved.nativefn or resolved.fn
+		else
+			errorfn("debug.setinfo: function or level expected", 2)
+		end
+	end
+	if name == nil and source == nil and line == nil then
+		return
+	end
+	local token, compact = debugtoken()
+	local channel = debugchannel(compact, 1, 4)
+	if meta == nil then
+		channel[2] = fn
+	end
+	if name ~= nil then
+		channel[3] = name
+	end
+	if source ~= nil then
+		channel[4] = source
+	end
+	local request = guard_request({
+		token = token,
+		capacities = { 4 },
+	})
+	if meta ~= nil then
+		request.proto = meta.addr
+	end
+	if name ~= nil then
+		request.name = true
+	end
+	if source ~= nil then
+		request.source = true
+	end
+	if line ~= nil then
+		request.linedefined = line
+	end
+	local ok, result = pcallfn(debugfetch, "debug_setinfo", request, 60)
+	channel[2] = nil
+	channel[3] = nil
+	channel[4] = nil
+	if not ok then
+		errorfn(tostringfn(result), 2)
+	end
+	for key in pairsfn(meta_cache) do
+		meta_cache[key] = nil
+	end
+	local proto_addr = tonumberfn(result) or 0
+	if meta ~= nil then
+		if name ~= nil then
+			meta.name = name
+		end
+		if source ~= nil then
+			meta.source = source
+		end
+		if line ~= nil then
+			meta.linedefined = line
+		end
+	end
+	if proto_addr ~= 0 then
+		for _, item in pairsfn(proto_data) do
+			if item ~= meta and item.addr == proto_addr then
+				if name ~= nil then
+					item.name = name
+				end
+				if source ~= nil then
+					item.source = source
+				end
+				if line ~= nil then
+					item.linedefined = line
+				end
+			end
+		end
+	end
+	if fn ~= nil and meta == nil and source ~= nil then
+		local record = record_for(fn)
+		if record ~= nil then
+			record.raw = source
+			record.source = chunkid(source)
+		end
+	end
 end
 
 local function debug_isvalidlevel(level)
@@ -1216,6 +1355,7 @@ local debug_proxy = setmetatablefn({
 	getcallstack = debug_getcallstack,
 	isvalidlevel = debug_isvalidlevel,
 	is_valid_level = debug_isvalidlevel,
+	setinfo = debug_setinfo,
 	getmetatable = raw_getmetatable,
 	setmetatable = raw_setmetatable,
 }, { __index = debugbase })
@@ -1233,6 +1373,7 @@ env.register("getprotos", debug_getprotos)
 env.register("getinfo", debug_getinfo)
 env.register("getcallstack", debug_getcallstack)
 env.register("isvalidlevel", debug_isvalidlevel)
+env.register("setinfo", debug_setinfo)
 env.register("getrawmetatable", raw_getmetatable)
 env.register("setrawmetatable", raw_setmetatable)
 end

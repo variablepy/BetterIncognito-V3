@@ -2190,6 +2190,90 @@ def debug_source(mem, root, offs, body):
     return _debug_run(mem, root, offs, body, 1, run)
 
 
+def debug_setinfo(mem, root, offs, body):
+    def run(channels, vm, guard):
+        safety = _debug_safety(mem, offs, body, "debug.setinfo")
+        proto = _requested_proto(mem, offs, body)
+        closure = 0
+        is_c = False
+        if proto is None:
+            raw = _channel_read(mem, channels[0], 2)
+            payload, tag = _tvalue_parts(raw)
+            if tag != LUA_TFUNCTION or not _valid_ptr(payload):
+                raise ValueError("debug.setinfo: function expected")
+            closure = payload
+            is_c, _count = _closure_fields(mem, offs, closure)
+            if not is_c:
+                proto = _closure_proto(mem, offs, closure)
+        if safety is not None and proto is not None and safety.proto_internal(proto):
+            raise ValueError("debug.setinfo: internal prototype is protected")
+        want_name = body.get("name") is True
+        want_source = body.get("source") is True
+        name_ptr = 0
+        source_ptr = 0
+        if want_name:
+            raw = _channel_read(mem, channels[0], 3)
+            payload, tag = _tvalue_parts(raw)
+            if tag != LUA_TSTRING or not _string_pointer(mem, offs, payload):
+                raise ValueError("debug.setinfo: invalid type for 'name' (string expected)")
+            name_ptr = payload
+        if want_source:
+            raw = _channel_read(mem, channels[0], 4)
+            payload, tag = _tvalue_parts(raw)
+            if tag != LUA_TSTRING or not _string_pointer(mem, offs, payload):
+                raise ValueError("debug.setinfo: invalid type for 'source' (string expected)")
+            source_ptr = payload
+        linedefined = _debug_integer(
+            body,
+            "linedefined",
+            "debug.setinfo: invalid type for 'linedefined' (number expected)",
+            required=False,
+        )
+        if linedefined is not None and (
+            linedefined < -0x80000000 or linedefined > 0x7FFFFFFF
+        ):
+            raise ValueError(
+                "debug.setinfo: invalid type for 'linedefined' (number out of range)"
+            )
+        if is_c:
+            if want_name:
+                if not mem.writeptr(closure + offs.Closure.DebugName, name_ptr):
+                    raise ValueError(
+                        "debug.setinfo: the function name could not be written"
+                    )
+                if not _gray_container(mem, offs, guard, closure):
+                    raise ValueError(
+                        "debug.setinfo: the function name could not be written"
+                    )
+            return "0"
+        if not _valid_ptr(proto):
+            raise ValueError("debug.setinfo: function expected")
+        head = mem.readbytes(proto, 1)
+        if len(head) < 1 or head[0] != LUA_TPROTO:
+            raise ValueError("debug.setinfo: the prototype is no longer available")
+        if want_name:
+            field = proto + offs.Proto.DebugName
+            stored = (name_ptr - field) & _MASK64
+            if not mem.writeptr(field, stored):
+                raise ValueError("debug.setinfo: the function name could not be written")
+        if want_source:
+            field = proto + offs.Proto.Source
+            stored = (source_ptr ^ field) & _MASK64
+            if not mem.writeptr(field, stored):
+                raise ValueError(
+                    "debug.setinfo: the function source could not be written"
+                )
+        if linedefined is not None:
+            if not mem.writeint(proto + offs.Proto.LineDefined, linedefined):
+                raise ValueError("debug.setinfo: the function line could not be written")
+        if want_name or want_source:
+            if not _gray_container(mem, offs, guard, proto):
+                raise ValueError("debug.setinfo: the function info could not be written")
+        return str(proto)
+
+    return _debug_run(mem, root, offs, body, 1, run)
+
+
 _RAWMT_SCHEMES = ("sub", "plain", "xor", "rsub", "add")
 
 

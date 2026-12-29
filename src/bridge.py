@@ -1813,6 +1813,7 @@ routes = {
     "debug_proto": lambda body: debug_call(luastate.debug_proto, body),
     "debug_stack": lambda body: debug_call(luastate.debug_stack, body),
     "debug_source": lambda body: debug_call(luastate.debug_source, body),
+    "debug_setinfo": lambda body: debug_call(luastate.debug_setinfo, body),
     "rawmt_get": lambda body: debug_call(luastate.rawmt_get, body),
     "rawmt_set": lambda body: debug_call(luastate.rawmt_set, body),
 }

@@ -568,6 +568,32 @@ local function debug_getinfo(target, options)
 	errorfn("debug.getinfo: function or proto expected", 2)
 end
 
+local function debug_isvalidlevel(level)
+	assertfn(typefn(level) == "number", "isvalidlevel: number expected")
+	if level < 1 or level % 1 ~= 0 then
+		return false
+	end
+	return debug_info(level + 1, "f") ~= nil
+end
+
+local function debug_getcallstack(level)
+	local start = typefn(level) == "number" and level or 1
+	if start < 1 then
+		start = 1
+	end
+	local stack = {}
+	local depth = start + 1
+	while true do
+		local fn = debug_info(depth, "f")
+		if fn == nil then
+			break
+		end
+		stack[#stack + 1] = { func = fn, currentline = debug_info(depth, "l") }
+		depth += 1
+	end
+	return stack
+end
+
 local function debug_getupvalues(fn)
 	fn = upvalue_target(fn, "getupvalues")
 	local meta = meta_for(fn)
@@ -1187,6 +1213,9 @@ local debug_proxy = setmetatablefn({
 	setconstant = debug_setconstant,
 	getstack = debug_getstack,
 	setstack = debug_setstack,
+	getcallstack = debug_getcallstack,
+	isvalidlevel = debug_isvalidlevel,
+	is_valid_level = debug_isvalidlevel,
 	getmetatable = raw_getmetatable,
 	setmetatable = raw_setmetatable,
 }, { __index = debugbase })
@@ -1202,6 +1231,8 @@ env.register("setstack", debug_setstack)
 env.register("getproto", debug_getproto)
 env.register("getprotos", debug_getprotos)
 env.register("getinfo", debug_getinfo)
+env.register("getcallstack", debug_getcallstack)
+env.register("isvalidlevel", debug_isvalidlevel)
 env.register("getrawmetatable", raw_getmetatable)
 env.register("setrawmetatable", raw_setmetatable)
 end

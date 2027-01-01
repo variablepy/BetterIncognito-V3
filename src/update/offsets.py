@@ -1,7 +1,9 @@
 from dataclasses import dataclass, fields
 from typing import ClassVar
 
-CLIENT_VERSION = "version-52ce6b53b208434f"
+CLIENT_VERSION = "version-dad5a61e875c45b3"
+JOB_TYPE_NAME = "WaitingHybridScriptsJob"
+JOB_STEP_PROLOGUE = bytes.fromhex("488bc44889581048897018")
 
 _layouts = {}
 
@@ -18,17 +20,21 @@ class GCHeader:
 
 @layout
 class FakeDataModel:
-    Pointer: int = 0x940D350
+    Pointer: int = 0x940F410
     RealDataModel: int = 0x1F8
 
 @layout
 class TaskScheduler:
-    Pointer: int = 0x939D9D8
+    Pointer: int = 0x939FA88
     MaxFPS: int = 0xB0
+    Jobs: int = 0xC8
+    JobTypeName: int = 0x18
+    JobScriptContext: int = 0x1C0
+    JobStepIndex: int = 8
 
 @layout
 class VisualEngine:
-    Pointer: int = 0x8E87878
+    Pointer: int = 0x8E898F8
     FakeDataModel: int = 0xAF0
 
 @layout
@@ -47,7 +53,7 @@ class Instance:
     Parent: int = 0x60
     Primitive: int = 0x178
     PrimitiveWorld: int = 0x200
-    ReportTouch: int = 0x155F570
+    ReportTouch: int = 0x155F5D0
 
 @layout
 class ModuleScript:
@@ -79,7 +85,7 @@ class Input:
 class ScriptContext:
     EncryptedState: int = 0x438
     CoreEncryptedState: int = 0x758
-    RequireBypass: int = 0xA30
+    RequireBypass: int = 0xB58
 
 @layout
 class LuaState(GCHeader):
@@ -384,14 +390,14 @@ class ObjectValue:
 
 @layout
 class ClickDetector:
-    FireMouseClick: int = 0x4730E40
-    FireRightMouseClick: int = 0x4730FE0
-    FireMouseHoverEnter: int = 0x47323B0
-    FireMouseHoverLeave: int = 0x4732550
+    FireMouseClick: int = 0x4731F50
+    FireRightMouseClick: int = 0x47320F0
+    FireMouseHoverEnter: int = 0x47334C0
+    FireMouseHoverLeave: int = 0x4733660
 
 @layout
 class ProximityPrompt:
-    Fire: int = 0x3B5C370
+    Fire: int = 0x3B5D480
 
 class offsets:
     __slots__ = ()
